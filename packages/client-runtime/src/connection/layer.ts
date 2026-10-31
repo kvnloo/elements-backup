@@ -11,6 +11,7 @@ import { RelayConnectionTarget } from "./model.ts";
 
 import * as ConnectionResolver from "./resolver.ts";
 import * as ConnectionDriver from "./driver.ts";
+import type { FocusAllowlist } from "./catalog.ts";
 import * as EnvironmentRegistry from "./registry.ts";
 import * as ConnectionOnboarding from "./onboarding.ts";
 import { connectionRoutes, hasRelayRoute, isRelayLearnedRoute } from "./routes.ts";
@@ -145,6 +146,8 @@ export const adoptDiscoveredEnvironments = Effect.fn("connection.adoptDiscovered
 export type ConnectionLayerOptions = RpcSession.RpcSessionOptions &
   RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorizationOptions & {
     readonly routeOrder?: ConnectionDriver.RouteOrder;
+    /** Applied before saved environments start, so a Focus-paused one never begins connecting. */
+    readonly initialFocusAllowlist?: Effect.Effect<FocusAllowlist>;
   };
 
 export function layerWithOptions(options: ConnectionLayerOptions) {
@@ -170,6 +173,9 @@ export function layerWithOptions(options: ConnectionLayerOptions) {
       const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
       const platformSource = yield* PlatformConnectionSource.PlatformConnectionSource;
       yield* watchDiscoveredCompatibility().pipe(Effect.forkScoped);
+      if (options.initialFocusAllowlist !== undefined) {
+        yield* registry.setFocusAllowlist(yield* options.initialFocusAllowlist);
+      }
       yield* registry.start;
       // Platform environments are applied first, or this machine's own environment, which the
       // account also lists, would be saved as a T3 Connect one. An empty scan is a local backend
