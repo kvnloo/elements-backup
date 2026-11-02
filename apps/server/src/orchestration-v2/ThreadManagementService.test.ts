@@ -11,6 +11,7 @@ import {
   ProviderInstanceId,
   ProviderThreadId,
   ProviderTurnId,
+  RuntimeRequestId,
   ThreadId,
 } from "@t3tools/contracts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
@@ -135,6 +136,30 @@ it("stamps authoritative provenance on commands that create threads or messages"
   expect(stamped).not.toHaveProperty("delegatedFrom");
   expect(stamped).not.toHaveProperty("initialMessage");
   expect(stamped).not.toHaveProperty("workflowRun");
+});
+
+it("stamps question responses from the server instead of trusting supplied actor fields", () => {
+  const command = {
+    type: "runtime-request.respond" as const,
+    commandId: CommandId.make("respond:provenance"),
+    threadId: ThreadId.make("thread:provenance"),
+    requestId: RuntimeRequestId.make("question:provenance"),
+    answers: { format: "TOML" },
+    createdBy: "user" as const,
+    creationSource: "web" as const,
+  };
+  expect(
+    ThreadManagementService.withCreationProvenance(command, {
+      createdBy: "agent",
+      creationSource: "mcp",
+    }),
+  ).toMatchObject({ createdBy: "agent", creationSource: "mcp" });
+  expect(
+    ThreadManagementService.withCreationProvenance(command, {
+      createdBy: "user",
+      creationSource: "mobile",
+    }),
+  ).toMatchObject({ createdBy: "user", creationSource: "mobile" });
 });
 
 it.effect(
