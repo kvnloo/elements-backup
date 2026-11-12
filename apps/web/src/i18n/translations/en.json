@@ -22744,5 +22744,11 @@
   "b04d07a7e53f477b": "The OpenRouter model that transcribes your dictation.",
   "e7099a2abf7a2773": "tts text to speech speak read aloud Grok OpenRouter ElevenLabs voice playback",
   "9cbfb8fc9be6b579": ["Watching pull requests ", ["references"]],
-  "8aa9ad39cfb09049": "Relay is limiting agent activity updates from this environment."
+  "8aa9ad39cfb09049": "Relay is limiting agent activity updates from this environment.",
+  "8dba4f2c227077a1": "Start new browser tabs muted. Unmute a tab from its tab menu.",
+  "01ba7ecad346a693": "Reset mute preview tabs by default",
+  "6c76e1c00fdf6298": "Mute new browser tabs",
+  "dd1bac92ffe083e5": "Mute preview tabs",
+  "89c9f1605ab758dc": "Mute preview tabs by default",
+  "ab6ddf546fcae071": "browser audio sound silence speaker volume new tabs"
 }

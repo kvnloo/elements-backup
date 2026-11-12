@@ -23141,5 +23141,11 @@
   "b04d07a7e53f477b": "Le modèle OpenRouter qui transcrit votre dictée.",
   "e7099a2abf7a2773": "tts synthèse vocale parler lecture à voix haute voix lecture Grok OpenRouter ElevenLabs",
   "9cbfb8fc9be6b579": ["Suivi des demandes de fusion ", ["references"]],
-  "8aa9ad39cfb09049": "Le relais limite les mises à jour d'activité de l'agent provenant de cet environnement."
+  "8aa9ad39cfb09049": "Le relais limite les mises à jour d'activité de l'agent provenant de cet environnement.",
+  "8dba4f2c227077a1": "Ouvre les nouveaux onglets du navigateur avec le son coupé. Réactivez le son d’un onglet depuis son menu.",
+  "01ba7ecad346a693": "Réinitialiser la coupure du son des onglets d’aperçu par défaut",
+  "6c76e1c00fdf6298": "Couper le son des nouveaux onglets du navigateur",
+  "dd1bac92ffe083e5": "Couper le son des onglets d’aperçu",
+  "89c9f1605ab758dc": "Couper le son des onglets d’aperçu par défaut",
+  "ab6ddf546fcae071": "navigateur audio son silence haut-parleur volume nouveaux onglets"
 }
