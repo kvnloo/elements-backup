@@ -23046,5 +23046,15 @@
   "ca834f7ebabb9f37": [["label"], ": ", ["used"], " % använt över ", ["accounts"], " konton"],
   "39b83a62239554fc": "Återställ riktning för användningsgränsstaplar till standard",
   "1d28859f957f9a4b": "Använt",
-  "4817dcff4ca87b3a": [["elapsed"], " % använt vid det här laget"]
+  "4817dcff4ca87b3a": [["elapsed"], " % använt vid det här laget"],
+  "34f05c7cf31db3b3": [
+    "T3 Code sparar trådar utan projekt i ",
+    ["baseDir"],
+    ", som ligger i Git-repot på ",
+    ["repositoryRoot"],
+    ". För att skydda det repot är de här trådarna inaktiverade på den här datorn."
+  ],
+  "1d72c719e3ff8136": "Det går inte att starta en tråd utan ett projekt",
+  "3413968f32a12a5b": "Så åtgärdar du det",
+  "cdd62cfda13b358c": "Så åtgärdar du det"
 }

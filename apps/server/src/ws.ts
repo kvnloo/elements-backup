@@ -2444,6 +2444,7 @@ export const layerWsRpc = (
           environment,
           auth,
           scratchWorkspaceRoot,
+          scratchBlockedByRepository,
           lastEventLoopStall,
         } = yield* Effect.all(
           {
@@ -2455,6 +2456,7 @@ export const layerWsRpc = (
             environment: serverEnvironment.getDescriptor,
             auth: serverAuth.getDescriptor(),
             scratchWorkspaceRoot: managedFolders.scratchRoot,
+            scratchBlockedByRepository: managedFolders.scratchBlockedByRepository,
             lastEventLoopStall: eventLoopMonitor.latestNoticeableStall,
           },
           { concurrency: "unbounded" },
@@ -2558,6 +2560,10 @@ export const layerWsRpc = (
           ...Option.match(scratchWorkspaceRoot, {
             onNone: () => ({}),
             onSome: (root) => ({ scratchWorkspaceRoot: root }),
+          }),
+          ...Option.match(scratchBlockedByRepository, {
+            onNone: () => ({}),
+            onSome: (blocked) => ({ scratchBlockedByRepository: blocked }),
           }),
           newProjectsRoot: managedFolders.namedProjectsRoot,
           ...(lastEventLoopStall === undefined ? {} : { lastEventLoopStall }),

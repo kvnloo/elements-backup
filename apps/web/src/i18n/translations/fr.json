@@ -23312,5 +23312,15 @@
   "ca834f7ebabb9f37": [["label"], " : ", ["used"], " % utilisé sur ", ["accounts"], " comptes"],
   "39b83a62239554fc": "Réinitialiser le sens des barres de limite d’utilisation à la valeur par défaut",
   "1d28859f957f9a4b": "Utilisé",
-  "4817dcff4ca87b3a": [["elapsed"], " % utilisé à ce stade"]
+  "4817dcff4ca87b3a": [["elapsed"], " % utilisé à ce stade"],
+  "34f05c7cf31db3b3": [
+    "T3 Code conserve les fils sans projet dans ",
+    ["baseDir"],
+    ", qui se trouve dans le dépôt Git ",
+    ["repositoryRoot"],
+    ". Pour protéger ce dépôt, ces fils sont désactivés sur cette machine."
+  ],
+  "1d72c719e3ff8136": "Impossible de démarrer un fil sans projet",
+  "3413968f32a12a5b": "Comment corriger",
+  "cdd62cfda13b358c": "Comment corriger"
 }

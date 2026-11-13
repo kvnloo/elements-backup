@@ -23213,5 +23213,15 @@
   "ca834f7ebabb9f37": [["label"], ": ", ["used"], "% usado em ", ["accounts"], " contas"],
   "39b83a62239554fc": "Redefinir a direção das barras de limite de uso para o padrão",
   "1d28859f957f9a4b": "Usado",
-  "4817dcff4ca87b3a": [["elapsed"], "% usado até agora"]
+  "4817dcff4ca87b3a": [["elapsed"], "% usado até agora"],
+  "34f05c7cf31db3b3": [
+    "O T3 Code guarda threads sem projeto em ",
+    ["baseDir"],
+    ", que fica dentro do repositório Git em ",
+    ["repositoryRoot"],
+    ". Para proteger esse repositório, essas threads estão desativadas nesta máquina."
+  ],
+  "1d72c719e3ff8136": "Não é possível iniciar uma thread sem projeto",
+  "3413968f32a12a5b": "Como corrigir",
+  "cdd62cfda13b358c": "Como corrigir"
 }

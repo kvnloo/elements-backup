@@ -23205,5 +23205,15 @@
   "ca834f7ebabb9f37": [["label"], ": ", ["used"], " % usado entre ", ["accounts"], " cuentas"],
   "39b83a62239554fc": "Restablecer la dirección de las barras de límites de uso al valor predeterminado",
   "1d28859f957f9a4b": "Usado",
-  "4817dcff4ca87b3a": ["Debería haberse usado un ", ["elapsed"], "% a estas alturas"]
+  "4817dcff4ca87b3a": ["Debería haberse usado un ", ["elapsed"], "% a estas alturas"],
+  "34f05c7cf31db3b3": [
+    "T3 Code guarda los hilos sin proyecto en ",
+    ["baseDir"],
+    ", que está dentro del repositorio Git de ",
+    ["repositoryRoot"],
+    ". Para proteger ese repositorio, estos hilos están desactivados en esta máquina."
+  ],
+  "1d72c719e3ff8136": "No se puede iniciar un hilo sin proyecto",
+  "3413968f32a12a5b": "Cómo solucionarlo",
+  "cdd62cfda13b358c": "Cómo solucionarlo"
 }

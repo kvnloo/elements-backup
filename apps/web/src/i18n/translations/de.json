@@ -23276,5 +23276,15 @@
   "ca834f7ebabb9f37": [["label"], ": ", ["used"], " % verbraucht über ", ["accounts"], " Konten"],
   "39b83a62239554fc": "Richtung der Nutzungslimit-Balken auf Standard zurücksetzen",
   "1d28859f957f9a4b": "Verbraucht",
-  "4817dcff4ca87b3a": [["elapsed"], " % sollten jetzt verbraucht sein"]
+  "4817dcff4ca87b3a": [["elapsed"], " % sollten jetzt verbraucht sein"],
+  "34f05c7cf31db3b3": [
+    "T3 Code legt Threads ohne Projekt in ",
+    ["baseDir"],
+    " ab. Dieser Ordner liegt im Git-Repository unter ",
+    ["repositoryRoot"],
+    ". Zum Schutz dieses Repositorys sind diese Threads auf diesem Rechner deaktiviert."
+  ],
+  "1d72c719e3ff8136": "Thread ohne Projekt kann nicht gestartet werden",
+  "3413968f32a12a5b": "So behebst du das",
+  "cdd62cfda13b358c": "So behebst du das"
 }
