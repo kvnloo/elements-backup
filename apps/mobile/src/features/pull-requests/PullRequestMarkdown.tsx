@@ -12,13 +12,8 @@ import {
   PullRequestMediaContext,
   usePullRequestMediaUrl,
 } from "./PullRequestMedia";
-import { videoMimeType } from "@t3tools/shared/video";
 import { createContext, useContext, useMemo, useState } from "react";
-import {
-  changeRequestReferenceAutolinker,
-  resolveChangeRequestMediaUrl,
-  withHttpsScheme,
-} from "@t3tools/client-runtime/pull-request-references";
+import { changeRequestReferenceAutolinker } from "@t3tools/client-runtime/pull-request-references";
 import {
   sourceControlClients,
   type ReferenceAutolink,
@@ -28,11 +23,14 @@ import { nativePullRequestMarkdown } from "./pullRequestAutolinks";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
 import { SelectableMarkdownText } from "../../native/SelectableMarkdownText";
 import { useMarkdownPreviewStyles } from "../files/FileMarkdownPreview";
-import { markdownImageSources } from "../../lib/markdownImageSources";
 import { markdownReferenceDefinitions } from "../../lib/markdownDocument";
 import { normalizeNativeMarkdownUrl } from "../../lib/markdownLinks";
 import { FilePreviewGallery, useFilePreviewGallery } from "../../components/ui/FilePreviewGallery";
-import { pullRequestImageSource } from "./pullRequestMediaSource";
+import {
+  pullRequestImageGallery,
+  pullRequestImageSource,
+  resolvePullRequestMediaUrl,
+} from "./pullRequestMediaSource";
 import {
   FilePreviewModal,
   type FilePreviewSource,
@@ -84,11 +82,6 @@ export function PullRequestMarkdownRepository(props: {
   );
 }
 
-function resolvePullRequestMediaUrl(href: string, changeRequestUrl: string | null) {
-  const url = withHttpsScheme(href);
-  return changeRequestUrl ? resolveChangeRequestMediaUrl(url, changeRequestUrl) : url;
-}
-
 function MarkdownImage(props: {
   readonly href: string;
   readonly alt: string | null;
@@ -138,16 +131,11 @@ export function PullRequestMarkdown(props: {
     [props.markdown],
   );
   const [undoneTicks, setUndoneTicks] = useState(0);
-  const gallery: FilePreviewItem[] = markdownImageSources(
+  const gallery = pullRequestImageGallery(
     props.imageGroupMarkdown ?? props.markdown,
-  )
-    .map((href) => resolvePullRequestMediaUrl(href, changeRequestUrl))
-    .filter(
-      (uri) =>
-        /^https?:\/\//i.test(uri) &&
-        videoMimeType({ name: uri.split(/[?#]/)[0] ?? uri, mimeType: "" }) === null,
-    )
-    .map((uri) => pullRequestImageSource(uri, mediaContext));
+    mediaContext,
+    changeRequestUrl,
+  );
   const segmentProps = {
     gallery,
     lineBreaks: props.lineBreaks,
