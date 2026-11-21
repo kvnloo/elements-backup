@@ -4,7 +4,27 @@ import { rawAsset } from "../rawAsset.ts";
 
 export const quoteRemoteArg = (value: string) => `'${value.replaceAll("'", "'\"'\"'")}'`;
 
-export const remoteDeviceEnvironment = `export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+export const NODE_MINIMUM = "22.12";
+export const SYMLINK_HINT = "Windows SSH account needs symbolic-link permission or Developer Mode.";
+const [nodeMajor, nodeMinor] = NODE_MINIMUM.split(".");
+// Shared by the SSH shell setup and the remote script, so it must not contain single quotes.
+const nodeSupported = `((version) => { const [major, minor] = version.split(".").map(Number); return major > ${nodeMajor} || (major === ${nodeMajor} && minor >= ${nodeMinor}); })`;
+// Shells drop NUL, and Git for Windows sh drops CR, while reading script source.
+const printfEscaped = (value: string) =>
+  value.replaceAll("\\", "\\\\").replaceAll("\r", "\\0015").replaceAll("\0", "\\0000");
+export const remoteDeviceCommand = (script: string, stdin?: string) => ({
+  remoteCommandArgs: ["sh", "-s"],
+  stdin:
+    remoteDeviceEnvironment +
+    (stdin === undefined
+      ? `${script} </dev/null\n`
+      : `printf %b ${quoteRemoteArg(printfEscaped(stdin))} | { ${script}; }\n`),
+});
+
+export const remoteDeviceEnvironment = `export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'
+device_common_path="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin"
+export PATH="$PATH:$device_common_path"
+node -e 'process.exit(${nodeSupported}(process.versions.node) ? 0 : 1)' </dev/null 2>/dev/null || export PATH="$device_common_path:$PATH"
 if [ -z "$ANDROID_HOME" ]; then
   if [ -n "$ANDROID_SDK_ROOT" ]; then export ANDROID_HOME="$ANDROID_SDK_ROOT";
   elif [ -d "$HOME/Library/Android/sdk" ]; then export ANDROID_HOME="$HOME/Library/Android/sdk";
@@ -31,6 +51,9 @@ const owner = ${JSON.stringify(owner)};
 const mode = ${JSON.stringify(mode)};
 const hubVersion = ${JSON.stringify(DEVICE_HUB_VERSION)};
 const agentVersion = ${JSON.stringify(AGENT_DEVICE_VERSION)};
+const nodeSupported = ${nodeSupported};
+const nodeMinimum = ${JSON.stringify(NODE_MINIMUM)};
+const symlinkHint = ${JSON.stringify(SYMLINK_HINT)};
 ` +
   deviceToolMaintenanceScript +
   sshDeviceSource;
