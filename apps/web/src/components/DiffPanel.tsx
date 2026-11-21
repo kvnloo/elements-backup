@@ -1301,13 +1301,10 @@ export default function DiffPanel({
   };
   const selectGitRepository = (value: string) => {
     const nextPath = value === THREAD_FOLDER ? null : value;
+    if (!panelThreadRef) return;
     // Saved even when already shown: an unsaved default moves to the repository changed last.
-    if (panelThreadRef) useDiffPanelStore.getState().selectGitRepository(panelThreadRef, nextPath);
-    if (nextPath === (gitRepository?.repositoryPath ?? null)) return;
-    // A commit or base ref of the repository being left means nothing in the next one.
-    if (selectedCommitSha === null && rememberedBaseRef === null) return;
-    selectBranchBaseRef(null);
-    if (selectedGitScope === "unstaged") selectGitScope("unstaged");
+    // The store drops the left repository's commit and base ref.
+    useDiffPanelStore.getState().selectGitRepository(panelThreadRef, nextPath);
   };
   const selectedTurnValue = selectedTurn ? `turn:${selectedTurn.runId}` : "";
   const selectedCommitValue = selectedCommitSha !== null ? `commit:${selectedCommitSha}` : "";
