@@ -14162,5 +14162,10 @@
   ],
   "c868b348e6b2f4b0": "Aus Warteschlange entfernen",
   "a8edc9a3b31cf829": "Aus Warteschlange entfernen?",
-  "eaf3beb8101eccd9": "Nichts ausgewählt"
+  "eaf3beb8101eccd9": "Nichts ausgewählt",
+  "ea8ce1c79f81b25d": "Push-Remote wird geändert",
+  "18cf05cd2cd7dd0e": "Push-Remote",
+  "8ba218cd9a65f767": "Nicht ausgewählt",
+  "00c1e5d0b43e70be": "Dieses Repository hat mehrere Remotes und für diesen Branch wurde noch keines ausgewählt. Er wird das ausgewählte Remote verfolgen.",
+  "db3369af717edbfb": "An welches Remote pushen?"
 }

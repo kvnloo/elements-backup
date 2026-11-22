@@ -14166,5 +14166,10 @@
   ],
   "c868b348e6b2f4b0": "Retirer de la file d’attente",
   "a8edc9a3b31cf829": "Retirer de la file d’attente ?",
-  "eaf3beb8101eccd9": "Aucune sélection"
+  "eaf3beb8101eccd9": "Aucune sélection",
+  "ea8ce1c79f81b25d": "Modification du dépôt distant de push",
+  "18cf05cd2cd7dd0e": "Dépôt distant de push",
+  "8ba218cd9a65f767": "Non choisi",
+  "00c1e5d0b43e70be": "Ce dépôt a plusieurs dépôts distants et la branche n’en a pas encore choisi. Elle suivra celui que vous choisissez.",
+  "db3369af717edbfb": "Vers quel dépôt distant pousser ?"
 }
