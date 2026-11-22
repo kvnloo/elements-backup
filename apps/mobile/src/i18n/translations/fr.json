@@ -13972,5 +13972,10 @@
   "58e50732a57c3e94": "Supprimé lorsque vous vous déconnectez de T3 Connect ou changez de compte.",
   "5a6ecd53c23f1ef1": [["address"], " · associé directement"],
   "d26940b4c84bc412": "Impossible d’associer directement",
-  "cf60d69dc03bf548": "Cette route a été modifiée ou supprimée pendant l’association."
+  "cf60d69dc03bf548": "Cette route a été modifiée ou supprimée pendant l’association.",
+  "ea8ce1c79f81b25d": "Modification du dépôt distant de push",
+  "18cf05cd2cd7dd0e": "Dépôt distant de push",
+  "8ba218cd9a65f767": "Non choisi",
+  "00c1e5d0b43e70be": "Ce dépôt a plusieurs dépôts distants et la branche n’en a pas encore choisi. Elle suivra celui que vous choisissez.",
+  "db3369af717edbfb": "Vers quel dépôt distant pousser ?"
 }

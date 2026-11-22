@@ -23087,5 +23087,15 @@
   "cae9a2562d292fb2": "Removido quando você sai do T3 Connect ou troca de conta.",
   "d26940b4c84bc412": "Não foi possível parear diretamente",
   "cf60d69dc03bf548": "Esta rota foi alterada ou removida durante o pareamento.",
-  "7fb949a3145125c8": "Pareando…"
+  "7fb949a3145125c8": "Pareando…",
+  "5f73e41e553c9a44": "Não foi possível alterar o remoto de push.",
+  "f1f79cc2176e78cf": "Remoto de push: {remote}",
+  "51cedd4eb8107a17": "não escolhido",
+  "5acc37f1d6e38012": "Escolher remoto",
+  "0a4603a2b21d2f44": "Enviar para",
+  "5e8b5f680d43ceb4": "Remoto",
+  "471f6cca2b22396e": "Escolha um remoto",
+  "1bfda67456c96c4d": "Para qual remoto enviar?",
+  "938cb93ed8cc07be": "Este repositório tem vários remotos e a branch ainda não tem um escolhido. Ela rastreará o que você escolher.",
+  "e997516a93d245d7": "Enviar"
 }
