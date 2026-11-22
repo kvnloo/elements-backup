@@ -4958,6 +4958,8 @@ const layerWsRpc = (
               Effect.andThen(gitWorkflow.switchRef(input)),
               Effect.tap(() => vcsStatusBroadcaster.refreshAfterCheckout(input.cwd)),
             ),
+          [WS_METHODS.vcsSetPushRemote]: (input) =>
+            gitWorkflow.setPushRemote(input).pipe(Effect.tap(() => refreshStatusForCwd(input.cwd))),
           [WS_METHODS.vcsInit]: (input) =>
             vcsProvisioning
               .initRepository(input)
