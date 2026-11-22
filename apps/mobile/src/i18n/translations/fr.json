@@ -14791,5 +14791,10 @@
   "35191466396e93e0": ["+", ["percent"], " % maintenant"],
   "eb1790e015a8b351": ["+", ["percent"], " % Réinitialisation imminente"],
   "8e371011c030c973": ["+", ["percent"], " % dans ", ["duration"]],
-  "69b9a667f6add019": ["Référence dans ", ["source"]]
+  "69b9a667f6add019": ["Référence dans ", ["source"]],
+  "ea8ce1c79f81b25d": "Modification du dépôt distant de push",
+  "18cf05cd2cd7dd0e": "Dépôt distant de push",
+  "8ba218cd9a65f767": "Non choisi",
+  "00c1e5d0b43e70be": "Ce dépôt a plusieurs dépôts distants et la branche n’en a pas encore choisi. Elle suivra celui que vous choisissez.",
+  "db3369af717edbfb": "Vers quel dépôt distant pousser ?"
 }
