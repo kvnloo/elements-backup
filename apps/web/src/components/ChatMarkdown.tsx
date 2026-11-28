@@ -167,7 +167,12 @@ import {
 } from "./chat/rightPanelSurfacePreload";
 import { issueTrackerEnvironment } from "../state/issueTrackers";
 import { useEnvironmentQuery } from "../state/query";
-import { readThreadCheckpointSummaries, readThreadShell, useProjects } from "../state/entities";
+import {
+  readThreadCheckpointSummaries,
+  readThreadShell,
+  useProjects,
+  useQuietThreadShell,
+} from "../state/entities";
 import { environmentServerConfigsAtom, serverEnvironment } from "../state/server";
 import { shellEnvironment } from "../state/shell";
 import { assetEnvironment } from "../state/assets";
@@ -929,6 +934,8 @@ function useChatMarkdownState(
         : revealInFileExplorerLabelForOs(revealInFileManager, messages);
   const projects = useProjects();
   const issueProjects = projects.filter((project) => project.environmentId === environmentId);
+  // A standalone tracker's link with no bound project resolves through the thread's own.
+  const issuePreferredProjectId = useQuietThreadShell(threadRef ?? null)?.projectId;
   const resolvedStreamingBlocks =
     streamingBlocks !== undefined
       ? streamingBlocks
@@ -1367,6 +1374,7 @@ function useChatMarkdownState(
     openMarkdownMedia,
     projects,
     issueProjects,
+    issuePreferredProjectId,
     issueTrackers,
     linkedThreadPullRequestFor,
     resolveThreadPullRequest,
@@ -1594,6 +1602,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
       openExternalLinkInPreview,
       projects,
       issueProjects,
+      issuePreferredProjectId,
       issueTrackers,
       linkedThreadPullRequestFor,
       resolveThreadPullRequest,
@@ -1692,6 +1701,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
           ? resolveIssueLinkTarget({
               url: href,
               projects: issueProjects,
+              preferredProjectId: issuePreferredProjectId,
               trackers: issueTrackers,
             })
           : null;
