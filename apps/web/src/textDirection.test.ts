@@ -22,6 +22,16 @@ describe("textDirection", () => {
       "هذا مثال على paragraph يحتوي على نص عربي و English words معًا. Arabic text should flow right-to-left while English words like JavaScript, React, and API should remain left-to-right within the same line. الأرقام 1234567890 ورموز مثل @username و #hashtag و 100$ تظهر في الاتجاه الصحيح. هذه جملة لاختبار RTL rendering في المتصفح أو المحرر.",
       "rtl",
     ],
+    [
+      "Arabic lines split by line separators",
+      "This is a long English heading\u2028مرحبا\u2028شكرا",
+      "rtl",
+    ],
+    [
+      "Arabic lines split by paragraph separators",
+      "This is a long English heading\u2029مرحبا\u2029شكرا",
+      "rtl",
+    ],
   ])("reads %s", (_, text, direction) => {
     expect(textDirection(text)).toBe(direction);
   });
