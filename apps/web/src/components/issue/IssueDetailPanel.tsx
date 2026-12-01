@@ -59,6 +59,7 @@ import { Input } from "../ui/input";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { cn } from "~/lib/utils";
 import { LRUCache } from "~/lib/lruCache";
+import { observeResize } from "~/lib/observeResize";
 import { PullRequestMetaRow, PullRequestSection } from "../pullRequest/PullRequestSummaryTab";
 import { holdScrollTop } from "../pullRequest/holdLinkedNodeInView";
 import { toastManager } from "../ui/toast";
@@ -502,6 +503,18 @@ export function IssueDetailPanel({
       restoringScroll.current = false;
     });
   }, [scrollKey]);
+
+  // The composer floats over the timeline; reserve its live height so the last comment can scroll clear.
+  const reserveComposerHeight = (composer: HTMLDivElement | null) => {
+    if (composer === null) return;
+    const stopObserving = observeResize(composer, () => {
+      scrollRef.current?.style.setProperty("padding-bottom", `${composer.offsetHeight}px`);
+    });
+    return () => {
+      stopObserving();
+      scrollRef.current?.style.removeProperty("padding-bottom");
+    };
+  };
 
   if (detail === null) {
     if (detailQuery.error !== null && !detailQuery.isPending) {
@@ -1057,6 +1070,7 @@ export function IssueDetailPanel({
 
       {detail.capabilities.comment ? (
         <IssueCommentComposer
+          ref={reserveComposerHeight}
           environmentId={environmentId}
           reference={reference}
           issueUrl={detail.url}
