@@ -382,6 +382,7 @@ export function ProposedPlanTimelineRow({
           itemKey: row.id,
           request: ctx.citationRequest,
           listRef: ctx.listRef,
+          quotable: true,
         }}
       />
     </div>
