@@ -14146,5 +14146,11 @@
   ],
   "c868b348e6b2f4b0": "Remover da fila",
   "a8edc9a3b31cf829": "Remover da fila?",
-  "eaf3beb8101eccd9": "Nenhuma opção selecionada"
+  "eaf3beb8101eccd9": "Nenhuma opção selecionada",
+  "e20c080e1e45a3f1": "Gastos",
+  "e905ab928b6dcf73": [
+    "Gastos neste ciclo de cobrança em relação ao seu limite de gastos do ",
+    ["provider"],
+    "."
+  ]
 }

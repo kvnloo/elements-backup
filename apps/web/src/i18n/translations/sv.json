@@ -23281,5 +23281,11 @@
   "f706aecb14cff5d5": ["Indata: ", ["tokens"], ", ", ["cached"], " cachade"],
   "4dfea773d58f15a8": ["Indata: ", ["tokens"]],
   "a9de1f058a7e1f55": ["Utdata: ", ["tokens"]],
-  "eaf3beb8101eccd9": "Inget valt"
+  "eaf3beb8101eccd9": "Inget valt",
+  "e20c080e1e45a3f1": "Utgifter",
+  "e905ab928b6dcf73": [
+    "Utgifter under denna faktureringsperiod i förhållande till din utgiftsgräns i ",
+    ["provider"],
+    "."
+  ]
 }
