@@ -14780,9 +14780,9 @@
   "eb1790e015a8b351": ["+", ["percent"], " % Wird gleich zurückgesetzt"],
   "8e371011c030c973": ["+", ["percent"], " % in ", ["duration"]],
   "69b9a667f6add019": ["Referenz in ", ["source"]],
-  "ea8ce1c79f81b25d": "Push-Remote wird geändert",
-  "18cf05cd2cd7dd0e": "Push-Remote",
-  "8ba218cd9a65f767": "Nicht ausgewählt",
-  "00c1e5d0b43e70be": "Dieses Repository hat mehrere Remotes und für diesen Branch wurde noch keines ausgewählt. Er wird das ausgewählte Remote verfolgen.",
-  "db3369af717edbfb": "An welches Remote pushen?"
+  "a2ae39d9e5617123": "Push-Remote wird geändert",
+  "ed3724ee16d8c070": "Push-Remote",
+  "c5a52704929406cd": "Nicht ausgewählt",
+  "ecfe742567c6195d": "Dieses Repository hat mehrere Remotes und für diesen Branch wurde noch keines ausgewählt. Er wird das ausgewählte Remote verfolgen.",
+  "65f0163041d1347c": "An welches Remote pushen?"
 }
