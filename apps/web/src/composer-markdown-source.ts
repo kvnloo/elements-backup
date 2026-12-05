@@ -27,6 +27,7 @@ import {
   type RichTextMark,
 } from "~/composer-rich-text";
 import { caretTakesMarksBefore, serializeEditorDoc } from "~/composer-rich-text-doc";
+import { blocksComposerVimTextInput, readComposerVimMode } from "~/composer-vim";
 import { isPasteTransaction } from "~/composer-undo-grouping";
 
 // Styled text the selection touches becomes source text with the source mark,
@@ -315,6 +316,11 @@ function normalizeMarkdownSource(state: EditorState, typed: boolean): Transactio
   const type = state.schema.marks[MARKDOWN_SOURCE_MARK];
   if (!type) return null;
   const tr = state.tr;
+  // Vim commands act on what is shown, so markers appear only while typing.
+  if (blocksComposerVimTextInput(state)) {
+    collapseMarkdownSource(tr);
+    return tr.docChanged ? tr : null;
+  }
   collapseMarkdownSource(tr, (region) => touches(state.selection, region));
   revealStyledText(tr, type, typed, caretTakesMarksBefore(state));
   return tr.docChanged ? tr : null;
@@ -513,7 +519,7 @@ function markdownSourcePlugin(type: MarkType): Plugin<MarkdownSourceState> {
         },
       },
     },
-    appendTransaction(transactions, _, state) {
+    appendTransaction(transactions, previous, state) {
       if (transactions[0]?.getMeta(replayKey)) {
         return collapseRevealed(state, markdownSourceKey.getState(state)?.revealed ?? []);
       }
@@ -524,7 +530,10 @@ function markdownSourcePlugin(type: MarkType): Plugin<MarkdownSourceState> {
       if (transactions.some((tr) => isHistoryTransaction(tr) || tr.getMeta(markdownSourceKey))) {
         return null;
       }
-      if (!transactions.some((tr) => tr.docChanged || tr.selectionSet)) return null;
+      const vimModeChanged = readComposerVimMode(previous) !== readComposerVimMode(state);
+      if (!vimModeChanged && !transactions.some((tr) => tr.docChanged || tr.selectionSet)) {
+        return null;
+      }
       const source = markdownSourceKey.getState(state);
       if (source?.detached) return normalizeDetached(state, source.revealed);
       // A paste is not typing: the caret ends past the pasted text's closing markers.
