@@ -165,6 +165,7 @@ import {
   handleComposerVimKeyDown,
   readComposerVimMode,
   readComposerVimState,
+  resetComposerVim,
 } from "~/composer-vim";
 import {
   captureComposerAttachmentInsertion,
@@ -851,6 +852,7 @@ const ComposerChipSelectionExtension = Extension.create({
           handleDOMEvents: {
             // Chrome's IME skips deleting a range bounded by a user-select: none chip.
             compositionstart: (view) => {
+              if (blocksComposerVimTextInput(view.state)) return false;
               if (ChipSelectionPluginKey.getState(view.state)?.find().length) {
                 view.dispatch(markAsCompositionReplace(view.state.tr.deleteSelection()));
               }
@@ -1114,6 +1116,7 @@ function ComposerPromptEditorTiptapInner(
     onVisibleSelectionChange,
     onCommandKeyDown,
     isPathQueryActive,
+    buildContextClipboardFragment,
     importContextFragment,
   }));
 
@@ -1805,9 +1808,13 @@ function ComposerPromptEditorTiptapInner(
           blocks: true,
           isKnownModel,
         }) as JSONContent[],
+      buildContextFragment: (contextIds) =>
+        readCallbacks().buildContextClipboardFragment?.(contextIds) ?? null,
+      importContextFragment: (fragment) =>
+        readCallbacks().importContextFragment?.(fragment) ?? new Map(),
       vimrc,
     });
-  }, [vimModeEnabled, editor, richText, skillLabelFor, isKnownModel, vimrc]);
+  }, [vimModeEnabled, editor, richText, skillLabelFor, isKnownModel, readCallbacks, vimrc]);
 
   const resumeEditingFocusRef = useRef(false);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- preserves native selection focus across temporarily making the editor read-only for dictation
@@ -1973,6 +1980,7 @@ function ComposerPromptEditorTiptapInner(
               plugins: editor.state.plugins,
             }),
       );
+      resetComposerVim(editor.view);
       if (restoresDraft) {
         // Answer edits were the last ones grouped, so the draft's next edit must start its own step.
         editor.view.dispatch(closeHistory(editor.state.tr));
