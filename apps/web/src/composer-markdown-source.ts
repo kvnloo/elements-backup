@@ -316,11 +316,6 @@ function normalizeMarkdownSource(state: EditorState, typed: boolean): Transactio
   const type = state.schema.marks[MARKDOWN_SOURCE_MARK];
   if (!type) return null;
   const tr = state.tr;
-  // Vim commands act on what is shown, so markers appear only while typing.
-  if (blocksComposerVimTextInput(state)) {
-    collapseMarkdownSource(tr);
-    return tr.docChanged ? tr : null;
-  }
   collapseMarkdownSource(tr, (region) => touches(state.selection, region));
   revealStyledText(tr, type, typed, caretTakesMarksBefore(state));
   return tr.docChanged ? tr : null;
@@ -535,6 +530,15 @@ function markdownSourcePlugin(type: MarkType): Plugin<MarkdownSourceState> {
         return null;
       }
       const source = markdownSourceKey.getState(state);
+      // Vim commands act on what is shown, so markers appear only while typing. After undo the
+      // rewrite stays out of history, as `normalizeDetached` keeps its own.
+      if (blocksComposerVimTextInput(state)) {
+        const tr = state.tr;
+        collapseMarkdownSource(tr);
+        if (!tr.docChanged) return null;
+        if (source?.detached || undoDepth(state) === 0) tr.setMeta("addToHistory", false);
+        return tr;
+      }
       if (source?.detached) return normalizeDetached(state, source.revealed);
       // A paste is not typing: the caret ends past the pasted text's closing markers.
       const tr = normalizeMarkdownSource(
