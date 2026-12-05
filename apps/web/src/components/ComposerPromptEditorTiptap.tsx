@@ -62,7 +62,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { EditorContent, useEditor } from "@tiptap/react";
+import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 
 import {
   clampCollapsedComposerCursor,
@@ -157,6 +157,16 @@ import {
 } from "./composerInlineTokenPaste";
 import { didComposerSelectionChangeVisibly } from "./composerSelection";
 import {
+  blocksComposerVimTextInput,
+  ComposerVimExtension,
+  type ComposerVimHooks,
+  type ComposerVimMode,
+  enableComposerVim,
+  handleComposerVimKeyDown,
+  readComposerVimMode,
+  readComposerVimState,
+} from "~/composer-vim";
+import {
   captureComposerAttachmentInsertion,
   type ComposerAttachmentInsertion,
 } from "./composerAttachmentInsertion";
@@ -187,6 +197,8 @@ export interface ComposerPromptEditorProps {
   value: string;
   cursor: number;
   richTextEnabled?: boolean;
+  /** Edits with vim keys; the engine loads the first time this turns on. */
+  vimModeEnabled?: boolean;
   literalText?: boolean;
   contextRecords: ComposerDraftContextRecords;
   buildContextClipboardFragment?:
@@ -954,6 +966,7 @@ function createComposerExtensions(richText: boolean) {
     // Ctrl/Cmd+click would node-select and outline the whole line (Wispr Flow holds Ctrl to dictate).
     Paragraph.extend({ selectable: false }),
     ComposerUndoGroupingExtension,
+    ComposerVimExtension,
     ComposerTextDirectionExtension,
     ComposerMentionExtension,
     ComposerSkillExtension,
@@ -1050,6 +1063,7 @@ function ComposerPromptEditorTiptapInner(
     value,
     cursor,
     richTextEnabled,
+    vimModeEnabled = false,
     literalText = false,
     contextRecords,
     buildContextClipboardFragment,
@@ -1107,6 +1121,23 @@ function ComposerPromptEditorTiptapInner(
   const isKnownModel = useStableCallback((instanceId: string, model: string) =>
     modelKeys.has(modelMentionKey(instanceId, model)),
   );
+  const composerVimHooks: ComposerVimHooks = {
+    dismiss: (event) => readCallbacks().onCommandKeyDown?.("Escape", event) ?? false,
+    // The item flag leaves list continuation out, so Enter sends or does nothing.
+    send: (event) => readCallbacks().onCommandKeyDown?.("Enter", event, true),
+    history: (direction, event) =>
+      readCallbacks().onCommandKeyDown?.(
+        direction === "backward" ? "ArrowUp" : "ArrowDown",
+        event,
+      ) ?? false,
+    isAppShortcut: (event) => hasCommandForKeyDown(event),
+    indentList: (more) =>
+      readCallbacks().onCommandKeyDown?.(
+        "Tab",
+        new KeyboardEvent("keydown", { key: "Tab", shiftKey: !more }),
+      ) ?? false,
+  };
+  const vimPanelRef = useRef<HTMLDivElement>(null);
 
   const initialCursor = clampEditorCursor(value, cursor);
   const initialExpandedCursor = Math.max(0, Math.min(value.length, props.initialExpandedCursor));
@@ -1200,6 +1231,7 @@ function ComposerPromptEditorTiptapInner(
     };
     const suppressTrigger =
       literalText ||
+      readComposerVimMode(updated.state) !== "insert" ||
       isInCode(updated.view) ||
       [updated.state.selection.$from.nodeBefore, updated.state.selection.$from.nodeAfter].some(
         (node) => node?.isInline && node.isAtom && !node.isText && node.type.name !== "hardBreak",
@@ -1390,6 +1422,11 @@ function ComposerPromptEditorTiptapInner(
           },
         },
         handleKeyDown: (view, event) => {
+          if (handleComposerVimKeyDown(view, event, composerVimHooks)) {
+            event.preventDefault();
+            event.stopPropagation();
+            return true;
+          }
           // In a right-to-left line the start is on the right.
           const backArrow = caretLineDirection(view.state) === "rtl" ? "ArrowRight" : "ArrowLeft";
           const boundary = event.metaKey
@@ -1534,6 +1571,7 @@ function ComposerPromptEditorTiptapInner(
             event.key === "Tab" &&
             !event.metaKey &&
             !event.ctrlKey &&
+            readComposerVimMode(view.state) === "insert" &&
             selectionInOneCodeBlock(view.state)
           ) {
             event.preventDefault();
@@ -1621,6 +1659,7 @@ function ComposerPromptEditorTiptapInner(
           return handled;
         },
         handleTextInput: (view, from, to, text) => {
+          if (blocksComposerVimTextInput(view.state)) return true;
           if (!richText || view.composing || text.length !== 1) return false;
           const closer = SURROUND_CLOSE[text];
           const { selection } = view.state;
@@ -1743,6 +1782,28 @@ function ComposerPromptEditorTiptapInner(
     });
   };
   const onClipboardPasteCaptureStable = useStableCallback(onClipboardPasteCapture);
+
+  const vimState = useEditorState({
+    editor,
+    selector: ({ editor: current }) => {
+      const state = current ? readComposerVimState(current.state) : null;
+      return state ? { mode: state.mode, pending: state.pending } : null;
+    },
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- attaches the lazily loaded vim engine to the imperative Tiptap editor, and detaches it so typing works again
+  useEffect(() => {
+    if (!vimModeEnabled || !editor) return;
+    return enableComposerVim(editor, {
+      panel: vimPanelRef.current,
+      richText,
+      parseMarkdown: (markdown) =>
+        buildTiptapContent(markdown, skillLabelFor, {
+          styling: richText,
+          blocks: true,
+          isKnownModel,
+        }) as JSONContent[],
+    });
+  }, [vimModeEnabled, editor, richText, skillLabelFor, isKnownModel]);
 
   const resumeEditingFocusRef = useRef(false);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- preserves native selection focus across temporarily making the editor read-only for dictation
@@ -2226,6 +2287,17 @@ function ComposerPromptEditorTiptapInner(
               onCopyCapture={(event) => handleCopyCut(event, false)}
               onCutCapture={(event) => handleCopyCut(event, true)}
             />
+            {vimModeEnabled ? (
+              <ComposerVimStatus
+                mode={vimState?.mode ?? "insert"}
+                pending={vimState?.pending ?? ""}
+              />
+            ) : null}
+            <div
+              ref={vimPanelRef}
+              hidden
+              className="composer-vim-panel col-start-1 row-start-2 flex min-w-0 items-center gap-1 font-mono text-xs text-muted-foreground"
+            />
             {isEmpty && contextRecords.size === 0 && placeholder ? (
               <div
                 className={cn(
@@ -2241,6 +2313,31 @@ function ComposerPromptEditorTiptapInner(
         </ComposerCitationCommentContext>
       </ComposerContextRecordsContext>
     </RichComposerSkillsContext>
+  );
+}
+
+const COMPOSER_VIM_MODE_LABELS = {
+  normal: "NORMAL",
+  visual: "VISUAL",
+  "visual line": "V-LINE",
+  "visual block": "V-BLOCK",
+  replace: "REPLACE",
+} as const;
+
+/** The vim mode label. Vim's own mode names stay untranslated; the announcement is translated. */
+function ComposerVimStatus({ mode, pending }: { mode: ComposerVimMode; pending: string }) {
+  const gt = useGT();
+  if (mode === "insert") return null;
+  const label = COMPOSER_VIM_MODE_LABELS[mode];
+  return (
+    <span
+      role="status"
+      aria-label={gt`Vim ${{ label }} mode`}
+      className="pointer-events-none absolute right-0 bottom-0 z-10 rounded-sm bg-background/80 px-1 font-mono text-3xs leading-normal text-muted-foreground"
+    >
+      {pending ? `${pending} ` : ""}
+      {label}
+    </span>
   );
 }
 

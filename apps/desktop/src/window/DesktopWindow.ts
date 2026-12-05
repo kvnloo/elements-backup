@@ -49,6 +49,7 @@ import * as ElectronApp from "../electron/ElectronApp.ts";
 import { m } from "../i18n/messages.ts";
 import * as DesktopRendererHistory from "../telemetry/DesktopRendererHistory.ts";
 import { makeQuitShortcutHandler } from "./QuitHold.ts";
+import { isVimKeysActive, VIM_MENU_KEYS } from "./vimKeys.ts";
 import { copyContextMenuImage } from "./ContextMenuImage.ts";
 import { installMainWindowRemoteRequestHeaderPolicy } from "./RemoteRequestHeaders.ts";
 import { resolveSpellCheckerLanguages } from "./SpellCheckerLanguages.ts";
@@ -856,12 +857,19 @@ export const make = Effect.gen(function* () {
     window.webContents.on("before-input-event", (event, input) => {
       quitShortcutHandler(event, input);
       if (window.isDestroyed()) return;
-      // Cmd/Ctrl+W reaches the renderer; DevTools uses the native menu shortcut.
-      window.webContents.setIgnoreMenuShortcuts(
+      // Cmd/Ctrl+W reaches the renderer; DevTools uses the native menu shortcut. A composer in
+      // vim mode also takes the Ctrl keys it shares with the menu off macOS.
+      const plainModifier =
         (environment.platform === "darwin" ? input.meta : input.control) &&
-          !input.alt &&
-          !input.shift &&
-          input.key.toLowerCase() === "w",
+        !input.alt &&
+        !input.shift;
+      const key = input.key.toLowerCase();
+      window.webContents.setIgnoreMenuShortcuts(
+        plainModifier &&
+          (key === "w" ||
+            (environment.platform !== "darwin" &&
+              VIM_MENU_KEYS.has(key) &&
+              isVimKeysActive(window.webContents.id))),
       );
       // A held Cmd/Ctrl+W closes one tab or terminal, not each one behind it.
       if (input.type !== "keyDown" || !input.isAutoRepeat) return;
