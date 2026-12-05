@@ -101,9 +101,12 @@ const NativeImageJob = Schema.Struct({
 const decodeJobs = Schema.decodeUnknownEffect(
   Schema.Struct({ data: Schema.Array(Schema.Unknown) }),
 );
-const JobStatuses = Schema.Struct({
-  data: Schema.Array(Schema.Struct({ kind: Schema.String, status: Schema.String })),
+const JobStatus = Schema.Struct({
+  kind: Schema.String,
+  status: Schema.String,
+  childSessionID: Schema.optionalKey(Schema.String),
 });
+const JobStatuses = Schema.Struct({ data: Schema.Array(JobStatus) });
 const decodeImageJob = Schema.decodeUnknownOption(NativeImageJob);
 
 /** events resolves on subscription acceptance; subscribe before work because the stream is volatile. */
@@ -119,10 +122,13 @@ export interface OpenCode2Api {
     sessionID: string,
   ) => Effect.Effect<typeof ScriptJobs.Type, HttpClientError.HttpClientError | Schema.SchemaError>;
   readonly cancelScript: (id: string) => Effect.Effect<void, HttpClientError.HttpClientError>;
-  /** Running background jobs other than subagents owned by a session or the subagent sessions below it. */
+  /** Running background jobs owned by a session or the subagent sessions below it. */
   readonly runningJobs?: (
     sessionID: string,
-  ) => Effect.Effect<number, HttpClientError.HttpClientError | Schema.SchemaError>;
+  ) => Effect.Effect<
+    ReadonlyArray<typeof JobStatus.Type>,
+    HttpClientError.HttpClientError | Schema.SchemaError
+  >;
   readonly imageJobs: (
     sessionID: string,
   ) => Effect.Effect<ReadonlyArray<typeof NativeImageJob.Type>, OpenCode2ImageError>;
@@ -349,11 +355,7 @@ export const make = Effect.gen(function* () {
               .pipe(
                 Effect.flatMap(HttpClientResponse.filterStatusOk),
                 Effect.flatMap(HttpClientResponse.schemaBodyJson(JobStatuses)),
-                Effect.map(
-                  (page) =>
-                    page.data.filter((job) => job.kind !== "subagent" && job.status === "running")
-                      .length,
-                ),
+                Effect.map((page) => page.data.filter((job) => job.status === "running")),
               );
           }),
           imageJobs: (sessionID: string) =>
