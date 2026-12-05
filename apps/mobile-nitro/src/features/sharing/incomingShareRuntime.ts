@@ -102,6 +102,8 @@ async function presentShare(share: ParsedIncomingShare): Promise<boolean> {
     return false;
   }
 
+  // The shared files land in this machine's composer, so Auto balance must not move the draft.
+  updateNewChat({ environmentSelection: "manual", loadBalancedEnvironmentId: null });
   openNewChatWithDraft();
   await applyShareToTarget(share, { environmentId, threadId: draft.threadId });
   return true;

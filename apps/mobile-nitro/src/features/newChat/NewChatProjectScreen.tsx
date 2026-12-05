@@ -206,6 +206,7 @@ function ProjectPicker(props: { readonly draft: NewChatDraft }) {
       projectId: project.id,
       baseBranch: null,
       repositories: null,
+      loadBalancedEnvironmentId: null,
     });
     navigation.goBack();
   };

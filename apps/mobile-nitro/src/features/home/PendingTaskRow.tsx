@@ -71,7 +71,12 @@ async function confirmDelete(task: PendingTask): Promise<boolean> {
 
 async function openTask(task: PendingTask, environmentLabel: string | null) {
   if ("draft" in task) {
-    appAtomRegistry.set(newChatDraftAtom, task.draft);
+    // What it holds belongs to its machine, so Auto balance leaves it there.
+    appAtomRegistry.set(newChatDraftAtom, {
+      ...task.draft,
+      environmentSelection: "manual",
+      loadBalancedEnvironmentId: null,
+    });
     openNewChatWithDraft();
     return;
   }
