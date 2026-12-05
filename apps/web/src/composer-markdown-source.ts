@@ -27,7 +27,7 @@ import {
   type RichTextMark,
 } from "~/composer-rich-text";
 import { caretTakesMarksBefore, serializeEditorDoc } from "~/composer-rich-text-doc";
-import { blocksComposerVimTextInput, readComposerVimMode } from "~/composer-vim";
+import { readComposerVimMode } from "~/composer-vim";
 import { isPasteTransaction } from "~/composer-undo-grouping";
 
 // Styled text the selection touches becomes source text with the source mark,
@@ -532,7 +532,7 @@ function markdownSourcePlugin(type: MarkType): Plugin<MarkdownSourceState> {
       const source = markdownSourceKey.getState(state);
       // Vim commands act on what is shown, so markers appear only while typing. After undo the
       // rewrite stays out of history, as `normalizeDetached` keeps its own.
-      if (blocksComposerVimTextInput(state)) {
+      if (readComposerVimMode(state) !== "insert") {
         const tr = state.tr;
         collapseMarkdownSource(tr);
         if (!tr.docChanged) return null;
