@@ -1,3 +1,4 @@
+import type { DelegateRoleDescriptor } from "@t3tools/contracts";
 import {
   recordCodexSteers,
   type CodexSteerState,
@@ -1030,6 +1031,8 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapterV2.buildCodexTur
     readonly browserToolsAvailable?: boolean;
     readonly deviceToolsAvailable?: boolean;
     readonly subscriptionSharing?: boolean;
+    readonly configuredDelegationTarget?: boolean;
+    readonly delegateRoles?: ReadonlyArray<DelegateRoleDescriptor>;
     readonly appContext?: ProviderAdapter.ProviderAdapterV2TurnInput["appContext"];
     /** Set only for a model that offers Cyber Access; custom models never do. */
     readonly cyberAccess?: { readonly defaultProgram: string | undefined } | undefined;
@@ -1073,7 +1076,10 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapterV2.buildCodexTur
             {
               browser: input.browserToolsAvailable ?? true,
               device: input.deviceToolsAvailable ?? false,
-              nativeSubagents: input.subscriptionSharing !== true,
+              ...(input.configuredDelegationTarget === undefined
+                ? {}
+                : { configuredDelegationTarget: input.configuredDelegationTarget }),
+              ...(input.delegateRoles === undefined ? {} : { delegateRoles: input.delegateRoles }),
             },
           )
         : undefined;
@@ -8855,6 +8861,12 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
               browserToolsAvailable: mcpSession?.browserToolsAvailable ?? true,
               deviceToolsAvailable: mcpSession?.capabilities?.has("device") ?? false,
               subscriptionSharing: adapterOptions.resolveRuntime !== undefined,
+              ...(mcpSession?.configuredDelegationTarget === undefined
+                ? {}
+                : { configuredDelegationTarget: mcpSession.configuredDelegationTarget }),
+              ...(mcpSession?.delegateRoles === undefined
+                ? {}
+                : { delegateRoles: mcpSession.delegateRoles }),
               ...(turnInput.appContext === undefined ? {} : { appContext: turnInput.appContext }),
               ...(configuredReasoningSummary === undefined ? {} : { configuredReasoningSummary }),
             });
