@@ -481,6 +481,7 @@ export function HomeScreen(props: HomeScreenProps) {
     workingShelfEnabled,
     workingShelfExpanded,
     boringSidebarEnabled,
+    boringSidebarMultilineRows,
     collapsedProjectFolderKeys,
     toggleSettledShelf,
     toggleSnoozedShelf,
@@ -495,6 +496,7 @@ export function HomeScreen(props: HomeScreenProps) {
     resolveNewThreadProject,
   } = useThreadListProjectFolders({
     enabled: boringSidebarEnabled,
+    multiline: boringSidebarMultilineRows,
     projectScopes,
     threads: props.threads,
     filterScope: v2ScopedProjectGroup,
@@ -767,6 +769,7 @@ export function HomeScreen(props: HomeScreenProps) {
         thread={thread}
         variant={item.item.variant}
         outline={item.item.outline}
+        folderRow={item.folderRow}
         hasQueuedMessages={item.hasQueuedMessages}
         snoozed={item.item.snoozed}
         pinned={item.item.pinned}
