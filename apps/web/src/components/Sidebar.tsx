@@ -10,6 +10,7 @@ import {
   moveThreadContextDrag as moveThreadContextDragGhost,
 } from "./chat/threadContextDrag";
 import { discardComposerDraft } from "../lib/discardComposerDraft";
+import { useShallow } from "zustand/react/shallow";
 import { requestCustomSnooze } from "./customSnoozeDialogStore";
 import { useAtomValue } from "@effect/atom-react";
 import * as Option from "effect/Option";
@@ -487,6 +488,12 @@ function deriveSidebarReorderKeys(input: {
   return { pinnedKeysById, activeKeysById, reorderableKeys };
 }
 
+interface SidebarListedDraft {
+  readonly id: DraftId;
+  /** `${environmentId}:${projectId}` of the draft's project. */
+  readonly projectKey: string;
+}
+
 function scrollSidebarToTop(content: HTMLElement | null) {
   content?.closest("[data-slot=scroll-area-viewport]")?.scrollTo({ top: 0 });
 }
@@ -533,6 +540,9 @@ function useSidebarThreads(input: {
   readonly folderGroups: readonly SidebarProjectSnapshot[] | null;
   // Keeps folders with no active threads, so a project the user filtered to or pinned can start one.
   readonly keepEmptyFolders: (group: SidebarProjectSnapshot) => boolean;
+  // Unsent drafts, newest first. Boring mode lists each in its project's folder.
+  readonly drafts: readonly SidebarListedDraft[];
+  readonly routeDraftId: string | null;
 }) {
   const {
     projectScopeKey,
@@ -546,6 +556,8 @@ function useSidebarThreads(input: {
     departingThreadKey,
     folderGroups,
     keepEmptyFolders: keepEmpty,
+    drafts,
+    routeDraftId,
   } = input;
   const shelfRouteThreadKey = routeRowThreadKey === departingThreadKey ? null : routeRowThreadKey;
   // Folders already separate the work, so boring mode has no Working shelf.
@@ -635,10 +647,23 @@ function useSidebarThreads(input: {
     visibleSnoozedThreads,
     visibleWorkingThreads,
   } = shelves;
+  const draftProjectKeys = new Set(drafts.map((draft) => draft.projectKey));
+  const memberProjectKeys = (group: SidebarProjectSnapshot) =>
+    group.memberProjectRefs.map((ref) => `${ref.environmentId}:${ref.projectId}`);
   const projectFolders =
     folderGroups === null
       ? null
-      : groupSidebarThreadsByProject(folderGroups, activeThreads, keepEmpty).map((folder) => {
+      : groupSidebarThreadsByProject(
+          folderGroups,
+          activeThreads,
+          // A new thread's draft opens its project's folder before the first send.
+          (group) =>
+            keepEmpty(group) || memberProjectKeys(group).some((key) => draftProjectKeys.has(key)),
+        ).map((folder) => {
+          const memberKeys = new Set(memberProjectKeys(folder.group));
+          const folderDraftIds = drafts
+            .filter((draft) => memberKeys.has(draft.projectKey))
+            .map((draft) => draft.id);
           const collapsed = !resolveProjectExpanded(
             projectExpandedById,
             sidebarFolderExpansionKeys(folder.group),
@@ -652,6 +677,11 @@ function useSidebarThreads(input: {
           return {
             group: folder.group,
             collapsed,
+            memberKeys,
+            // Drafts sit above the folder's threads; a closed folder keeps only the open one.
+            draftIds: collapsed
+              ? folderDraftIds.filter((draftId) => draftId === routeDraftId)
+              : folderDraftIds,
             threads: listsAll
               ? folder.threads
               : [
@@ -662,6 +692,30 @@ function useSidebarThreads(input: {
             canShowLess: showAll && hidden.length > 0,
           };
         });
+  // Drafts with no folder to sit in stay above the threads, as outside boring mode.
+  const looseDraftIds =
+    projectFolders === null
+      ? drafts.map((draft) => draft.id)
+      : drafts
+          .filter(
+            (draft) => !projectFolders.some((folder) => folder.memberKeys.has(draft.projectKey)),
+          )
+          .map((draft) => draft.id);
+  const draftRowKey = (draftId: DraftId) => `draft:${draftId}`;
+  // Every listed row in drawn order, so numbered jumps and traversal follow the screen.
+  const orderedRowKeys = [
+    ...looseDraftIds.map(draftRowKey),
+    ...pinnedThreads.map(threadShellKey),
+    ...(projectFolders === null
+      ? activeThreads.map(threadShellKey)
+      : projectFolders.flatMap((folder) => [
+          ...folder.draftIds.map(draftRowKey),
+          ...folder.threads.map(threadShellKey),
+        ])),
+    ...visibleWorkingThreads.map(threadShellKey),
+    ...visibleSnoozedThreads.map(threadShellKey),
+    ...renderedSettledThreads.map(threadShellKey),
+  ];
   const orderedThreads = [
     ...pinnedThreads,
     ...(projectFolders === null
@@ -712,6 +766,12 @@ function useSidebarThreads(input: {
     workingShelfExpanded,
     toggleWorkingShelf: () => setWorkingShelfExpanded((value) => !value),
     projectFolders,
+    looseDraftIds,
+    listedDraftIds: [
+      ...looseDraftIds,
+      ...(projectFolders?.flatMap((folder) => folder.draftIds) ?? []),
+    ],
+    orderedRowKeys,
     toggleProjectFolder: (group: SidebarProjectSnapshot) => {
       const keys = sidebarFolderExpansionKeys(group);
       setProjectExpanded(keys, !resolveProjectExpanded(projectExpandedById, keys));
@@ -1412,6 +1472,22 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     },
   );
 
+  const { draftIds, routeDraftComposer } = useSidebarDrafts(
+    scopedProjectKeys,
+    routeDraftIdForRows,
+    draftTerminalLabels,
+  );
+  // Search and recent searches hide drafts, so they drop out while either is open.
+  const searchListedDraftIds = showThreadList ? draftIds : EMPTY_DRAFT_IDS;
+  const draftProjectKeys = useComposerDraftStore(
+    useShallow((store) =>
+      searchListedDraftIds.map((draftId) => {
+        const session = store.draftThreadsByThreadKey[draftId];
+        return session ? `${session.environmentId}:${session.projectId}` : "";
+      }),
+    ),
+  );
+
   const {
     pinnedThreads,
     draggableThreadKeys,
@@ -1437,6 +1513,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     workingShelfExpanded,
     toggleWorkingShelf,
     projectFolders,
+    looseDraftIds,
+    listedDraftIds,
+    orderedRowKeys: listedRowKeys,
     toggleProjectFolder,
     toggleProjectFolderShowAll,
     renderedSettledThreads,
@@ -1467,6 +1546,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       : null,
     keepEmptyFolders: (group) =>
       scopedProjectGroups.length > 0 || (group.pinned && !group.archived),
+    drafts: searchListedDraftIds.map((id, index) => ({
+      id,
+      projectKey: draftProjectKeys[index] ?? "",
+    })),
+    routeDraftId: routeDraftIdForRows,
   });
 
   const setThreadGroups = useSetThreadGroups();
@@ -1598,16 +1682,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const settledThreadKeysRef = useRef(settledThreadKeys);
   const snoozedThreadKeysRef = useRef(snoozedThreadKeys);
 
-  const { draftIds, routeDraftComposer } = useSidebarDrafts(
-    scopedProjectKeys,
-    routeDraftIdForRows,
-    draftTerminalLabels,
-  );
-  // Draft rows sit above the threads, so jumps and traversal reach them first.
-  // Search hides them, so they drop out while it is open.
-  const listedDraftIds = showThreadList ? draftIds : EMPTY_DRAFT_IDS;
+  // Draft rows come before the threads they sit above, so jumps and traversal reach them first.
   const draftIdByRowKey = new Map<string, DraftId>(listedDraftIds.map((id) => [`draft:${id}`, id]));
-  const orderedRowKeys = [...draftIdByRowKey.keys(), ...orderedThreadKeys];
+  // Threads a collapsed group hides take no jump number and traversal skips them.
+  const navigableThreadKeys = new Set(orderedThreadKeys);
+  const orderedRowKeys = listedRowKeys.filter(
+    (rowKey) => draftIdByRowKey.has(rowKey) || navigableThreadKeys.has(rowKey),
+  );
   const routeDraftRowKey = `draft:${routeDraftIdForRows}`;
   const routeRowKey = draftIdByRowKey.has(routeDraftRowKey) ? routeDraftRowKey : routeRowThreadKey;
 
@@ -4139,7 +4220,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     const items: ReactNode[] = [
                       <SidebarDraftBlock
                         key="draft-sessions"
-                        draftIds={draftIds}
+                        draftIds={looseDraftIds}
                         routeDraftComposer={routeDraftComposer}
                         terminalLabels={draftTerminalLabels}
                         jumpLabelByDraftId={draftJumpLabelById}
@@ -4263,6 +4344,26 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               onContextMenu={handleProjectFolderContextMenu}
                             />,
                           );
+                          if (folder.draftIds.length > 0) {
+                            items.push(
+                              <SidebarDraftBlock
+                                key={`project-folder-drafts:${folder.group.projectKey}`}
+                                draftIds={folder.draftIds}
+                                routeDraftComposer={routeDraftComposer}
+                                terminalLabels={draftTerminalLabels}
+                                jumpLabelByDraftId={draftJumpLabelById}
+                                projectByKey={projectByKey}
+                                projectIconFallbacksByKey={projectIconFallbacksByKey}
+                                projectDisplayNameByKey={projectDisplayNameByKey}
+                                routeDraftId={routeDraftIdForRows}
+                                layout={rowLayout}
+                                navigationParent={folderRow}
+                                onNavigateToDraft={navigateToDraft}
+                                onDraftContextMenu={handleDraftContextMenu}
+                                onFileDropDraft={handleFileDrop}
+                              />,
+                            );
+                          }
                           for (const thread of folder.threads) {
                             items.push(renderThreadRow(thread, "active", folderRow));
                           }
