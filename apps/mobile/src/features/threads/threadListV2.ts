@@ -566,28 +566,6 @@ function resolveThreadListV2ItemTimeLabel(
   );
 }
 
-/**
- * A folder's threads sit between its header and its "show more" row. Two-line folder rows show
- * the branch and pull request under the title.
- */
-function tagTwoLineFolderRows(items: ReadonlyArray<ThreadListV2ListItem>): ThreadListV2ListItem[] {
-  let insideFolder = false;
-  return items.map((entry) => {
-    if (entry.type === "v2-project-folder") {
-      insideFolder = !entry.collapsed;
-      return entry;
-    }
-    if (entry.type === "v2-project-folder-more") {
-      insideFolder = false;
-      return entry;
-    }
-    if (insideFolder && entry.type === "v2-thread") {
-      return { ...entry, folderRow: "two-line" };
-    }
-    return entry;
-  });
-}
-
 export function buildThreadListV2ListItems(input: {
   readonly items: ReadonlyArray<ThreadListV2Item>;
   readonly pendingTasks: ReadonlyArray<PendingNewTask>;
@@ -640,6 +618,9 @@ export function buildThreadListV2ListItems(input: {
     return {
       type: "v2-thread",
       key: `v2-thread:${item.thread.environmentId}:${item.thread.id}`,
+      ...(item.variant === "folder" && input.projectFoldersMultiline === true
+        ? { folderRow: "two-line" as const }
+        : {}),
       item,
       snoozeWakeLabelText,
       timeLabel: resolveThreadListV2ItemTimeLabel(item, snoozeWakeLabelText !== undefined, resolve),
@@ -705,10 +686,9 @@ export function buildThreadListV2ListItems(input: {
     });
     result.push(...threadItems.slice(settledShelfHeaderIndex));
   }
-  const folderRows = input.projectFoldersMultiline === true ? tagTwoLineFolderRows(result) : result;
-  return folderRows.map((entry, index) => {
+  return result.map((entry, index) => {
     if (entry.type !== "v2-thread" && entry.type !== "v2-pending") return entry;
-    const next = folderRows[index + 1];
+    const next = result[index + 1];
     const showTrailingDivider =
       next?.type === "v2-thread" || (next?.type === "v2-pending" && !next.showPendingDivider);
     return showTrailingDivider === entry.showTrailingDivider
