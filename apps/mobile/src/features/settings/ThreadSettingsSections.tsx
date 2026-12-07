@@ -67,7 +67,7 @@ export function SettingsLabsRouteScreen() {
               <SettingsSwitchRow
                 icon="text.alignleft"
                 label={gt`Two-line folder rows`}
-                subtitle={gt`Show folder threads on two lines: the title, then the branch, pull request, and agent.`}
+                subtitle={gt`Show folder threads on two lines: the title, then the items you place in Thread rows.`}
                 value={boringSidebarMultilineRows}
                 onValueChange={(value) => {
                   void savePreferences({ boringSidebarMultilineRows: value });

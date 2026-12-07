@@ -112,14 +112,6 @@ export const MOBILE_DEFAULT_STORED_LAYOUT: DefaultStoredLayout = {
   keep: ["middle", "bottom"],
 };
 
-/** Mobile's two-line project-folder rows keep the branch until someone edits the layout. */
-export const MOBILE_FOLDER_ROW_DEFAULT_STORED_LAYOUT: DefaultStoredLayout = {
-  top: ["title:truncate", "time"],
-  middle: [],
-  bottom: ["environment:wide", "branch:wide", "spacer", "pullRequest", "agents"],
-  hidden: [],
-};
-
 export function resolveSidebarRowLayout(
   stored: StoredSidebarRowLayout,
   defaults: DefaultStoredLayout = DEFAULT_STORED_LAYOUT,

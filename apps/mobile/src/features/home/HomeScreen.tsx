@@ -791,11 +791,7 @@ export function HomeScreen(props: HomeScreenProps) {
         )}
         providerInstance={resolveProviderInstance(thread)}
         providers={providersByEnvironmentId.get(thread.environmentId)}
-        environmentLabel={
-          environmentLabelsById.size > 1
-            ? (environmentLabelsById.get(thread.environmentId) ?? null)
-            : null
-        }
+        environmentLabel={environmentLabelsById.get(thread.environmentId) ?? null}
         environmentMachine={machineByEnvironmentId.get(thread.environmentId)}
         searchMatch={
           // Only rows listed for their messages show one and open at it.

@@ -1,7 +1,6 @@
 import { formatModelSlugName } from "@t3tools/shared/model";
 import type { ThreadGroupRow } from "@t3tools/client-runtime/state/thread-groups";
 import { useAtomValue } from "@effect/atom-react";
-import { resolveSidebarRowLayout } from "@t3tools/client-runtime/thread-row-layout";
 import * as Dialog from "../../components/ui/Dialog";
 import type { ThreadRowProviderInstance } from "./thread-provider-instance";
 import {
@@ -599,6 +598,7 @@ const ThreadListV2ProjectFolderHeader = memo(function ThreadListV2ProjectFolderH
           accessibilityLabel={gt`New thread in ${{ project: scope.title }}`}
           accessibilityRole="button"
           className="h-10 w-8 items-center justify-center"
+          hitSlop={{ top: 2, bottom: 2, left: 6, right: 6 }}
           onPress={() => onNewThreadInProject(targetProject)}
           style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
         >
@@ -1070,16 +1070,6 @@ export const ThreadListV2PendingRow = memo(function ThreadListV2PendingRow(props
     </>
   );
 });
-
-const TWO_LINE_FOLDER_ROW_LAYOUT = resolveSidebarRowLayout(
-  {},
-  {
-    top: ["title:truncate", "time"],
-    middle: [],
-    bottom: ["environment:wide", "branch:wide", "spacer", "pullRequest", "agents"],
-    hidden: [],
-  },
-);
 
 export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   readonly outline?: ThreadGroupRow | undefined;
@@ -2195,7 +2185,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
           >
             <ThreadRowLines
               content={rowItemContent}
-              layout={folderRowLayout ?? TWO_LINE_FOLDER_ROW_LAYOUT}
+              layout={folderRowLayout ?? rowLayout}
               error={
                 showsError
                   ? {
