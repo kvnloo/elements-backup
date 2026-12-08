@@ -1427,6 +1427,9 @@ describe("thread multi-select state and bulk action planning", () => {
       "queued",
       "legacy",
     ]);
+  });
+});
+
 describe("project folder two-line rows", () => {
   it("tags only folder threads (including selected threads in collapsed folders) and detects toggles", () => {
     const projectA = ProjectId.make("project-a");
