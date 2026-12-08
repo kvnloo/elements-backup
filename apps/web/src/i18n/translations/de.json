@@ -23518,5 +23518,9 @@
   "66825eec862c9c1c": "Schalte nur ein, was du ausprobieren möchtest. Du kannst alles hier später wieder ausschalten.",
   "454bb336dd9f898e": "Zurück",
   "0cba1f5dd57f69fe": "Verstanden",
-  "7fb7ec3e37bcad13": "Speichern fehlgeschlagen. Versuch es noch einmal."
+  "7fb7ec3e37bcad13": "Speichern fehlgeschlagen. Versuch es noch einmal.",
+  "e30497c950f38258": "Thread exportieren",
+  "1f3b9ed4e387e618": "Markdown (.md)",
+  "d168024fe0b14299": "JSON (.json)",
+  "3b106ff14765d4c6": "Thread konnte nicht exportiert werden"
 }

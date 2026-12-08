@@ -23555,5 +23555,9 @@
   "66825eec862c9c1c": "N’activez que ce que vous voulez essayer. Vous pourrez les désactiver ici plus tard.",
   "454bb336dd9f898e": "Retour",
   "0cba1f5dd57f69fe": "J’ai compris",
-  "7fb7ec3e37bcad13": "Impossible d’enregistrer. Réessayez."
+  "7fb7ec3e37bcad13": "Impossible d’enregistrer. Réessayez.",
+  "e30497c950f38258": "Exporter la conversation",
+  "1f3b9ed4e387e618": "Markdown (.md)",
+  "d168024fe0b14299": "JSON (.json)",
+  "3b106ff14765d4c6": "Échec de l'exportation de la conversation"
 }

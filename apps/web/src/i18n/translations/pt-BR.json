@@ -23456,5 +23456,9 @@
   "66825eec862c9c1c": "Ative apenas o que você quiser testar. Você pode desativar qualquer um deles aqui depois.",
   "454bb336dd9f898e": "Voltar",
   "0cba1f5dd57f69fe": "Entendi",
-  "7fb7ec3e37bcad13": "Não foi possível salvar. Tente novamente."
+  "7fb7ec3e37bcad13": "Não foi possível salvar. Tente novamente.",
+  "e30497c950f38258": "Exportar conversa",
+  "1f3b9ed4e387e618": "Markdown (.md)",
+  "d168024fe0b14299": "JSON (.json)",
+  "3b106ff14765d4c6": "Falha ao exportar a conversa"
 }
