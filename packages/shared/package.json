@@ -324,6 +324,10 @@
       "types": "./src/keybindingMatching.ts",
       "import": "./src/keybindingMatching.ts"
     },
+    "./threadExport": {
+      "types": "./src/threadExport.ts",
+      "import": "./src/threadExport.ts"
+    },
     "./threadTranscript": {
       "types": "./src/threadTranscript.ts",
       "import": "./src/threadTranscript.ts"

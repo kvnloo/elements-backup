@@ -25089,5 +25089,9 @@
   "f706aecb14cff5d5": ["Wejście: ", ["tokens"], ", ", ["cached"], " z pamięci podręcznej"],
   "4dfea773d58f15a8": ["Wejście: ", ["tokens"]],
   "a9de1f058a7e1f55": ["Wyjście: ", ["tokens"]],
-  "eaf3beb8101eccd9": "Nic nie wybrano"
+  "eaf3beb8101eccd9": "Nic nie wybrano",
+  "e30497c950f38258": "Eksportuj wątek",
+  "1f3b9ed4e387e618": "Markdown (.md)",
+  "d168024fe0b14299": "JSON (.json)",
+  "3b106ff14765d4c6": "Nie udało się wyeksportować wątku"
 }
