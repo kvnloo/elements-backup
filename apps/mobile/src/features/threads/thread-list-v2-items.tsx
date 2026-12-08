@@ -1093,8 +1093,6 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   readonly environmentLabel: string | null;
   readonly environmentMachine?: EnvironmentMachineKind;
   readonly rowLayout: SidebarRowLayout;
-  /** The same layout resolved for two-line project-folder rows. */
-  readonly folderRowLayout?: SidebarRowLayout;
   readonly pane?: "screen" | "sidebar";
   readonly showTrailingDivider?: boolean;
   readonly selected?: boolean;
@@ -1155,7 +1153,6 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     variant,
     folderRow,
     rowLayout,
-    folderRowLayout,
     onSelectThread,
     onOpenThreadPullRequests,
     onDeleteThread,
@@ -2186,7 +2183,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
           >
             <ThreadRowLines
               content={rowItemContent}
-              layout={withoutMissingFolderRowItems(folderRowLayout ?? rowLayout, {
+              layout={withoutMissingFolderRowItems(rowLayout, {
                 hasBranch: Boolean(thread.branch),
                 hasPullRequest: pr !== null,
               })}

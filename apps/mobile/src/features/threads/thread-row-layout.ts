@@ -13,10 +13,6 @@ import { mobilePreferencesAtom } from "../../state/preferences";
 
 const EMPTY_LAYOUT = {};
 
-/** Items a folder row draws itself or leaves out, as the desktop folder rows do. */
-const FOLDER_ROW_TITLE_OMITTED = new Set(["projectIcon", "projectName", "title"]);
-const FOLDER_ROW_META_OMITTED = new Set([...FOLDER_ROW_TITLE_OMITTED, "time"]);
-
 function withoutStraySpacers(tokens: ReadonlyArray<SidebarRowToken>): SidebarRowToken[] {
   const kept: SidebarRowToken[] = [];
   for (const token of tokens) {
@@ -25,31 +21,6 @@ function withoutStraySpacers(tokens: ReadonlyArray<SidebarRowToken>): SidebarRow
   }
   while (kept.at(-1)?.id === "spacer") kept.pop();
   return kept;
-}
-
-/**
- * The same saved layout, shaped like a desktop folder row: the title keeps its own line,
- * and the other lines merge under it without the project item the folder already shows.
- */
-function folderRowLayout(layout: SidebarRowLayout): SidebarRowLayout {
-  const titleLine =
-    (["top", "middle", "bottom"] as const).find((line) =>
-      layout[line].some((token) => token.id === "title"),
-    ) ?? "middle";
-  const title = layout[titleLine].find((token) => token.id === "title");
-  const merged = (["top", "middle", "bottom"] as const)
-    .filter((line) => line !== titleLine)
-    .flatMap((line) => layout[line].filter((token) => !FOLDER_ROW_META_OMITTED.has(token.id)));
-  return {
-    top: [
-      ...(title ? [{ ...title, form: "truncate" as const }] : []),
-      ...layout[titleLine].filter((token) => !FOLDER_ROW_TITLE_OMITTED.has(token.id)),
-    ],
-    middle: [],
-    bottom: withoutStraySpacers(merged),
-    hidden: layout.hidden,
-    keepLines: layout.keepLines.length > 0 ? ["bottom"] : [],
-  };
 }
 
 function useStoredThreadRowLayout() {
@@ -74,15 +45,9 @@ export function useThreadRowLayout() {
   );
 }
 
-/** The same saved layout, shaped like the desktop's two-line project-folder rows. */
-export function useThreadFolderRowLayout() {
-  const rowLayout = useThreadRowLayout();
-  return useMemo(() => folderRowLayout(rowLayout), [rowLayout]);
-}
-
 /**
- * A thread with no branch or pull request leaves their items out of the folder row, so the row
- * does not keep the empty space or height they would take.
+ * A folder row reads the same saved lines as a card. A thread with no branch or pull request
+ * leaves their items out, and an empty line folds instead of holding a blank row.
  */
 export function withoutMissingFolderRowItems(
   layout: SidebarRowLayout,
@@ -98,5 +63,6 @@ export function withoutMissingFolderRowItems(
     top: shape(layout.top),
     middle: shape(layout.middle),
     bottom: shape(layout.bottom),
+    keepLines: [],
   };
 }
