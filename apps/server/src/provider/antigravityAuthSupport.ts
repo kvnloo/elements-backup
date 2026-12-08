@@ -451,7 +451,7 @@ const linkAntigravityUserPlugins = Effect.fn("linkAntigravityUserPlugins")(
     const enabled = yield* readAntigravityUserPlugins(input.userHome);
     // An old workaround linked the whole folder, so new links would land in the user's plugins.
     if (yield* isAntigravityUserPluginsLink(profilePlugins, userPlugins)) {
-      yield* fs.remove(profilePlugins);
+      yield* fs.remove(profilePlugins, { force: true });
     }
     const entries = yield* fs
       .readDirectory(profilePlugins)

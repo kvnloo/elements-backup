@@ -193,10 +193,6 @@ const readAntigravityPluginManifest = Effect.fn("readAntigravityPluginManifest")
   return undefined;
 });
 
-/** A plugin shipping `"disabled": true` loads only when config.json enables it by folder name. */
-const isAntigravityPluginEnabled = (disabledByDefault: boolean, enabled: boolean | undefined) =>
-  disabledByDefault ? enabled === true : enabled !== false;
-
 /** Resolved target when `link` is a direct symlink into `userPluginsDirectory`, else undefined. */
 export const readAntigravityUserPluginLinkTarget = Effect.fn("readAntigravityUserPluginLinkTarget")(
   function* (link: string, userPluginsDirectory: string) {
@@ -248,18 +244,13 @@ const readAntigravityPluginsFromConfig = Effect.fn("readAntigravityPluginsFromCo
   const resolvedConfigDir = path.resolve(configDirectory);
   const pluginsDirectory = path.join(resolvedConfigDir, "plugins");
   const configPath = path.join(resolvedConfigDir, "config.json");
-  const plugins = new Map<string, AntigravityPluginEntry>();
-  for (const [name, plugin] of options?.inherited ?? []) {
-    // The profile linker carries a user's enabled override for a plugin that ships disabled.
-    plugins.set(name, { ...plugin, disabledByDefault: false });
-  }
+  const plugins = new Map<string, AntigravityPluginEntry>(options?.inherited);
   let preferences: ReadonlyMap<string, boolean> | undefined;
   if (plugins.size > 0) {
     preferences = yield* readAntigravityPluginPreferences(configPath);
-    for (const [name, plugin] of plugins) {
-      if (!isAntigravityPluginEnabled(plugin.disabledByDefault, preferences.get(name))) {
-        plugins.delete(name);
-      }
+    // The profile linker carries a user's enabled override for a plugin that ships disabled.
+    for (const name of plugins.keys()) {
+      if (preferences.get(name) === false) plugins.delete(name);
     }
   }
   // The profile linker replaces this link with a folder before agy launches.
@@ -286,7 +277,8 @@ const readAntigravityPluginsFromConfig = Effect.fn("readAntigravityPluginsFromCo
     const enabled = preferences.get(name);
     if (enabled === false) continue;
     const manifest = yield* readAntigravityPluginManifest(directory, budget);
-    if (manifest === undefined || !isAntigravityPluginEnabled(manifest.disabled, enabled)) continue;
+    // A plugin shipping `"disabled": true` loads only when config.json enables it by folder name.
+    if (manifest === undefined || (manifest.disabled && enabled !== true)) continue;
     plugins.set(name, {
       directory,
       disabledByDefault: manifest.disabled,
