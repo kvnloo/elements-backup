@@ -282,7 +282,12 @@ export function AssistantCitationChip({
     );
   const popupAnchor = activeSourceAnchor
     ? {
-        contextElement: activeSourceAnchor.source,
+        // Base UI hides a popover whose anchor leaves its context element's clipping
+        // ancestors. The message lane clips, so a pinned anchor would hide; the lane's
+        // parent leaves the timeline as the clip and scroll ancestor.
+        contextElement:
+          activeSourceAnchor.source.closest(".chat-content-lane")?.parentElement ??
+          activeSourceAnchor.source,
         getBoundingClientRect: () => {
           const rects = activeSourceAnchor.range.getClientRects();
           const rect =

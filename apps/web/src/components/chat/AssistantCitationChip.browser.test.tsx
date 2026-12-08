@@ -217,7 +217,14 @@ describe("citation comment popup position", () => {
     };
     const timeline = document.createElement("div");
     timeline.style.cssText = "position: fixed; inset: 0; overflow-y: auto;";
-    timeline.append(spacer(), source.sourceAnchor.source, spacer());
+    // Message lanes clip sideways, which Floating UI counts as clipping both axes.
+    const lane = document.createElement("div");
+    lane.className = "chat-content-lane";
+    lane.style.overflowX = "clip";
+    lane.append(source.sourceAnchor.source);
+    const row = document.createElement("div");
+    row.append(lane);
+    timeline.append(spacer(), row, spacer());
     document.body.append(timeline);
     using _timeline = { [Symbol.dispose]: () => timeline.remove() };
     // Moving the source collapsed the range.
