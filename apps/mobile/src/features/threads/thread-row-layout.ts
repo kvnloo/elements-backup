@@ -79,3 +79,24 @@ export function useThreadFolderRowLayout() {
   const rowLayout = useThreadRowLayout();
   return useMemo(() => folderRowLayout(rowLayout), [rowLayout]);
 }
+
+/**
+ * A thread with no branch or pull request leaves their items out of the folder row, so the row
+ * does not keep the empty space or height they would take.
+ */
+export function withoutMissingFolderRowItems(
+  layout: SidebarRowLayout,
+  input: { readonly hasBranch: boolean; readonly hasPullRequest: boolean },
+): SidebarRowLayout {
+  const keep = (token: SidebarRowToken) =>
+    (token.id !== "branch" || input.hasBranch) &&
+    (token.id !== "pullRequest" || input.hasPullRequest);
+  const shape = (tokens: ReadonlyArray<SidebarRowToken>) =>
+    withoutStraySpacers(tokens.filter(keep));
+  return {
+    ...layout,
+    top: shape(layout.top),
+    middle: shape(layout.middle),
+    bottom: shape(layout.bottom),
+  };
+}
