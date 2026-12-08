@@ -1,0 +1,5 @@
+- generic [active] [ref=f1e1]:
+  - 'figure "Desktop: icon on the folder header only" [ref=f1e2]':
+    - img "Desktop sidebar with project icons only on folder headers" [ref=f1e4]
+  - 'figure "Mobile: icon on the folder header only" [ref=f1e5]':
+    - img "Mobile thread rows without per-thread project icons" [ref=f1e7]
