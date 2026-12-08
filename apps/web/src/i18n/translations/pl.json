@@ -34469,8 +34469,8 @@
   "c35be9787c63cf5f": "Pozostaw puste, aby przekazać delegowane zadanie bez dodatkowych instrukcji roli.",
   "f662b51044e2821a": "Nie udało się zapisać roli. Spróbuj ponownie.",
   "dcbc3335a0af62ca": "Dodaj rolę",
-  "fa901749dfd23ce6": [
-    "Zmień nazwę roli ",
+  "91ab6b1e4c443a50": [
+    "Nazwa roli ",
     [
       "role"
     ]
@@ -34504,9 +34504,8 @@
     ]
   ],
   "65c7c3691beddab9": "Ta rola jest włączona w niektórych celach i wyłączona w innych. Przełącz, aby włączyć ją we wszystkich celach.",
-  "bf3249b7ff53aae2": "Wybierz jeden cel, aby zmienić nazwę tej roli.",
-  "f3e27d0e68ffd342": [
-    "Edytuj instrukcje roli ",
+  "cdbf872460f56f53": [
+    "Edytuj rolę ",
     [
       "role"
     ]
@@ -34534,12 +34533,12 @@
   ],
   "e838eecf5df441a9": "Wbudowanych ról nie można usunąć; wyłącz przełącznik, aby je dezaktywować.",
   "417c50d8c0b4f61d": "Wybierz niestandardową rolę do usunięcia",
-  "eda4ab4359ef9e54": "Nie udało się zapisać zmian. Spróbuj ponownie.",
+  "f9df3e966e1ff319": "Wybierz jeden cel, aby zmienić nazwę tej roli.",
   "085ecb66069196e4": "Kiedy używać",
   "4f113bb0bc732b3d": "Wyczyść",
+  "eda4ab4359ef9e54": "Nie udało się zapisać zmian. Spróbuj ponownie.",
   "6e69a38a27428f21": "Pozostaw prompt pusty, aby przekazać delegowane zadanie bez dodatkowych instrukcji roli.",
   "d292627e33bc2cc2": "Niestandardowe",
-  "3c6e7b02cb4c62de": "Prompt",
   "2a6ae7de6916cfa0": "Mieszane",
   "2f712bd044f73b7d": "Sprawdzanie środowisk…",
   "3da1c6c4ef6f1238": [

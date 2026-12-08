@@ -28439,12 +28439,11 @@
   "c35be9787c63cf5f": "Leave empty to pass the delegated task without extra role instructions.",
   "f662b51044e2821a": "Could not save role. Try again.",
   "dcbc3335a0af62ca": "Add role",
-  "fa901749dfd23ce6": [
-    "Rename ",
+  "91ab6b1e4c443a50": [
     [
       "role"
     ],
-    " role"
+    " role name"
   ],
   "51e62fe4c9610eed": [
     [
@@ -28476,13 +28475,12 @@
     " role"
   ],
   "65c7c3691beddab9": "This role is enabled on some targets and disabled on others. Toggle to enable it on all targets.",
-  "bf3249b7ff53aae2": "Select a single target to rename this role.",
-  "f3e27d0e68ffd342": [
+  "cdbf872460f56f53": [
     "Edit ",
     [
       "role"
     ],
-    " instructions"
+    " role"
   ],
   "a10297055b784e64": [
     "Reset ",
@@ -28508,12 +28506,12 @@
   ],
   "e838eecf5df441a9": "Built-in roles cannot be removed; toggle off to disable.",
   "417c50d8c0b4f61d": "Select a custom role to remove",
-  "eda4ab4359ef9e54": "Could not save changes. Try again.",
+  "f9df3e966e1ff319": "Select a single target to rename this role.",
   "085ecb66069196e4": "When to use",
   "4f113bb0bc732b3d": "Clear",
+  "eda4ab4359ef9e54": "Could not save changes. Try again.",
   "6e69a38a27428f21": "Leave prompt empty to pass the delegated task without extra role instructions.",
   "d292627e33bc2cc2": "Custom",
-  "3c6e7b02cb4c62de": "Prompt",
   "2a6ae7de6916cfa0": "Mixed",
   "2f712bd044f73b7d": "Checking environments…",
   "3da1c6c4ef6f1238": [
