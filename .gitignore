@@ -52,5 +52,3 @@ node_modules/
 
 /packages/ssh/.ssh-launcher-test-*/
 
-# Playwright CLI snapshots
-.playwright-cli/
