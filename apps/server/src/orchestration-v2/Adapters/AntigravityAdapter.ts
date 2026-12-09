@@ -63,6 +63,7 @@ import {
   extractAntigravityElicitationForm,
   extractAntigravityUserInputQuestion,
   isAntigravityForwardedChildToolUpdate,
+  makeAntigravityLeakedSystemMessages,
   makeAntigravityReadRepair,
   makeAntigravityUpdateStepsPlans,
   makeAntigravityUserInputResponse,
@@ -235,6 +236,7 @@ export function makeAntigravityAcpAdapterFlavor(
       // Repair keeps state across updates, so each runtime must have one session-update handler.
       const reads = makeAntigravityReadRepair();
       const plans = makeAntigravityUpdateStepsPlans();
+      const leaks = makeAntigravityLeakedSystemMessages();
       // Served reads are reported from the read handler, so they take turns with agent updates.
       const updates = yield* Semaphore.make(1);
       const startOrder = yield* Semaphore.make(1);
@@ -338,7 +340,9 @@ export function makeAntigravityAcpAdapterFlavor(
             : Deferred.succeed(stopProfileMcpWait, undefined);
         }).pipe(Effect.andThen(runtime.cancel)),
         handleSessionUpdate: (handler) => {
-          projectUpdate = handler;
+          const project = (notification: Parameters<typeof handler>[0]) =>
+            Effect.forEach(leaks(notification), handler, { discard: true });
+          projectUpdate = project;
           return runtime.handleSessionUpdate((notification) => {
             const started =
               startupActivity !== undefined &&
@@ -351,7 +355,7 @@ export function makeAntigravityAcpAdapterFlavor(
             const update = plans(repaired);
             return started.pipe(
               Effect.andThen(
-                update === undefined ? Effect.void : updates.withPermit(handler(update)),
+                update === undefined ? Effect.void : updates.withPermit(project(update)),
               ),
             );
           });
