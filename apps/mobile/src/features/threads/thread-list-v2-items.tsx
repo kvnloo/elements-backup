@@ -34,6 +34,8 @@ import {
   workingDurationShownMs,
 } from "@t3tools/client-runtime/state/models";
 import {
+  EXTERNAL_ISSUE_TRACKER,
+  parseExternalIssueUrl,
   type EnvironmentId,
   type EnvironmentMachineKind,
   type ThreadGroup,
@@ -81,6 +83,7 @@ import { useNowAfter } from "../../lib/clock";
 import { cn } from "../../lib/cn";
 import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 import { copyThreadReference } from "../../lib/copyThreadReference";
+import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import { flattenThemeColor, themeColorWithAlpha } from "../../lib/mobileTheme";
 import { useControlTheme } from "../../components/ui/useControlTheme";
@@ -1582,6 +1585,12 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   const navigation = useNavigation();
   const handleOpenIssues = useCallback(() => {
     if (issueCount === 1 && firstIssue) {
+      if (firstIssue.tracker === EXTERNAL_ISSUE_TRACKER) {
+        if (parseExternalIssueUrl(firstIssue.url) !== null) {
+          void tryOpenExternalUrl(firstIssue.url);
+        }
+        return;
+      }
       navigation.dispatch(
         StackActions.push("Issue", {
           environmentId: String(thread.environmentId),
