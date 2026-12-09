@@ -23276,5 +23276,6 @@
   "ca834f7ebabb9f37": [["label"], ": ", ["used"], " % verbraucht über ", ["accounts"], " Konten"],
   "39b83a62239554fc": "Richtung der Nutzungslimit-Balken auf Standard zurücksetzen",
   "1d28859f957f9a4b": "Verbraucht",
-  "4817dcff4ca87b3a": [["elapsed"], " % sollten jetzt verbraucht sein"]
+  "4817dcff4ca87b3a": [["elapsed"], " % sollten jetzt verbraucht sein"],
+  "d8100bea0fea8b37": "Dieser Kopplungscode ist abgelaufen, wurde bereits verwendet oder ist ungültig. Erstelle einen neuen Kopplungscode und versuche es erneut."
 }
