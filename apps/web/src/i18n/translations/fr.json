@@ -23801,5 +23801,6 @@
   ],
   "1d39176684bf17b3": "Impossible d'insérer les instructions de la compétence. Choisissez un fichier de compétence local complet et lisible.",
   "215ec8bfe5df602c": "Insertion des instructions de la compétence dans ce message en cours.",
-  "3f03e263cdc77407": "Renvoyez quand elles apparaissent dans le brouillon."
+  "3f03e263cdc77407": "Renvoyez quand elles apparaissent dans le brouillon.",
+  "d8100bea0fea8b37": "Ce code d’appairage a expiré, a déjà été utilisé ou n’est pas valide. Créez un nouveau code d’appairage et réessayez."
 }
