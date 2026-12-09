@@ -24,8 +24,13 @@ import {
   resolveThreadActivityTimestamp,
 } from "@t3tools/client-runtime/state/thread-sort";
 import { type EnvironmentThreadSearchMatch } from "@t3tools/client-runtime/state/thread-search";
-import { resolveThreadProviderStack } from "@t3tools/client-runtime/state/models";
+import {
+  formatWorkingDurationLabel,
+  resolveThreadProviderStack,
+  workingDurationShownMs,
+} from "@t3tools/client-runtime/state/models";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { secondTick, toServerClock } from "@t3tools/client-runtime/clock";
 import {
   AuthOrchestrationOperateScope,
   type ContextMenuSource,
@@ -43,14 +48,20 @@ import {
   CheckIcon,
   CircleAlertIcon,
   CircleCheckIcon,
+  CircleDashedIcon,
+  CircleDotDashedIcon,
   ClockIcon,
   FolderGit2Icon,
   GitBranchIcon,
+  MessageCircleQuestionIcon,
   PinIcon,
   PinOffIcon,
+  ShieldQuestionIcon,
   SquarePenIcon,
   TerminalIcon,
   Undo2Icon,
+  UnplugIcon,
+  UserRoundIcon,
   XIcon,
 } from "lucide-react";
 import {
@@ -58,6 +69,7 @@ import {
   Fragment,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
@@ -82,7 +94,7 @@ import {
   useEnvironmentScope,
   useEnvironmentScopeDenied,
 } from "../../state/session";
-import { formatRelativeTime } from "../../timestampFormat";
+import { formatRelativeTime, parseTimestampDate } from "../../timestampFormat";
 import type { SidebarThreadSummary } from "../../types";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { cn } from "~/lib/utils";
@@ -92,14 +104,14 @@ import {
   hasUnseenCompletion,
   resolveThreadListRowStatus,
   shouldRecedeThreadListRow,
+  type ThreadListStatus,
 } from "@t3tools/client-runtime/state/thread-status";
 import {
   animateSidebarLayoutChanges,
   resolveSidebarRowAccessibility,
   type SidebarDropVerb,
   resolveThreadLastVisitedAt,
-  isSidebarThreadWoke,
-  resolveSidebarTopStatus,
+  resolveWorkingStartedAt,
   useRetainedValue,
   withoutRemovedCheckout,
   useSidebarRowSubscriptionLease,
@@ -127,8 +139,7 @@ import { makeWorkspaceFileDropHandlers } from "../chat/workspaceFileDrop";
 import { preloadThreadPullRequestsPanel } from "../chat/rightPanelSurfacePreload";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { getTriggerDisplayModelName } from "../chat/providerIconUtils";
-import { shouldShowInstanceBadge } from "../../providerInstances";
-import type { SidebarProviderEntry } from "./sidebarProviderEntries";
+import { shouldShowInstanceBadge, type ProviderInstanceEntry } from "../../providerInstances";
 import { useThreadRunningTerminalIds } from "../../state/terminalSessions";
 import { InlineButton } from "../ui/button";
 import { Kbd } from "../ui/kbd";
@@ -153,8 +164,21 @@ import { useThreadHasUnsentDraft } from "../../composerDraftStore";
 import { ThreadDetailsIssueRows } from "../chat/ThreadDetailsIssueRows";
 import { IssueGlyph, issueStatePresentation } from "../issue/issuePresentation";
 import { useThreadIntentPrefetch } from "./useThreadIntentPrefetch";
-import { ThreadTopStatusLabel, TopStatusIcon } from "./ThreadTopStatus";
 
+// The fields thread rows show. Provider status pushes refresh `checkedAt`,
+// status and auth on every provider; leaving those out keeps each
+// environment's map, and every memoized row, stable across them.
+export type SidebarProviderEntry = Pick<
+  ProviderInstanceEntry,
+  | "instanceId"
+  | "driverKind"
+  | "enabled"
+  | "displayName"
+  | "accentColor"
+  | "acpRegistryAgentId"
+  | "acpRegistryIconUrl"
+  | "models"
+>;
 function compactSidebarTimeLabel(timestamp: string, nowMs: number, resolve: MessageResolver) {
   const parts = formatRelativeTime(timestamp, nowMs, resolve);
   if (parts === null) return "";
@@ -198,6 +222,23 @@ export function JumpHintBadge(props: { label: string }) {
 // does not shift under the pointer when the hint is narrower (⌘N on macOS).
 export const JUMP_HINT_SLOT_CLASS_NAME =
   "grid justify-items-end [&>*]:col-start-1 [&>*]:row-start-1 [&>:not([data-jump-hint])]:invisible";
+
+function WorkingDuration(props: { environmentId: EnvironmentId; startedAt: string | null }) {
+  const startedMs = props.startedAt !== null ? Date.parse(props.startedAt) : Number.NaN;
+  if (Number.isNaN(startedMs)) return null;
+  return <WorkingDurationLabel environmentId={props.environmentId} startedMs={startedMs} />;
+}
+
+// Self-ticking on the shared clock, keeping the snapshot stable until the displayed duration changes.
+function WorkingDurationLabel(props: { environmentId: EnvironmentId; startedMs: number }) {
+  const readShownMs = () =>
+    workingDurationShownMs(
+      toServerClock(props.environmentId, secondTick.getSnapshot()) - props.startedMs,
+    );
+  const shownMs = useSyncExternalStore(secondTick.subscribe, readShownMs, readShownMs);
+  const messages = useMessages();
+  return <span className="tabular-nums">{formatWorkingDurationLabel(shownMs, messages)}</span>;
+}
 
 function terminalProcessLabel(count: number, resolve: MessageResolver): string {
   return resolve(
@@ -615,6 +656,137 @@ const dropVerbBadge: Record<SidebarDropVerb, ReactNode> = {
   ),
 };
 
+const TOP_STATUS_ICONS = {
+  connection: UnplugIcon,
+  working: CircleDashedIcon,
+  waiting: CircleDotDashedIcon,
+  input: MessageCircleQuestionIcon,
+  request: UserRoundIcon,
+  approval: ShieldQuestionIcon,
+  failed: CircleAlertIcon,
+  done: CircleCheckIcon,
+  woke: AlarmClockIcon,
+} as const;
+
+function TopStatusIcon(props: { icon: keyof typeof TOP_STATUS_ICONS; className: string }) {
+  const Icon = TOP_STATUS_ICONS[props.icon];
+  return <Icon aria-hidden className={cn("shrink-0", props.className)} />;
+}
+
+const TOP_STATUS_STYLE = {
+  connecting: ["connection", "text-muted-foreground"],
+  reconnecting: ["connection", "text-muted-foreground"],
+  offline: ["connection", "text-muted-foreground"],
+  preparing: ["working", "text-info-foreground"],
+  working: ["working", "text-info-foreground"],
+  waiting: ["waiting", "text-muted-foreground"],
+  approval: ["approval", "text-warning-foreground"],
+  input: ["input", "text-indigo-600 dark:text-indigo-300"],
+  request: ["request", "text-guest-foreground"],
+  limited: ["failed", "text-warning-foreground"],
+  failed: ["failed", "text-error-foreground"],
+  woke: ["woke", "text-warning-foreground"],
+  done: ["done", "text-success-foreground"],
+} as const satisfies Record<string, readonly [keyof typeof TOP_STATUS_ICONS, string]>;
+
+type SidebarTopStatusKey = keyof typeof TOP_STATUS_STYLE;
+
+function resolveTopStatusLabel(
+  key: SidebarTopStatusKey,
+  goalActive: boolean,
+  gt: ReturnType<typeof useGT>,
+): string {
+  switch (key) {
+    case "connecting":
+      return gt`Connecting`;
+    case "reconnecting":
+      return gt`Reconnecting`;
+    case "offline":
+      return gt`Offline`;
+    case "preparing":
+      return gt`Setting up`;
+    case "working":
+      return goalActive
+        ? gt({ context: "thread status: working on a goal" })`Goal`
+        : gt({ context: "thread status" })`Working`;
+    case "waiting":
+      return gt({ context: "thread status" })`Waiting`;
+    case "approval":
+      return gt({ context: "thread status: needs approval" })`Approval`;
+    case "input":
+      return gt({ context: "thread status: needs user input" })`Input`;
+    case "request":
+      return gt({ context: "thread status: guest request" })`Request`;
+    case "limited":
+      return gt({ context: "thread status: usage limited" })`Limited`;
+    case "failed":
+      return gt({ context: "thread status" })`Failed`;
+    case "woke":
+      return gt({ context: "thread status: woke from snooze" })`Woke`;
+    case "done":
+      return gt({ context: "thread status" })`Done`;
+  }
+}
+
+/** Resolves a thread row's status and top-right badge; null `topStatus` leaves the slot to time. */
+export function resolveSidebarThreadStatus(
+  thread: SidebarThreadSummary,
+  lastVisitedAt: string | undefined,
+  wokeAt: string | null,
+  gt: ReturnType<typeof useGT>,
+) {
+  const isUnread = hasUnseenCompletion({ ...thread, lastVisitedAt });
+  const status = resolveThreadListRowStatus({ ...thread, lastVisitedAt });
+  const wokeAtDate = wokeAt === null ? null : parseTimestampDate(wokeAt);
+  const lastVisitedDate = lastVisitedAt === undefined ? null : parseTimestampDate(lastVisitedAt);
+  const isWoke =
+    wokeAtDate !== null &&
+    (lastVisitedDate === null || lastVisitedDate < wokeAtDate) &&
+    thread.settledOverride !== "settled";
+  const key: SidebarTopStatusKey | null =
+    status !== "ready" ? status : isWoke ? "woke" : isUnread ? "done" : null;
+  if (key === null) return { status, topStatus: null, isWoke, isUnread };
+  const [icon, className] = TOP_STATUS_STYLE[key];
+  return {
+    status,
+    topStatus: {
+      label: resolveTopStatusLabel(key, thread.goal?.status === "active", gt),
+      icon,
+      className,
+    },
+    isWoke,
+    isUnread,
+  };
+}
+
+export function ThreadTopStatusLabel(props: {
+  topStatus: NonNullable<ReturnType<typeof resolveSidebarThreadStatus>["topStatus"]>;
+  status: ThreadListStatus;
+  thread: Pick<SidebarThreadSummary, "environmentId" | "latestRun" | "runtime">;
+}) {
+  const { topStatus, status, thread } = props;
+  const durationStart =
+    status === "preparing" || status === "working"
+      ? resolveWorkingStartedAt(thread)
+      : status === "waiting"
+        ? (thread.latestRun?.completedAt ?? null)
+        : null;
+  return (
+    <span className={cn("inline-flex items-center gap-1 font-medium", topStatus.className)}>
+      <TopStatusIcon icon={topStatus.icon} className="size-4" />
+      {/* Not a live region: a collapsed sidebar is inert, so
+          BackgroundThreadAnnouncer and the open thread's
+          timeline speak status changes instead. */}
+      {topStatus.label}
+      {durationStart !== null ? (
+        <span aria-hidden>
+          <WorkingDuration environmentId={thread.environmentId} startedAt={durationStart} />
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 type SidebarThreadRowProps = {
   thread: SidebarThreadSummary;
   // "folder" is a one-line row inside a boring sidebar project folder;
@@ -859,13 +1031,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     ? resolveThreadCurrentPullRequestLink(thread.pullRequests)
     : null;
 
-  const isUnread = hasUnseenCompletion({ ...thread, lastVisitedAt });
-  const status = resolveThreadListRowStatus({ ...thread, lastVisitedAt });
-  const isWoke = isSidebarThreadWoke({
-    wokeAt: props.wokeAt,
+  const { isUnread, status, isWoke, topStatus } = resolveSidebarThreadStatus(
+    thread,
     lastVisitedAt,
-    settledOverride: thread.settledOverride,
-  });
+    props.wokeAt,
+    gt,
+  );
   const shouldRecede = shouldRecedeThreadListRow({
     status,
     isUnread,
@@ -873,15 +1044,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     isActive: props.isActive,
     isSelected,
   });
-  const topStatus = resolveSidebarTopStatus(
-    {
-      status,
-      goalActive: thread.goal?.status === "active",
-      isWoke,
-      isUnread,
-    },
-    messages,
-  );
   const isWokeStatus = topStatus?.icon === "woke";
 
   const branchMismatch = resolveLocalCheckoutBranchMismatch({

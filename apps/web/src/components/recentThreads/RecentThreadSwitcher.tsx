@@ -1,7 +1,3 @@
-import {
-  hasUnseenCompletion,
-  resolveThreadListRowStatus,
-} from "@t3tools/client-runtime/state/thread-status";
 import { useAtomValue } from "@effect/atom-react";
 import {
   parseScopedThreadKey,
@@ -19,16 +15,17 @@ import type { EnvironmentMachineKind, ScopedThreadRef } from "@t3tools/contracts
 import { isMacPlatform } from "@t3tools/shared/keybindings";
 import { threadRecentUse } from "@t3tools/shared/paletteSearch";
 import { useRouter, type AnyRouter } from "@tanstack/react-router";
-import { T, useGT, useMessages } from "gt-react";
-import { useEffect, useId, useState } from "react";
+import { T, useGT } from "gt-react";
+import { useId, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 
 import { resolveShortcutCommand } from "../../keybindings";
+import { isEditableFocused } from "../../lib/editableFocus";
 import { primaryServerKeybindingsAtom } from "../../state/server";
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { registerCommands } from "../../shortcuts/dispatcher";
-import { useVisibleThreadShells } from "../../state/entities";
+import { useQuietThreadShell } from "../../state/entities";
 import { useEnvironmentIdentities, useEnvironmentMachines } from "../../state/environments";
 import { environmentThreadShells } from "../../state/threads";
 import {
@@ -39,19 +36,15 @@ import {
 import { useUiStateStore } from "../../uiStateStore";
 import { useProjectLookups } from "../CommandPaletteLookups";
 import { ProjectFavicon } from "../ProjectFavicon";
+import { sidebarProviderEntriesAtom } from "../Sidebar";
+import { resolveThreadLastVisitedAt, threadShortcutContext } from "../Sidebar.logic";
 import {
-  isSidebarThreadWoke,
-  resolveSidebarTopStatus,
-  resolveThreadLastVisitedAt,
-  threadShortcutContext,
-} from "../Sidebar.logic";
-import { RelativeTimeLabel, SidebarProviderStack } from "../sidebar/SidebarThreadRow";
-import {
-  EMPTY_PROVIDER_ENTRIES,
-  sidebarProviderEntriesAtom,
+  RelativeTimeLabel,
+  resolveSidebarThreadStatus,
+  SidebarProviderStack,
+  ThreadTopStatusLabel,
   type SidebarProviderEntry,
-} from "../sidebar/sidebarProviderEntries";
-import { ThreadTopStatusLabel } from "../sidebar/ThreadTopStatus";
+} from "../sidebar/SidebarThreadRow";
 import { CommandFooter, CommandListHeading, CommandOverlayPopup } from "../ui/command";
 import { Kbd, KbdGroup } from "../ui/kbd";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
@@ -63,7 +56,6 @@ import {
   type SwitcherEvent,
   type SwitcherOpen,
   type SwitcherResult,
-  type SwitcherState,
 } from "./recentThreadSwitcher.logic";
 import { recentThreadList } from "./recentThreadVisits.logic";
 import {
@@ -73,6 +65,7 @@ import {
 } from "./recentThreadVisitsStore";
 
 const SHOW_DELAY_MS = 200;
+const EMPTY_PROVIDER_ENTRIES: ReadonlyMap<string, SidebarProviderEntry> = new Map();
 
 interface SwitcherView {
   readonly open: SwitcherOpen;
@@ -85,12 +78,12 @@ type Dispatch = (event: SwitcherEvent) => void;
 const threadKeyOf = (thread: Pick<EnvironmentThreadShell, "environmentId" | "id">) =>
   scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
 
-const listedThreads = () => appAtomRegistry.get(environmentThreadShells.navigationThreadShellsAtom);
+const listedThreads = () =>
+  appAtomRegistry.get(environmentThreadShells.liveNavigationThreadShellsAtom);
 
 // Closed popups can stay mounted, so only open ones count.
-const MODAL_SELECTOR = ["dialog-popup", "alert-dialog-popup", "sheet-popup"]
-  .map((slot) => `[data-slot="${slot}"][data-open]`)
-  .join(",");
+const MODAL_SELECTOR =
+  '[data-slot="dialog-popup"][data-open],[data-slot="alert-dialog-popup"][data-open],[data-slot="sheet-popup"][data-open]';
 
 // Window listeners added after the dispatcher's, such as the chat's while the terminal is
 // focused, act on handled keys too.
@@ -99,29 +92,31 @@ function takeEvent(event: KeyboardEvent) {
   event.stopImmediatePropagation();
 }
 
-function createRecentThreadSwitcher(
-  router: AnyRouter,
-  render: (view: SwitcherView | null) => void,
-) {
-  let state: SwitcherState = null;
-  let now = "";
+function createRecentThreadSwitcher(router: AnyRouter) {
+  let view: SwitcherView | null = null;
   let showTimer: ReturnType<typeof setTimeout> | null = null;
   let releaseKeys: (() => void) | null = null;
+  let stop: (() => void) | null = null;
+  const listeners = new Set<() => void>();
 
   const routeThreadRef = () => resolveThreadRouteRef(router.state.matches.at(-1)?.params ?? {});
 
   const navigateTo = (threadKey: string) => {
     const ref = parseScopedThreadKey(threadKey);
-    if (ref === null) return;
-    void router.navigate({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(ref) });
+    if (ref !== null) {
+      void router.navigate({
+        to: "/$environmentId/$threadId",
+        params: buildThreadRouteParams(ref),
+      });
+    }
   };
 
-  const apply = (result: SwitcherResult) => {
-    state = result.state;
-    setRecentThreadSwitcherOpen(state !== null);
-    render(state === null ? null : { open: state, now });
-    if (state === null) {
-      if (showTimer !== null) clearTimeout(showTimer);
+  const apply = (result: SwitcherResult, now = view?.now ?? "") => {
+    view = result.state === null ? null : { open: result.state, now };
+    setRecentThreadSwitcherOpen(view !== null);
+    for (const listener of listeners) listener();
+    if (view === null) {
+      clearTimeout(showTimer ?? undefined);
       showTimer = null;
       releaseKeys?.();
       releaseKeys = null;
@@ -134,17 +129,19 @@ function createRecentThreadSwitcher(
   };
 
   const dispatch: Dispatch = (event) => {
-    if (state !== null) apply(updateSwitcher(state, event));
+    if (view !== null) apply(updateSwitcher(view.open, event));
   };
 
   const readList = (backwards: boolean) => {
-    const fill = listedThreads().map((thread) => ({
-      key: threadKeyOf(thread),
-      // Not `threadSearchSubject`: its cache holds one subject per shell, the palette's.
-      recentUse: threadRecentUse(threadSearchRecency(thread)),
-    }));
-    const visibleKeys = new Set(fill.map((candidate) => candidate.key));
-    const { keys, ownCount } = recentThreadList(readThreadVisits(), visibleKeys, fill);
+    const threads = listedThreads();
+    const visibleKeys = new Set(threads.map(threadKeyOf));
+    const { keys, ownCount } = recentThreadList(readThreadVisits(), visibleKeys, () =>
+      threads.map((thread) => ({
+        key: threadKeyOf(thread),
+        // Not `threadSearchSubject`: its cache holds one subject per shell, the palette's.
+        recentUse: threadRecentUse(threadSearchRecency(thread)),
+      })),
+    );
     // The first row is covered unless the window is on its thread. The latest location already
     // names a switch that has not resolved yet, so a quick second tap sees where the first went.
     const firstRef = keys[0] === undefined ? null : parseScopedThreadKey(keys[0]);
@@ -159,7 +156,12 @@ function createRecentThreadSwitcher(
       event,
       appAtomRegistry.get(primaryServerKeybindingsAtom),
       {
-        context: threadShortcutContext(routeThreadRef()),
+        matchCommand: (candidate) =>
+          candidate === "thread.recent.next" || candidate === "thread.recent.previous",
+        readContext: () => ({
+          ...threadShortcutContext(routeThreadRef()),
+          editableFocus: isEditableFocused(event.target),
+        }),
       },
     );
     const switcherEvent = switcherKeyEvent(event, command);
@@ -177,9 +179,8 @@ function createRecentThreadSwitcher(
       if (target !== null) navigateTo(target);
       return;
     }
-    now = new Date().toISOString();
-    apply(openSwitcher(list.keys, list.options));
-    if (state === null) return;
+    apply(openSwitcher(list.keys, list.options), new Date().toISOString());
+    if (view === null) return;
     // Capture scopes run newest first, so this one beats any a component (the composer's stash)
     // registered since mount.
     releaseKeys = registerCommands({}, { capture: true, onKeyDown });
@@ -189,14 +190,11 @@ function createRecentThreadSwitcher(
   const onKeyUp = (event: KeyboardEvent) => {
     if (event.key === "Control") dispatch({ type: "commit" });
   };
-
   const onBlur = () => dispatch({ type: "cancel" });
-
   // Once shown, the list's own backdrop takes outside presses.
   const onPointerDown = () => {
-    if (state !== null && !state.shown) dispatch({ type: "cancel" });
+    if (view !== null && !view.open.shown) dispatch({ type: "cancel" });
   };
-
   const recordVisit = (ref: ScopedThreadRef | null) => {
     if (ref !== null) recordThreadVisit(scopedThreadKey(ref));
   };
@@ -228,18 +226,26 @@ function createRecentThreadSwitcher(
     };
   };
 
-  return { start, dispatch };
+  const subscribe = (listener: () => void) => {
+    listeners.add(listener);
+    if (listeners.size === 1) stop = start();
+    return () => {
+      listeners.delete(listener);
+      if (listeners.size > 0) return;
+      stop?.();
+      stop = null;
+    };
+  };
+
+  return { subscribe, getSnapshot: () => view, dispatch };
 }
 
 /** Ctrl+Tab's recent threads: a tap flips back, a hold shows the list. */
 export function RecentThreadSwitcher() {
   const router = useRouter();
-  const [view, setView] = useState<SwitcherView | null>(null);
   const [liveRegion, setLiveRegion] = useState<HTMLElement | null>(null);
-  const [switcher] = useState(() => createRecentThreadSwitcher(router, setView));
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers the switcher's key scope, window key-up and blur listeners, and the route visit recorder
-  useEffect(() => switcher.start(), [switcher]);
+  const [switcher] = useState(() => createRecentThreadSwitcher(router));
+  const view = useSyncExternalStore(switcher.subscribe, switcher.getSnapshot, switcher.getSnapshot);
 
   return (
     <>
@@ -260,16 +266,14 @@ function RecentThreadList(props: {
   readonly liveRegion: HTMLElement | null;
   readonly dispatch: Dispatch;
 }) {
-  const { open, now } = props.view;
+  const { open } = props.view;
   const headingId = useId();
-  const threads = useVisibleThreadShells();
   const { projectByKey } = useProjectLookups();
   const providerEntriesByEnvironment = useAtomValue(sidebarProviderEntriesAtom);
   const environmentMachineById = useEnvironmentMachines();
   const environmentLabelById = new Map(
     useEnvironmentIdentities().map((environment) => [environment.environmentId, environment.label]),
   );
-  const threadByKey = new Map(threads.map((thread) => [threadKeyOf(thread), thread]));
 
   return (
     <div
@@ -295,29 +299,20 @@ function RecentThreadList(props: {
             aria-labelledby={headingId}
             className="min-h-0 overflow-y-auto overscroll-contain"
           >
-            {open.order.map((key, index) => {
-              const thread = threadByKey.get(key);
-              if (thread === undefined) return null;
-              return (
-                <RecentThreadRow
-                  key={key}
-                  thread={thread}
-                  project={projectByKey.get(`${thread.environmentId}:${thread.projectId}`) ?? null}
-                  now={now}
-                  current={index === 0 && !open.covered}
-                  index={index}
-                  count={open.order.length}
-                  selected={index === open.highlight}
-                  environmentLabel={environmentLabelById.get(thread.environmentId) ?? null}
-                  environmentMachine={environmentMachineById.get(thread.environmentId) ?? "server"}
-                  providerEntryByInstanceId={
-                    providerEntriesByEnvironment.get(thread.environmentId) ?? EMPTY_PROVIDER_ENTRIES
-                  }
-                  liveRegion={props.liveRegion}
-                  dispatch={props.dispatch}
-                />
-              );
-            })}
+            {open.order.map((key, index) => (
+              <RecentThreadRow
+                key={key}
+                threadKey={key}
+                index={index}
+                view={props.view}
+                projectByKey={projectByKey}
+                environmentLabelById={environmentLabelById}
+                environmentMachineById={environmentMachineById}
+                providerEntriesByEnvironment={providerEntriesByEnvironment}
+                liveRegion={props.liveRegion}
+                dispatch={props.dispatch}
+              />
+            ))}
           </div>
         </div>
         <CommandFooter>
@@ -342,47 +337,44 @@ function RecentThreadList(props: {
 }
 
 function RecentThreadRow(props: {
-  readonly thread: EnvironmentThreadShell;
-  readonly project: EnvironmentProject | null;
-  readonly now: string;
-  readonly current: boolean;
+  readonly threadKey: string;
   readonly index: number;
-  readonly count: number;
-  readonly selected: boolean;
-  readonly environmentLabel: string | null;
-  readonly environmentMachine: EnvironmentMachineKind;
-  readonly providerEntryByInstanceId: ReadonlyMap<string, SidebarProviderEntry>;
+  readonly view: SwitcherView;
+  readonly projectByKey: ReadonlyMap<string, EnvironmentProject>;
+  readonly environmentLabelById: ReadonlyMap<string, string>;
+  readonly environmentMachineById: ReadonlyMap<string, EnvironmentMachineKind>;
+  readonly providerEntriesByEnvironment: ReadonlyMap<
+    string,
+    ReadonlyMap<string, SidebarProviderEntry>
+  >;
   readonly liveRegion: HTMLElement | null;
   readonly dispatch: Dispatch;
 }) {
-  const { thread, project, index, selected, dispatch } = props;
+  const { threadKey, index, view, dispatch } = props;
+  const thread = useQuietThreadShell(parseScopedThreadKey(threadKey));
   const gt = useGT();
-  const m = useMessages();
-  const localLastVisitedAt = useUiStateStore(
-    (state) => state.threadLastVisitedAtById[threadKeyOf(thread)],
-  );
-  const lastVisitedAt = resolveThreadLastVisitedAt(thread.lastVisitedAt, localLastVisitedAt);
-  const status = resolveThreadListRowStatus({ ...thread, lastVisitedAt });
-  const topStatus = resolveSidebarTopStatus(
-    {
-      status,
-      goalActive: thread.goal?.status === "active",
-      isWoke: isSidebarThreadWoke({
-        wokeAt: threadWokeAt(thread, { now: props.now }),
-        lastVisitedAt,
-        settledOverride: thread.settledOverride,
-      }),
-      isUnread: hasUnseenCompletion({ ...thread, lastVisitedAt }),
-    },
-    m,
+  const localLastVisitedAt = useUiStateStore((state) => state.threadLastVisitedAtById[threadKey]);
+  if (thread === null || thread.archivedAt !== null) return null;
+  const current = index === 0 && !view.open.covered;
+  const selected = index === view.open.highlight;
+  const project = props.projectByKey.get(`${thread.environmentId}:${thread.projectId}`) ?? null;
+  const environmentLabel = props.environmentLabelById.get(thread.environmentId) ?? null;
+  const environmentMachine = props.environmentMachineById.get(thread.environmentId) ?? "server";
+  const providerEntryByInstanceId =
+    props.providerEntriesByEnvironment.get(thread.environmentId) ?? EMPTY_PROVIDER_ENTRIES;
+  const { status, topStatus } = resolveSidebarThreadStatus(
+    thread,
+    resolveThreadLastVisitedAt(thread.lastVisitedAt, localLastVisitedAt),
+    threadWokeAt(thread, { now: view.now }),
+    gt,
   );
   const spoken = [
     thread.title,
     project?.title,
-    props.environmentLabel,
+    environmentLabel,
     topStatus?.label,
-    props.current ? gt({ context: "the thread you are on now" })`current` : null,
-    gt`${{ position: index + 1 }} of ${{ count: props.count }}`,
+    current ? gt({ context: "the thread you are on now" })`current` : null,
+    gt`${{ position: index + 1 }} of ${{ count: view.open.order.length }}`,
   ]
     .filter(Boolean)
     .join(", ");
@@ -409,7 +401,7 @@ function RecentThreadRow(props: {
           <span className="flex shrink-0 items-center text-muted-foreground text-xs tabular-nums">
             {topStatus ? (
               <ThreadTopStatusLabel topStatus={topStatus} status={status} thread={thread} />
-            ) : props.current ? (
+            ) : current ? (
               gt({ context: "the thread you are on now" })`Current`
             ) : (
               <RelativeTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />
@@ -418,15 +410,15 @@ function RecentThreadRow(props: {
         </span>
         <span className="flex h-4 min-w-0 items-center gap-1.5 text-secondary-label text-xs">
           {project ? <span className="max-w-[40%] shrink-0 truncate">{project.title}</span> : null}
-          {props.environmentLabel !== null ? (
+          {environmentLabel !== null ? (
             <>
               {project ? <span className="shrink-0 text-muted-foreground/70">·</span> : null}
               <EnvironmentMachineIcon
                 aria-hidden
-                kind={props.environmentMachine}
+                kind={environmentMachine}
                 className="size-3.5 shrink-0 text-icon-muted"
               />
-              <span className="min-w-0 flex-1 truncate">{props.environmentLabel}</span>
+              <span className="min-w-0 flex-1 truncate">{environmentLabel}</span>
             </>
           ) : (
             <span className="flex-1" />
@@ -434,7 +426,7 @@ function RecentThreadRow(props: {
           <span className="inline-flex shrink-0 items-center gap-1">
             <SidebarProviderStack
               thread={thread}
-              providerEntryByInstanceId={props.providerEntryByInstanceId}
+              providerEntryByInstanceId={providerEntryByInstanceId}
             />
           </span>
         </span>

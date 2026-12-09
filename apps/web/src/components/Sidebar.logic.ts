@@ -12,7 +12,6 @@ import {
 import {
   hasUnseenCompletion,
   resolveThreadListStatus,
-  type ThreadListStatus,
   type ThreadListStatusInput,
 } from "@t3tools/client-runtime/state/thread-status";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
@@ -52,7 +51,6 @@ import {
 import type { SidebarThreadSummary, Thread } from "../types";
 import { normalizeSearchText } from "../lib/utils";
 import { isLatestRunSettled } from "../session-logic";
-import { parseTimestampDate } from "../timestampFormat";
 import { THREAD_STATUS_TEXT } from "@t3tools/client-runtime/state/thread-activity-announcement";
 import { observeIntersection } from "../lib/observeIntersection";
 import { deadlineAfter, deadlineStore, type ClockStore } from "@t3tools/client-runtime/clock";
@@ -1070,130 +1068,6 @@ export function resolveAdjacentThreadId<T>(input: {
   }
 
   return currentIndex < threadIds.length - 1 ? (threadIds[currentIndex + 1] ?? null) : null;
-}
-
-export type SidebarTopStatusIcon =
-  | "connection"
-  | "working"
-  | "waiting"
-  | "input"
-  | "request"
-  | "approval"
-  | "failed"
-  | "done"
-  | "woke";
-
-export interface SidebarTopStatus {
-  readonly label: string;
-  readonly icon: SidebarTopStatusIcon;
-  readonly className: string;
-}
-
-/** The status a thread card shows top right; null leaves the slot to its time. */
-export function resolveSidebarTopStatus(
-  input: {
-    readonly status: ThreadListStatus;
-    readonly goalActive: boolean;
-    readonly isWoke: boolean;
-    readonly isUnread: boolean;
-  },
-  resolve: MessageResolver = m,
-): SidebarTopStatus | null {
-  switch (input.status) {
-    case "connecting":
-    case "reconnecting":
-    case "offline":
-      return {
-        label:
-          input.status === "connecting"
-            ? resolve(msg`Connecting`)
-            : input.status === "reconnecting"
-              ? resolve(msg`Reconnecting`)
-              : resolve(msg`Offline`),
-        icon: "connection",
-        className: "text-muted-foreground",
-      };
-    case "preparing":
-      return {
-        label: resolve(msg`Setting up`),
-        icon: "working",
-        className: "text-info-foreground",
-      };
-    case "working":
-      return {
-        label: input.goalActive
-          ? resolve(msg({ context: "thread status: working on a goal" })`Goal`)
-          : resolve(msg({ context: "thread status" })`Working`),
-        icon: "working",
-        className: "text-info-foreground",
-      };
-    case "waiting":
-      return {
-        label: resolve(msg({ context: "thread status" })`Waiting`),
-        icon: "waiting",
-        className: "text-muted-foreground",
-      };
-    case "approval":
-      return {
-        label: resolve(msg({ context: "thread status: needs approval" })`Approval`),
-        icon: "approval",
-        className: "text-warning-foreground",
-      };
-    case "input":
-      return {
-        label: resolve(msg({ context: "thread status: needs user input" })`Input`),
-        icon: "input",
-        className: "text-indigo-600 dark:text-indigo-300",
-      };
-    case "request":
-      return {
-        label: resolve(msg({ context: "thread status: guest request" })`Request`),
-        icon: "request",
-        className: "text-guest-foreground",
-      };
-    case "limited":
-      return {
-        label: resolve(msg({ context: "thread status: usage limited" })`Limited`),
-        icon: "failed",
-        className: "text-warning-foreground",
-      };
-    case "failed":
-      return {
-        label: resolve(msg({ context: "thread status" })`Failed`),
-        icon: "failed",
-        className: "text-error-foreground",
-      };
-    case "ready":
-      if (input.isWoke) {
-        return {
-          label: resolve(msg({ context: "thread status: woke from snooze" })`Woke`),
-          icon: "woke",
-          className: "text-warning-foreground",
-        };
-      }
-      return input.isUnread
-        ? {
-            label: resolve(msg({ context: "thread status" })`Done`),
-            icon: "done",
-            className: "text-success-foreground",
-          }
-        : null;
-  }
-}
-
-export function isSidebarThreadWoke(input: {
-  readonly wokeAt: string | null;
-  readonly lastVisitedAt: string | undefined;
-  readonly settledOverride: SidebarThreadSummary["settledOverride"];
-}): boolean {
-  const wokeAtDate = input.wokeAt === null ? null : parseTimestampDate(input.wokeAt);
-  const lastVisitedDate =
-    input.lastVisitedAt === undefined ? null : parseTimestampDate(input.lastVisitedAt);
-  return (
-    wokeAtDate !== null &&
-    (lastVisitedDate === null || lastVisitedDate < wokeAtDate) &&
-    input.settledOverride !== "settled"
-  );
 }
 
 /** What the window title says the open thread is doing, in the words its announcer uses. */

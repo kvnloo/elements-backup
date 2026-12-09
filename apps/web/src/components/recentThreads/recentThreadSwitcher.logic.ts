@@ -7,8 +7,6 @@ export interface SwitcherOpen {
   readonly covered: boolean;
 }
 
-export type SwitcherState = SwitcherOpen | null;
-
 export type SwitcherEvent =
   | { type: "tab"; backwards: boolean }
   | { type: "show" }
@@ -17,7 +15,7 @@ export type SwitcherEvent =
   | { type: "cancel" };
 
 export interface SwitcherResult {
-  readonly state: SwitcherState;
+  readonly state: SwitcherOpen | null;
   readonly switchTo: string | null;
 }
 
