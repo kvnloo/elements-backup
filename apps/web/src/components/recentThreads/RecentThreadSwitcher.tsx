@@ -11,6 +11,7 @@ import type {
 import { threadSearchRecency } from "@t3tools/client-runtime/state/thread-search";
 import { threadWokeAt } from "@t3tools/client-runtime/state/thread-settled";
 import { resolveThreadActivityTimestamp } from "@t3tools/client-runtime/state/thread-sort";
+import { movedThreadCopyKeys } from "@t3tools/client-runtime/state/threads";
 import type { EnvironmentMachineKind, ScopedThreadRef } from "@t3tools/contracts";
 import { isMacPlatform } from "@t3tools/shared/keybindings";
 import { threadRecentUse } from "@t3tools/shared/paletteSearch";
@@ -81,13 +82,13 @@ const threadKeyOf = (thread: Pick<EnvironmentThreadShell, "environmentId" | "id"
 const listedThreads = () =>
   appAtomRegistry.get(environmentThreadShells.liveNavigationThreadShellsAtom);
 
-// Persisted, non-archived, non-hidden threads (includes subagents opened in main view).
+// Persisted, non-archived, non-hidden, non-moved threads (includes subagents opened in main view).
 const openableThreadKeys = () => {
-  const keys = new Set<string>();
-  for (const thread of appAtomRegistry.get(environmentThreadShells.visibleThreadShellsAtom)) {
-    if (thread.archivedAt === null) keys.add(threadKeyOf(thread));
-  }
-  return keys;
+  const active = appAtomRegistry
+    .get(environmentThreadShells.visibleThreadShellsAtom)
+    .filter((thread) => thread.archivedAt === null);
+  const movedCopies = movedThreadCopyKeys(active);
+  return new Set(active.map(threadKeyOf).filter((key) => !movedCopies.has(key)));
 };
 
 // Closed popups can stay mounted, so only open ones count.
