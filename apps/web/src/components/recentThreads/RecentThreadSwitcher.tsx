@@ -4,6 +4,7 @@ import {
   scopedThreadKey,
   scopeThreadRef,
 } from "@t3tools/client-runtime/environment";
+import { threadKey } from "@t3tools/client-runtime/state/entities";
 import type {
   EnvironmentProject,
   EnvironmentThreadShell,
@@ -79,16 +80,17 @@ type Dispatch = (event: SwitcherEvent) => void;
 const threadKeyOf = (thread: Pick<EnvironmentThreadShell, "environmentId" | "id">) =>
   scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
 
-const listedThreads = () =>
-  appAtomRegistry.get(environmentThreadShells.liveNavigationThreadShellsAtom);
-
 // Persisted, non-archived, non-hidden, non-moved threads (includes subagents opened in main view).
 const openableThreadKeys = () => {
   const active = appAtomRegistry
     .get(environmentThreadShells.visibleThreadShellsAtom)
-    .filter((thread) => thread.archivedAt === null);
-  const movedCopies = movedThreadCopyKeys(active);
-  return new Set(active.map(threadKeyOf).filter((key) => !movedCopies.has(key)));
+    .filter((t) => t.archivedAt === null);
+  const moved = movedThreadCopyKeys(active);
+  return new Set(
+    active
+      .filter((t) => !moved.has(threadKey(scopeThreadRef(t.environmentId, t.id))))
+      .map(threadKeyOf),
+  );
 };
 
 // Closed popups can stay mounted, so only open ones count.
@@ -111,14 +113,10 @@ function createRecentThreadSwitcher(router: AnyRouter) {
 
   const routeThreadRef = () => resolveThreadRouteRef(router.state.matches.at(-1)?.params ?? {});
 
-  const navigateTo = (threadKey: string) => {
-    const ref = parseScopedThreadKey(threadKey);
-    if (ref !== null) {
-      void router.navigate({
-        to: "/$environmentId/$threadId",
-        params: buildThreadRouteParams(ref),
-      });
-    }
+  const navigateTo = (key: string) => {
+    const ref = parseScopedThreadKey(key);
+    if (ref === null) return;
+    void router.navigate({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(ref) });
   };
 
   const apply = (result: SwitcherResult, now = view?.now ?? "") => {
@@ -142,7 +140,7 @@ function createRecentThreadSwitcher(router: AnyRouter) {
 
   const readList = (backwards: boolean) => {
     const { keys, ownCount } = recentThreadList(readThreadVisits(), openableThreadKeys(), () =>
-      listedThreads().map((thread) => ({
+      appAtomRegistry.get(environmentThreadShells.liveNavigationThreadShellsAtom).map((thread) => ({
         key: threadKeyOf(thread),
         // Not `threadSearchSubject`: its cache holds one subject per shell, the palette's.
         recentUse: threadRecentUse(threadSearchRecency(thread)),
