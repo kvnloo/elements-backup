@@ -61,7 +61,7 @@ const decodeSkillsConfig = Schema.decodeUnknownOption(
   ),
 );
 // agy reads only the first manifest present, and skips the plugin when that one does not parse.
-const PLUGIN_MANIFEST_PATHS = [
+export const ANTIGRAVITY_PLUGIN_MANIFEST_PATHS = [
   [".antigravity-plugin", "plugin.json"],
   [".gemini-plugin", "plugin.json"],
   ["plugin.json"],
@@ -176,7 +176,7 @@ const readAntigravityPluginManifest = Effect.fn("readAntigravityPluginManifest")
   budget?: ScanBudget,
 ) {
   const path = yield* Path.Path;
-  for (const segments of PLUGIN_MANIFEST_PATHS) {
+  for (const segments of ANTIGRAVITY_PLUGIN_MANIFEST_PATHS) {
     const raw = yield* readAntigravityBoundedFile(path.join(pluginDirectory, ...segments), budget);
     if (raw === undefined) continue;
     const decoded = decodePluginManifest(raw.replace(/^\uFEFF/, ""));
