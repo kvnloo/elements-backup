@@ -79,7 +79,6 @@ import {
   rewriteInlineMarkdownImageUrls,
 } from "../markdown/markdownDocument.ts";
 import { useTimelineEmbedWidth } from "./embedWidth.ts";
-import { openThreadPullRequest } from "./git/threadGit.ts";
 import { hasMentionCandidates, type MentionLinkTarget, useMentionLinks } from "./mentionLinks.ts";
 import {
   type MessageLinkMenuItemId,
@@ -89,6 +88,7 @@ import {
   threadLinkRef,
   threadLinkStep,
 } from "./messageLinks.ts";
+import { openThreadWebLink } from "./openThreadWebLink.ts";
 import {
   buildMessageImageGallery,
   type MessageImageContext,
@@ -354,10 +354,9 @@ function readEnvironmentAppOrigins(environmentId: EnvironmentId): ReadonlyArray<
   return connection._tag === "Some" ? [connection.value.httpBaseUrl] : [];
 }
 
-/**
- * apps/mobile's message link handling: thread links open their thread, change request links
- * their PR screen when a project here reads them, files the file viewer, other links the browser.
- */
+let latestMessageLinkPress = 0;
+
+/** Thread, issue, PR and file links open in the app when the environment can serve them. */
 function openMessageLink(
   navigation: Navigation,
   threadRef: ScopedThreadRef,
@@ -366,6 +365,7 @@ function openMessageLink(
   openInspectorPreview: ((target: ThreadInspectorPreviewTarget) => void) | null,
   reply: MessageReply | undefined,
 ) {
+  const press = ++latestMessageLinkPress;
   const target = messageLinkTarget(
     href,
     readEnvironmentPreviewTunnelOff(threadRef.environmentId),
@@ -390,19 +390,14 @@ function openMessageLink(
         openLocalPreview(navigation, threadRef, target.url);
       }
       return;
-    case "web": {
-      const projectId = appAtomRegistry.get(environmentThreadDetails.threadAtom(threadRef))
-        ?.projection.thread.projectId;
-      if (projectId == null) openUrl(target.url);
-      else {
-        openThreadPullRequest(
-          navigation,
-          { environmentId: threadRef.environmentId, projectId },
-          target.url,
-        );
-      }
+    case "web":
+      void openThreadWebLink(
+        navigation,
+        threadRef,
+        target.url,
+        () => press === latestMessageLinkPress,
+      );
       return;
-    }
     case "external":
       openUrl(target.url);
       return;
@@ -445,7 +440,7 @@ function openMessageLink(
 }
 
 /**
- * Opens a link in a thread's markdown as its messages do: files in the viewer, PRs in the app.
+ * Opens a link in a thread's markdown as its messages do: files in the viewer, issues and PRs in the app.
  * `directory` is where relative file links start, for a markdown file's own links.
  */
 export function useThreadLinkPress(
