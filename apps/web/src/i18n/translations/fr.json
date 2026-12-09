@@ -23691,5 +23691,6 @@
         "stopped": "Arrêt de la recherche d’outils T3"
       }
     ]
-  ]
+  ],
+  "d8100bea0fea8b37": "Ce code d’appairage a expiré, a déjà été utilisé ou n’est pas valide. Créez un nouveau code d’appairage et réessayez."
 }

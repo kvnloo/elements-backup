@@ -14333,5 +14333,6 @@
         "stopped": "Durchsuchen von T3-Tools abgebrochen"
       }
     ]
-  ]
+  ],
+  "d8100bea0fea8b37": "Dieser Kopplungscode ist abgelaufen, wurde bereits verwendet oder ist ungültig. Erstelle einen neuen Kopplungscode und versuche es erneut."
 }
