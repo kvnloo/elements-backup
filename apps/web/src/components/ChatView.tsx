@@ -1024,7 +1024,6 @@ export default function ChatView(props: ChatViewProps) {
     const nextSelection = resolveAutomaticDraftFallbackSync({
       draft: store.getComposerDraft(composerDraftTarget),
       fallbackSelection: draftFallbackSelection,
-      fallbackSelections: globalFallbackModelSelections(settings),
       previousResolutionSelection,
     });
     if (nextSelection) {
@@ -1038,7 +1037,6 @@ export default function ChatView(props: ChatViewProps) {
     isServerThread,
     multipleModelSelections,
     previousDraftResolutionSelectionRef,
-    settings,
   ]);
   const serverThreadProviders = serverThread
     ? (providersByEnvironment.get(serverThread.environmentId) ?? [])
