@@ -1422,6 +1422,7 @@ const threadExportCommand = Command.make("export", {
               }
               return yield* projections.getThreadExportProjection(threadId, {
                 includeTools: flags.includeTools,
+                format,
               });
             }),
           )
