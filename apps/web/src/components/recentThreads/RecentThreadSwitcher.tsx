@@ -81,6 +81,15 @@ const threadKeyOf = (thread: Pick<EnvironmentThreadShell, "environmentId" | "id"
 const listedThreads = () =>
   appAtomRegistry.get(environmentThreadShells.liveNavigationThreadShellsAtom);
 
+// Persisted, non-archived, non-hidden threads (includes subagents opened in main view).
+const openableThreadKeys = () => {
+  const keys = new Set<string>();
+  for (const thread of appAtomRegistry.get(environmentThreadShells.visibleThreadShellsAtom)) {
+    if (thread.archivedAt === null) keys.add(threadKeyOf(thread));
+  }
+  return keys;
+};
+
 // Closed popups can stay mounted, so only open ones count.
 const MODAL_SELECTOR =
   '[data-slot="dialog-popup"][data-open],[data-slot="alert-dialog-popup"][data-open],[data-slot="sheet-popup"][data-open]';
@@ -122,10 +131,8 @@ function createRecentThreadSwitcher(router: AnyRouter) {
       releaseKeys = null;
     }
     // A thread archived or deleted while the list was open is not opened.
-    const switchTo = result.switchTo;
-    if (switchTo !== null && listedThreads().some((thread) => threadKeyOf(thread) === switchTo)) {
-      navigateTo(switchTo);
-    }
+    if (result.switchTo !== null && openableThreadKeys().has(result.switchTo))
+      navigateTo(result.switchTo);
   };
 
   const dispatch: Dispatch = (event) => {
@@ -133,10 +140,8 @@ function createRecentThreadSwitcher(router: AnyRouter) {
   };
 
   const readList = (backwards: boolean) => {
-    const threads = listedThreads();
-    const visibleKeys = new Set(threads.map(threadKeyOf));
-    const { keys, ownCount } = recentThreadList(readThreadVisits(), visibleKeys, () =>
-      threads.map((thread) => ({
+    const { keys, ownCount } = recentThreadList(readThreadVisits(), openableThreadKeys(), () =>
+      listedThreads().map((thread) => ({
         key: threadKeyOf(thread),
         // Not `threadSearchSubject`: its cache holds one subject per shell, the palette's.
         recentUse: threadRecentUse(threadSearchRecency(thread)),
@@ -202,8 +207,8 @@ function createRecentThreadSwitcher(router: AnyRouter) {
   const start = () => {
     recordVisit(routeThreadRef());
     const disposers = [
-      // A first visit can take a while to resolve; a quick tap must already count it.
-      router.subscribe("onBeforeNavigate", ({ toLocation }) =>
+      // onBeforeLoad counts a visit before its route resolves and still fires after redirects like /settings.
+      router.subscribe("onBeforeLoad", ({ toLocation }) =>
         recordVisit(resolveThreadRouteRef(router.matchRoutes(toLocation).at(-1)?.params ?? {})),
       ),
       registerCommands(
@@ -359,9 +364,6 @@ function RecentThreadRow(props: {
   const selected = index === view.open.highlight;
   const project = props.projectByKey.get(`${thread.environmentId}:${thread.projectId}`) ?? null;
   const environmentLabel = props.environmentLabelById.get(thread.environmentId) ?? null;
-  const environmentMachine = props.environmentMachineById.get(thread.environmentId) ?? "server";
-  const providerEntryByInstanceId =
-    props.providerEntriesByEnvironment.get(thread.environmentId) ?? EMPTY_PROVIDER_ENTRIES;
   const { status, topStatus } = resolveSidebarThreadStatus(
     thread,
     resolveThreadLastVisitedAt(thread.lastVisitedAt, localLastVisitedAt),
@@ -415,7 +417,7 @@ function RecentThreadRow(props: {
               {project ? <span className="shrink-0 text-muted-foreground/70">·</span> : null}
               <EnvironmentMachineIcon
                 aria-hidden
-                kind={environmentMachine}
+                kind={props.environmentMachineById.get(thread.environmentId) ?? "server"}
                 className="size-3.5 shrink-0 text-icon-muted"
               />
               <span className="min-w-0 flex-1 truncate">{environmentLabel}</span>
@@ -426,7 +428,10 @@ function RecentThreadRow(props: {
           <span className="inline-flex shrink-0 items-center gap-1">
             <SidebarProviderStack
               thread={thread}
-              providerEntryByInstanceId={providerEntryByInstanceId}
+              providerEntryByInstanceId={
+                props.providerEntriesByEnvironment.get(thread.environmentId) ??
+                EMPTY_PROVIDER_ENTRIES
+              }
             />
           </span>
         </span>

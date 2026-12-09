@@ -104,6 +104,17 @@ it("taps back to the previous thread without drawing the list", async () => {
   using _environment = installFakeEnvironment([threadA, threadB, threadC]);
   const { router, app } = await renderAfterVisitingThreeThreads();
   await using _app = app;
+  // Opening Settings redirects to /settings/general; later thread visits must still be recorded.
+  await act(() => router.navigate({ to: "/settings" }));
+  for (const thread of [threadA, threadB]) {
+    await act(() =>
+      router.navigate({
+        to: "/$environmentId/$threadId",
+        params: { environmentId: ENVIRONMENT_ID, threadId: thread.id },
+      }),
+    );
+    await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
+  }
   using _timers = fakeTimers();
 
   await userEvent.keyboard("{Control>}{Tab}");
@@ -112,7 +123,7 @@ it("taps back to the previous thread without drawing the list", async () => {
   await userEvent.keyboard("{/Control}");
   await act(() => vi.advanceTimersByTime(300));
 
-  await vi.waitFor(() => expect(router.history.location.pathname).toBe(pathOf(threadB)));
+  await vi.waitFor(() => expect(router.history.location.pathname).toBe(pathOf(threadA)));
   expect(document.querySelector('[role="listbox"]')).toBeNull();
 });
 

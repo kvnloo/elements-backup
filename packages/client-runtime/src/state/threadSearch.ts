@@ -362,10 +362,7 @@ export function threadSearchRecency(thread: ThreadSearchShell) {
           openedAt: localOpenedAt,
         }
       : (thread.opens ?? null);
-  return {
-    activityAt: Number.isFinite(activityAt) ? activityAt : null,
-    opens,
-  };
+  return { activityAt: Number.isFinite(activityAt) ? activityAt : null, opens };
 }
 
 function buildThreadSearchSubject(
