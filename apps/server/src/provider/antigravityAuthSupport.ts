@@ -312,16 +312,6 @@ const antigravityUserConfigFiles = [
   ["config", "mcp_config.json"],
 ] as const;
 
-const createAntigravitySymlink = (
-  target: string,
-  link: string,
-  type: "file" | "dir" | "junction",
-) =>
-  Effect.tryPromise({
-    try: () => NodeFSP.symlink(target, link, type),
-    catch: (cause) => new AntigravitySkillLinkError({ link, cause }),
-  });
-
 /** Private GEMINI_HOME isolates credentials and hooks; link global skills, rules and MCP servers from the real ~/.gemini. */
 const linkAntigravityUserConfig = Effect.fn("linkAntigravityUserConfig")(function* (input: {
   readonly profileDirectory: string;
@@ -383,7 +373,10 @@ const linkAntigravityUserConfig = Effect.fn("linkAntigravityUserConfig")(functio
         yield* fs.remove(link);
       }
       yield* fs.makeDirectory(path.dirname(link), { recursive: true });
-      yield* createAntigravitySymlink(target, link, type);
+      yield* Effect.tryPromise({
+        try: () => NodeFSP.symlink(target, link, type),
+        catch: (cause) => new AntigravitySkillLinkError({ link, cause }),
+      });
     }).pipe(
       Effect.catch((error) =>
         Effect.logWarning("Antigravity user configuration is not linked into the profile.", {
@@ -489,7 +482,7 @@ const linkAntigravityUserPlugins = Effect.fn("linkAntigravityUserPlugins")(
       yield* fs.makeDirectory(profilePlugins, { recursive: true });
       for (const [name, plugin] of toLink) {
         const link = path.join(profilePlugins, name);
-        const linked = yield* createAntigravitySymlink(plugin.directory, link, "dir").pipe(
+        const linked = yield* fs.symlink(plugin.directory, link).pipe(
           Effect.as(true),
           Effect.catch((error) =>
             Effect.gen(function* () {
