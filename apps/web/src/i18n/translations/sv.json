@@ -23047,7 +23047,7 @@
   "39b83a62239554fc": "Återställ riktning för användningsgränsstaplar till standard",
   "1d28859f957f9a4b": "Använt",
   "4817dcff4ca87b3a": [["elapsed"], " % använt vid det här laget"],
-  "29ee35713cee48e3": "T3 home folder",
-  "8b35b7b136a8eba8": ["Effective folder: ", ["location"]],
-  "dbd9b8eb2fa45903": "Absolute folder on the host for new worktrees. Leave empty to use the environment’s location."
+  "29ee35713cee48e3": "T3-hemmappen",
+  "8b35b7b136a8eba8": ["Gällande mapp: ", ["location"]],
+  "dbd9b8eb2fa45903": "Absolut mapp på värden för nya worktrees. Lämna tomt för att använda miljöns plats."
 }

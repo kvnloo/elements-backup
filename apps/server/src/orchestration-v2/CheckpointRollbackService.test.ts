@@ -56,6 +56,7 @@ const layerCheckpointRollbackService = CheckpointRollbackService.layer.pipe(
   Layer.provide(
     Layer.mergeAll(
       NodeServices.layer,
+      NodeCrypto.layerDigest,
       layerNoTaskFolders,
       Layer.mock(ServerConfig.ServerConfig)({ worktreesDir: "/synthetic-worktrees" } as never),
       ServerSettings.layerTest(),
@@ -251,6 +252,7 @@ it.effect.each([
         Layer.mergeAll(
           ThreadCommandExecutor.layer,
           NodeServices.layer,
+          NodeCrypto.layerDigest,
           layerNoTaskFolders,
           Layer.mock(ServerConfig.ServerConfig)({ worktreesDir } as never),
           ServerSettings.layerTest(),
@@ -511,6 +513,7 @@ it.effect.each([{ restoreFiles: true, status: "ready" }])(
           Layer.mergeAll(
             ThreadCommandExecutor.layer,
             NodeServices.layer,
+            NodeCrypto.layerDigest,
             Layer.mock(ServerConfig.ServerConfig)({ worktreesDir } as never),
             ServerSettings.layerTest(),
             Layer.mock(ProjectStore.ProjectStoreV2)({

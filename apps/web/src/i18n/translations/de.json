@@ -23277,7 +23277,7 @@
   "39b83a62239554fc": "Richtung der Nutzungslimit-Balken auf Standard zurücksetzen",
   "1d28859f957f9a4b": "Verbraucht",
   "4817dcff4ca87b3a": [["elapsed"], " % sollten jetzt verbraucht sein"],
-  "29ee35713cee48e3": "T3 home folder",
-  "8b35b7b136a8eba8": ["Effective folder: ", ["location"]],
-  "dbd9b8eb2fa45903": "Absolute folder on the host for new worktrees. Leave empty to use the environment’s location."
+  "29ee35713cee48e3": "T3-Home-Ordner",
+  "8b35b7b136a8eba8": ["Effektiver Ordner: ", ["location"]],
+  "dbd9b8eb2fa45903": "Absoluter Ordner auf dem Host für neue Worktrees. Leer lassen, um den Speicherort der Umgebung zu verwenden."
 }

@@ -8887,27 +8887,32 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     const worktreePath = path.resolve(input.cwd, rawWorktreePath);
     const previousOwner = input.path === null ? null : yield* worktreeOwnership.read(worktreePath);
     const commonDir =
-      projectDirectory !== undefined || previousOwner !== null ? yield* resolveCommonDir : null;
-    const recordOwnership =
+      projectDirectory !== undefined || options?.recordOwnership === true || previousOwner !== null
+        ? yield* resolveCommonDir
+        : null;
+    const shouldRecordOwnership =
       commonDir !== null &&
-      (projectDirectory !== undefined || previousOwner?.startsWith(`${commonDir}\0`) === true)
-        ? Effect.gen(function* () {
-            const adminDir = yield* runGitStdout(
-              "GitVcsDriver.createWorktree.recordOwnership",
-              worktreePath,
-              ["rev-parse", "--absolute-git-dir"],
-            );
-            yield* worktreeOwnership.record(
-              worktreePath,
-              adminDir.replace(/\r?\n$/, ""),
-              commonDir,
-            );
-          }).pipe(
-            Effect.catch((cause) =>
-              Effect.logWarning("could not record worktree ownership", { worktreePath, cause }),
-            ),
-          )
-        : Effect.void;
+      (projectDirectory !== undefined ||
+        options?.recordOwnership === true ||
+        previousOwner?.commonDir === commonDir);
+    let ownershipRecorded = false;
+    const recordOwnership = shouldRecordOwnership
+      ? Effect.gen(function* () {
+          const adminDir = yield* runGitStdout(
+            "GitVcsDriver.createWorktree.recordOwnership",
+            worktreePath,
+            ["rev-parse", "--absolute-git-dir"],
+          );
+          const worktreeCommonDir = yield* readGitCommonDir(worktreePath);
+          if (worktreeCommonDir !== commonDir) return;
+          yield* worktreeOwnership.record(worktreePath, adminDir.replace(/\r?\n$/, ""), commonDir);
+          ownershipRecorded = true;
+        }).pipe(
+          Effect.catch((cause) =>
+            Effect.logWarning("could not record worktree ownership", { worktreePath, cause }),
+          ),
+        )
+      : Effect.void;
     const lockReason =
       addHelp && `${addHelp.stdout}\n${addHelp.stderr}`.includes("--reason")
         ? `t3-create-${yield* random.uuidV4()}`
@@ -9014,6 +9019,11 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     // Set inside the claim's uninterruptible region: a pending cancel still surfaces as it ends.
     let claimed = false;
     const onWorktreeClaimed = progress?.onWorktreeClaimed;
+    const hadGitMarkerBeforeCheckout = shouldRecordOwnership
+      ? yield* fileSystem
+          .exists(path.join(worktreePath, ".git"))
+          .pipe(Effect.orElseSucceed(() => true))
+      : true;
     yield* (
       fastCheckout
         ? checkoutCache
@@ -9049,7 +9059,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         ),
       ),
       Effect.onError((cause) =>
-        newRefName && !claimed
+        (newRefName && !claimed
           ? // A failed hook keeps its worktree, as Git does; only a cancel abandons it.
             (Cause.hasInterrupts(cause)
               ? lockReason
@@ -9064,7 +9074,21 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
                 Effect.logWarning("could not clean up a failed worktree or its branch", { cause }),
               ),
             )
-          : Effect.void,
+          : Effect.void
+        ).pipe(
+          // A failing or stopped post-checkout hook can leave our newly registered worktree on
+          // disk before the claim step runs; record its ownership so retry and cleanup recognize it.
+          Effect.andThen(
+            !ownershipRecorded && shouldRecordOwnership && !hadGitMarkerBeforeCheckout
+              ? fileSystem.exists(path.join(worktreePath, ".git")).pipe(
+                  Effect.orElseSucceed(() => false),
+                  Effect.flatMap((createdGitMarker) =>
+                    createdGitMarker ? Effect.uninterruptible(recordOwnership) : Effect.void,
+                  ),
+                )
+              : Effect.void,
+          ),
+        ),
       ),
       Effect.onExit(() =>
         lockReason

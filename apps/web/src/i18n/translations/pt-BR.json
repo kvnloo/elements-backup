@@ -23214,7 +23214,7 @@
   "39b83a62239554fc": "Redefinir a direção das barras de limite de uso para o padrão",
   "1d28859f957f9a4b": "Usado",
   "4817dcff4ca87b3a": [["elapsed"], "% usado até agora"],
-  "29ee35713cee48e3": "T3 home folder",
-  "8b35b7b136a8eba8": ["Effective folder: ", ["location"]],
-  "dbd9b8eb2fa45903": "Absolute folder on the host for new worktrees. Leave empty to use the environment’s location."
+  "29ee35713cee48e3": "Pasta T3 home",
+  "8b35b7b136a8eba8": ["Pasta efetiva: ", ["location"]],
+  "dbd9b8eb2fa45903": "Pasta absoluta no host para novos worktrees. Deixe vazio para usar o local do ambiente."
 }
