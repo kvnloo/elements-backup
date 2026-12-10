@@ -52,7 +52,8 @@ import {
   removeEmptyDirectory,
   type RemoveEmptyDirectoryError,
 } from "../vcs/removeEmptyDirectory.ts";
-import { resolveWorktreesDirectory } from "../worktreesDirectory.ts";
+import { isFilesystemRoot, resolveWorktreesDirectory } from "../worktreesDirectory.ts";
+import { makeWorktreeOwnership } from "../worktreeOwnership.ts";
 import { isWithinRoot } from "./KnownWorkspaces.ts";
 import * as LayoutCommandApprovals from "./LayoutCommandApprovals.ts";
 import * as TaskFolderStore from "./TaskFolderStore.ts";
@@ -431,6 +432,7 @@ const make = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const digest = yield* Digest.Digest;
+  const worktreeOwnership = yield* makeWorktreeOwnership;
   const config = yield* ServerConfig.ServerConfig;
   const settings = yield* ServerSettings.ServerSettingsService;
   const projects = yield* ProjectStore.ProjectStoreV2;
@@ -953,18 +955,46 @@ const make = Effect.gen(function* () {
       return true;
     });
 
+  const recordLayoutOwnership = Effect.fnUntraced(function* (checkout: TaskFolderCheckout) {
+    const adminDir = yield* linkedGitDir(checkout);
+    if (adminDir === null) return;
+    const commonDir = yield* real(yield* commonGitDir(checkout.repositoryPath));
+    yield* worktreeOwnership.record(checkout.worktreePath, adminDir, commonDir).pipe(
+      Effect.catch((cause) =>
+        Effect.logWarning("could not record worktree ownership", {
+          worktreePath: checkout.worktreePath,
+          cause,
+        }),
+      ),
+    );
+  });
+
   const allocateRoot = Effect.fn("TaskFolders.allocateRoot")(function* (
     taskPlan: TaskFolderPlan,
     branch: string,
   ) {
+    const currentSettings = yield* settings.getSettings.pipe(
+      Effect.orElseSucceed(() => ({
+        worktreesDirectory: "",
+        projectSettingsOverrides: {} as Readonly<
+          Record<ProjectId, { readonly worktreesDirectory?: string }>
+        >,
+      })),
+    );
+    const projectDirectory =
+      currentSettings.projectSettingsOverrides[taskPlan.projectId]?.worktreesDirectory;
+    const setting = projectDirectory || currentSettings.worktreesDirectory;
     const parent = resolveWorktreesDirectory(
-      (yield* settings.getSettings.pipe(Effect.orElseSucceed(() => ({ worktreesDirectory: "" }))))
-        .worktreesDirectory,
+      setting,
       config.worktreesDir,
       path,
       yield* HostProcess.HomeDirectory,
     );
-    if (parent === null) {
+    const physicalParent =
+      parent !== null && projectDirectory
+        ? yield* fileSystem.realPath(parent).pipe(Effect.orElseSucceed(() => parent))
+        : parent;
+    if (parent === null || (physicalParent !== null && isFilesystemRoot(physicalParent, path))) {
       return yield* new TaskFolderError({
         operation: "create",
         detail:
@@ -982,8 +1012,7 @@ const make = Effect.gen(function* () {
       prefix += character;
     }
     const base = path.join(
-      parent,
-      path.basename(taskPlan.anchor) || "workspace",
+      projectDirectory ? parent : path.join(parent, path.basename(taskPlan.anchor) || "workspace"),
       `${prefix}-${Hex.encode(hash).slice(0, 16)}`,
     );
     const allocateFailed = fail("create", "Could not create the worktree folder");
@@ -1244,6 +1273,7 @@ const make = Effect.gen(function* () {
           path: worktreePath,
         },
         {
+          recordOwnership: true,
           progress: {
             onBranchCreated: () =>
               Effect.sync(() => {
@@ -1421,6 +1451,14 @@ const make = Effect.gen(function* () {
             projectIsWorktree:
               taskPlan.projectIsRepository && (yield* isRepository(empty.projectPath)),
           };
+          for (const checkout of [
+            ...(taskFolder.projectIsWorktree
+              ? [{ repositoryPath: taskFolder.projectRoot, worktreePath: taskFolder.projectPath }]
+              : []),
+            ...taskFolder.repositories,
+          ]) {
+            yield* recordLayoutOwnership(checkout);
+          }
           yield* store.put(taskFolder);
           return {
             taskFolder,
@@ -1441,7 +1479,10 @@ const make = Effect.gen(function* () {
                 baseRefName: input.projectStart.baseRefName,
                 path: empty.projectPath,
               },
-              input.projectProgress === undefined ? {} : { progress: input.projectProgress },
+              {
+                ...(input.projectProgress === undefined ? {} : { progress: input.projectProgress }),
+                recordOwnership: true,
+              },
             )
             .pipe(Effect.onExit(recordBranch(taskPlan.projectRoot)));
         } else {
@@ -1740,20 +1781,26 @@ const make = Effect.gen(function* () {
           yield* fileSystem.makeDirectory(path.dirname(worktreePath), { recursive: true });
           if (existing) {
             // The thread's branch is already there, so it is checked out, not started again.
-            yield* git.createWorktree({
-              cwd: repositoryPath,
-              refName: branch,
-              path: worktreePath,
-            });
+            yield* git.createWorktree(
+              {
+                cwd: repositoryPath,
+                refName: branch,
+                path: worktreePath,
+              },
+              { recordOwnership: true },
+            );
           } else {
             const start = yield* repositoryStart(repositoryPath, startFromOrigin);
-            yield* git.createWorktree({
-              cwd: repositoryPath,
-              refName: start.refName,
-              newRefName: branch,
-              baseRefName: start.baseRefName,
-              path: worktreePath,
-            });
+            yield* git.createWorktree(
+              {
+                cwd: repositoryPath,
+                refName: start.refName,
+                newRefName: branch,
+                baseRefName: start.baseRefName,
+                path: worktreePath,
+              },
+              { recordOwnership: true },
+            );
           }
         }).pipe(
           // Git keeps a worktree whose post-checkout hook failed; nothing records it, so it goes.
@@ -1955,6 +2002,15 @@ const make = Effect.gen(function* () {
         yield* store.put({ ...taskFolder, repositories });
       }
     }
+    const checkouts = [
+      ...(taskFolder.projectIsWorktree
+        ? [{ worktreePath: taskFolder.projectPath, repositoryPath: taskFolder.projectRoot }]
+        : []),
+      ...repositories,
+    ];
+    const presentCheckouts = yield* Effect.forEach(checkouts, (checkout) =>
+      exists(checkout.worktreePath),
+    );
     const present = yield* Effect.forEach(
       [taskFolder.projectPath, ...repositories.map((entry) => entry.worktreePath)],
       exists,
@@ -1979,6 +2035,9 @@ const make = Effect.gen(function* () {
         undefined,
         repositories.map((repository) => repository.repositoryPath),
       ).pipe(Effect.ignoreCause({ log: true }));
+      for (const [index, checkout] of checkouts.entries()) {
+        if (!presentCheckouts[index]) yield* recordLayoutOwnership(checkout);
+      }
     }
     const recreateMissing = Effect.fnUntraced(function* (checkout: TaskFolderCheckout) {
       if (yield* isRepository(checkout.worktreePath)) {
