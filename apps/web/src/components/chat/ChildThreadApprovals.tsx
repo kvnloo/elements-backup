@@ -42,7 +42,14 @@ function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
           <PushHooksApprovalDetails pushHooks={approval.pushHooks} />
         </>
       ) : (
-        <ApprovalText text={approval.detail || approval.requestKind} />
+        <>
+          {approval.summary ? (
+            <p className="mb-1.5 font-medium text-foreground select-text wrap-anywhere">
+              {approval.summary}
+            </p>
+          ) : null}
+          <ApprovalText text={approval.detail || approval.requestKind} />
+        </>
       )}
       {approval.appName ? <p className="mt-2 text-muted-foreground">{approval.appName}</p> : null}
       {approval.responseCapability !== "live" ? (

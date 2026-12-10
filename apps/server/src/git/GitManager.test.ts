@@ -323,6 +323,7 @@ function createTextGeneration(
     generateReviewGuide: () => Effect.succeed({ stops: [] }),
     generateTranscriptionPostProcessing: () =>
       Effect.succeed({ transcription: "processed transcript" }),
+    generateApprovalSummary: () => Effect.succeed({ summary: "Approves the requested action" }),
     ...overrides,
   };
 
@@ -374,6 +375,7 @@ function createTextGeneration(
     generateReviewGuide: (input) => implementation.generateReviewGuide(input),
     generateTranscriptionPostProcessing: (input) =>
       implementation.generateTranscriptionPostProcessing(input),
+    generateApprovalSummary: (input) => implementation.generateApprovalSummary(input),
   };
 }
 

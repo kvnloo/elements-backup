@@ -8,6 +8,7 @@ import { extractJsonObject } from "@t3tools/shared/schemaJson";
 
 import type { ProviderTextGeneration } from "./textGeneration.ts";
 import {
+  buildApprovalSummaryPrompt,
   buildBranchNamePrompt,
   buildCommitMessagePrompt,
   buildPrContentPrompt,
@@ -15,6 +16,7 @@ import {
   buildThreadTitlePrompt,
 } from "./textGenerationPrompts.ts";
 import {
+  sanitizeApprovalSummary,
   sanitizeCommitSubject,
   sanitizePrTitle,
   sanitizeThreadTitle,
@@ -116,6 +118,18 @@ export const generatedThreadTitle = (raw: string) => {
         }),
       )
     : Effect.succeed(title);
+};
+
+export const generatedApprovalSummary = (raw: string) => {
+  const summary = sanitizeApprovalSummary(raw);
+  return summary.length === 0 || summary.toLowerCase() === "summary"
+    ? Effect.fail(
+        new TextGenerationError({
+          operation: "generateApprovalSummary",
+          detail: "The model returned an empty or placeholder approval summary.",
+        }),
+      )
+    : Effect.succeed(summary);
 };
 
 export function fromRunner(
@@ -244,6 +258,26 @@ export function fromRunner(
     });
   });
 
+  const generateApprovalSummary: ProviderTextGeneration["generateApprovalSummary"] = Effect.fn(
+    `${name}.generateApprovalSummary`,
+  )(function* (input) {
+    const generated = yield* run({
+      operation: "generateApprovalSummary",
+      cwd: input.cwd,
+      modelSelection: input.modelSelection,
+      responseTimeout: input.responseTimeout,
+      ...buildApprovalSummaryPrompt({
+        cwd: input.cwd,
+        requestKind: input.requestKind,
+        prompt: input.prompt,
+        reason: input.reason,
+        appName: input.appName,
+        projectTitle: input.projectTitle,
+      }),
+    });
+    return { summary: yield* generatedApprovalSummary(generated.summary) };
+  });
+
   return {
     generateCommitMessage,
     generatePrContent,
@@ -251,5 +285,6 @@ export function fromRunner(
     generateThreadTitle,
     generateReviewGuide,
     generateTranscriptionPostProcessing,
+    generateApprovalSummary,
   } satisfies ProviderTextGeneration;
 }

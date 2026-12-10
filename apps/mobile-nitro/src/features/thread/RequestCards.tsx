@@ -195,6 +195,11 @@ export function PendingApprovalCard(props: {
       <Text fontSize={18} fontWeight="bold" color={theme.foreground}>
         {pushHooks ? m(PUSH_HOOKS_APPROVAL_QUESTION) : (approval.appName ?? approval.requestKind)}
       </Text>
+      {!pushHooks && approval.summary ? (
+        <Text fontSize={14} lineHeight={20} color={theme.foreground}>
+          {approval.summary}
+        </Text>
+      ) : null}
       {pushHooks ? (
         <View layout={{ gap: 6 }}>
           {pushHooksApprovalRows(pushHooks, m).map((row) => (

@@ -186,6 +186,7 @@ const makeLaunchFixture = (options: LaunchFixtureOptions) => {
       },
     }),
     Layer.succeed(TextGeneration.TextGeneration, {
+      generateApprovalSummary: () => Effect.die("unused"),
       generateTranscriptionPostProcessing: () => Effect.die("unused"),
       generateCommitMessage: () => Effect.die("unused"),
       generatePrContent: () => Effect.die("unused"),

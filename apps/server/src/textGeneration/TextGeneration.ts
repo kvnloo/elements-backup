@@ -23,6 +23,8 @@ import * as TextGenerators from "./TextGenerators.ts";
 import * as TextGenerationOperations from "@t3tools/provider-core/server/textGenerationOperations";
 
 export type {
+  ApprovalSummaryGenerationInput,
+  ApprovalSummaryGenerationResult,
   BranchNameGenerationInput,
   BranchNameGenerationResult,
   CommitMessageGenerationInput,
@@ -42,6 +44,7 @@ export class TextGeneration extends Context.Service<TextGeneration, ProviderText
 ) {}
 
 type TextGenerationOp =
+  | "generateApprovalSummary"
   | "generateCommitMessage"
   | "generatePrContent"
   | "generateBranchName"
@@ -215,6 +218,14 @@ export const make = Effect.gen(function* () {
         null,
         (service, modelSelection) =>
           service.generateTranscriptionPostProcessing({ ...input, modelSelection }),
+      );
+    }),
+    generateApprovalSummary: Effect.fn("TextGeneration.generateApprovalSummary")(function (input) {
+      return generate(
+        "generateApprovalSummary",
+        input.modelSelection,
+        input.projectId,
+        (service, modelSelection) => service.generateApprovalSummary({ ...input, modelSelection }),
       );
     }),
     generateThreadTitle: Effect.fn("TextGeneration.generateThreadTitle")(function (input) {
