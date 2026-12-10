@@ -98,7 +98,7 @@ const isConfigurationDirectoryClean = Effect.fn("AntigravityTextGeneration.isDir
             : decodeConfiguration(text).pipe(
                 Effect.flatMap((configuration) =>
                   decodeConfigurationObject(
-                    // agy 1.5.22 runs hook groups beside `hooks` but reads only `mcpServers`.
+                    // agy reads only `mcpServers`. Keys beside `hooks` still count as hook groups.
                     name === "mcp_config.json" || Object.keys(configuration).length === 1
                       ? (configuration[name === "hooks.json" ? "hooks" : "mcpServers"] ??
                           configuration)
@@ -131,7 +131,7 @@ const isProfileClean = Effect.fn("AntigravityTextGeneration.isProfileClean")(fun
   const plugins = yield* readPlugins.pipe(Effect.orElseSucceed(() => undefined));
   if (plugins === undefined) return false;
   for (const plugin of plugins) {
-    // agy 1.5.12 reads plugin hooks and MCP servers only from these files at the plugin root.
+    // agy reads plugin MCP servers only from these files at the plugin root.
     if (!(yield* isConfigurationDirectoryClean(plugin.directory))) return false;
   }
   return true;
@@ -213,7 +213,7 @@ export const makeAntigravityTextGeneration = Effect.fn("makeAntigravityTextGener
 
         const rawResult = yield* Effect.gen(function* () {
           const runtime = yield* options.makeRuntime(cwd);
-          // makeRuntime prepares the profile, and agy 1.5.22 runs no plugin hooks or MCP servers before start.
+          // makeRuntime prepares the profile, and agy starts no plugin MCP servers before session/new.
           if (!(yield* prepared)) return yield* unavailable;
           yield* runtime.getEvents().pipe(
             Stream.runForEach((event) =>
