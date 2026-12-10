@@ -67,6 +67,7 @@ export function HtmlRenderDialog(props: {
                   src={props.src}
                   title={title}
                   threadRef={props.threadRef}
+                  renderId={props.htmlRender.attachmentId}
                   className="block size-full outline-none"
                   onContentHeight={setContentHeight}
                   onUnhandledEscape={props.onClose}
