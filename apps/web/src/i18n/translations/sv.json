@@ -12660,5 +12660,14 @@
   "bd119eaca90fe559": ["Loggas ut: ", ["clients"], "."],
   "33a463528e3f883a": "Oanvända parkopplingslänkar slutar också fungera.",
   "bac62ec12d456c64": "Starta med varje session",
-  "18865b1ff5d8d40d": "Annars startar agenterna den första gången de använder ett av dess verktyg. Slå på det för en server som bevakar filer eller öppnar en port."
+  "18865b1ff5d8d40d": "Annars startar agenterna den första gången de använder ett av dess verktyg. Slå på det för en server som bevakar filer eller öppnar en port.",
+  "fdaf16d522232c8b": "Försök citera markeringen när anslutningen eller den väntande inmatningen är löst.",
+  "dcb66ca96253d444": "Citera markeringen i inmatningsfältet",
+  "55103a7c2be608a1": "Citera",
+  "2025b1aabd5bc8cd": "Citatstil för markering",
+  "7f1425c500b77520": "Citat",
+  "8e94d923411f15f5": "Markdown-citat",
+  "3d9cb11a2f8a0b27": "Välj om citering av markerad meddelandetext infogar en citatbricka eller ett Markdown-blockcitat.",
+  "b54d35f290552c32": "Återställ citatstil för markering till standard",
+  "5f66ea28a35bf90e": "citera citat markdown blockcitat markering svar"
 }

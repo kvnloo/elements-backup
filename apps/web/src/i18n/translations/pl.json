@@ -13707,5 +13707,14 @@
   "bd119eaca90fe559": ["Zostaną wylogowani: ", ["clients"], "."],
   "33a463528e3f883a": "Nieużyte linki parowania też przestaną działać.",
   "bac62ec12d456c64": "Uruchamiaj z każdą sesją",
-  "18865b1ff5d8d40d": "W przeciwnym razie agenci uruchamiają go przy pierwszym użyciu jednego z jego narzędzi. Włącz dla serwera, który obserwuje pliki lub otwiera port."
+  "18865b1ff5d8d40d": "W przeciwnym razie agenci uruchamiają go przy pierwszym użyciu jednego z jego narzędzi. Włącz dla serwera, który obserwuje pliki lub otwiera port.",
+  "fdaf16d522232c8b": "Spróbuj zacytować zaznaczenie po rozwiązaniu problemu z połączeniem lub oczekującymi danymi.",
+  "dcb66ca96253d444": "Zacytuj zaznaczenie w kompozytorze",
+  "55103a7c2be608a1": "Zacytuj",
+  "2025b1aabd5bc8cd": "Styl cytowania zaznaczenia",
+  "7f1425c500b77520": "Cytat",
+  "8e94d923411f15f5": "Cytat Markdown",
+  "3d9cb11a2f8a0b27": "Wybierz, czy cytowanie zaznaczonego tekstu wiadomości wstawia etykietę cytatu, czy blok cytatu Markdown.",
+  "b54d35f290552c32": "Zresetuj styl cytowania zaznaczenia do domyślnego",
+  "5f66ea28a35bf90e": "cytuj cytat markdown blok cytatu zaznaczenie odpowiedź"
 }
