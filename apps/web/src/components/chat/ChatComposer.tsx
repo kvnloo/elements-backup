@@ -187,6 +187,7 @@ import {
   ComposerSpeechNotice,
 } from "./ComposerSpeechButton";
 import type { AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
+import { buildMarkdownQuoteInsertion } from "~/lib/selectionMarkdownQuote";
 import { shortcutLabelForCommand, type ShortcutMatchContext } from "../../keybindings";
 import {
   type TerminalContextDraft,
@@ -410,6 +411,7 @@ export interface ChatComposerHandle {
     citation: AssistantCitation,
     sourceAnchor: AssistantCitationSourceAnchor,
   ) => boolean;
+  quoteSelectionMarkdown: (markdown: string) => boolean;
   replyToResponse: (response: ResponseContextRecord) => boolean;
   openModelPicker: () => void;
   stepReasoningEffort: (direction: 1 | -1) => void;
@@ -4110,6 +4112,28 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           "cursor",
           { ensureLeadingBoundary: true, citationCommentAnchor: sourceAnchor },
         ),
+      quoteSelectionMarkdown: (markdown) => {
+        if (!canInsertComposerText) return false;
+        const selection = readLiveComposerSelection();
+        const insertion = buildMarkdownQuoteInsertion({
+          prompt: promptRef.current,
+          rangeStart: selection.start,
+          rangeEnd: selection.end,
+          markdown,
+          richText: settings.composerRichTextEnabled && !isLiteralPendingAnswer,
+        });
+        if (!insertion) return false;
+        const inserted = applyPromptReplacementStable(
+          selection.start,
+          selection.end,
+          insertion.text,
+          { expandedCursorAfterReplace: insertion.cursor },
+        );
+        if (inserted && isComposerCollapsedMobile) {
+          expandMobileComposer();
+        }
+        return inserted;
+      },
       replyToResponse: (response) => {
         // An open question owns the composer, and its answer would not carry the reply.
         if (pendingUserInputs.length > 0 || projectSelectionRequired) return false;
