@@ -23981,5 +23981,14 @@
   "c92bbabf1eecd3d7": "Beitrittsanfragen für T3 Connect",
   "af82430ae1f4707a": "Benachrichtigen, wenn eine Maschine beitreten möchte. Wenn du die Benachrichtigung schließt oder die Anfrage ablehnst, erhältst du 24 Stunden lang keine neuen Benachrichtigungen.",
   "01a419e11bbdf6df": "Maschine hinzufügen",
-  "db97f5806fa2df30": "Gemeldeter Name"
+  "db97f5806fa2df30": "Gemeldeter Name",
+  "fdaf16d522232c8b": "Versuche, die Auswahl zu zitieren, sobald die Verbindung oder ausstehende Eingabe geklärt ist.",
+  "dcb66ca96253d444": "Auswahl im Eingabefeld zitieren",
+  "55103a7c2be608a1": "Zitieren",
+  "2025b1aabd5bc8cd": "Zitatstil für Auswahl",
+  "7f1425c500b77520": "Zitat-Chip",
+  "8e94d923411f15f5": "Markdown-Zitat",
+  "3d9cb11a2f8a0b27": "Legt fest, ob beim Zitieren markierten Nachrichtentexts ein Zitat-Chip oder ein Markdown-Blockzitat eingefügt wird.",
+  "b54d35f290552c32": "Zitatstil für Auswahl auf Standard zurücksetzen",
+  "5f66ea28a35bf90e": "zitieren zitat markdown blockzitat auswahl antwort"
 }

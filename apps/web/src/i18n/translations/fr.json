@@ -24018,5 +24018,14 @@
   "c92bbabf1eecd3d7": "Demandes d’accès à T3 Connect",
   "af82430ae1f4707a": "Afficher une notification lorsqu’une machine demande à rejoindre T3 Connect. Fermer la notification ou refuser la demande suspend les notifications pendant 24 heures.",
   "01a419e11bbdf6df": "Ajouter une machine",
-  "db97f5806fa2df30": "Nom déclaré"
+  "db97f5806fa2df30": "Nom déclaré",
+  "fdaf16d522232c8b": "Réessayez de citer la sélection une fois la connexion ou la saisie en attente résolue.",
+  "dcb66ca96253d444": "Citer la sélection dans la zone de saisie",
+  "55103a7c2be608a1": "Citer",
+  "2025b1aabd5bc8cd": "Style de citation de sélection",
+  "7f1425c500b77520": "Citation",
+  "8e94d923411f15f5": "Citation Markdown",
+  "3d9cb11a2f8a0b27": "Choisissez si la citation du texte sélectionné insère une puce de citation ou une citation en bloc Markdown.",
+  "b54d35f290552c32": "Réinitialiser le style de citation de sélection à la valeur par défaut",
+  "5f66ea28a35bf90e": "citer citation markdown bloc de citation sélection réponse"
 }
