@@ -23408,5 +23408,14 @@
   "73002d07c97d5cdf": "Reset shared panel width to default",
   "7617d40445b3d64c": "Use the same right panel width in every thread",
   "1774ab1bf4f8947d": "Shared panel width",
-  "0a29678f5952bd2d": "right side panel diff changes browser resize size every all threads"
+  "0a29678f5952bd2d": "right side panel diff changes browser resize size every all threads",
+  "fdaf16d522232c8b": "Try quoting the selection after the connection or pending input is resolved.",
+  "dcb66ca96253d444": "Quote selection in composer",
+  "55103a7c2be608a1": "Quote",
+  "2025b1aabd5bc8cd": "Selection quote style",
+  "7f1425c500b77520": "Citation",
+  "8e94d923411f15f5": "Markdown quote",
+  "3d9cb11a2f8a0b27": "Choose whether quoting selected message text inserts a citation chip or a Markdown blockquote.",
+  "b54d35f290552c32": "Reset selection quote style to default",
+  "5f66ea28a35bf90e": "cite quote markdown blockquote selection reply"
 }

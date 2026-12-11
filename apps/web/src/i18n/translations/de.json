@@ -23783,5 +23783,14 @@
   "0a29678f5952bd2d": "rechts Seite Panel Diff Änderungen Browser Größe anpassen alle jeder Threads",
   "b782e83d7a9d58a7": "In jedem Thread dieselbe Breite für das rechte Panel verwenden. Wenn deaktiviert, behält jeder Thread seine eigene Breite.",
   "73002d07c97d5cdf": "Gemeinsame Panelbreite auf Standard zurücksetzen",
-  "7617d40445b3d64c": "In jedem Thread dieselbe Breite für das rechte Panel verwenden"
+  "7617d40445b3d64c": "In jedem Thread dieselbe Breite für das rechte Panel verwenden",
+  "fdaf16d522232c8b": "Versuche, die Auswahl zu zitieren, sobald die Verbindung oder ausstehende Eingabe geklärt ist.",
+  "dcb66ca96253d444": "Auswahl im Eingabefeld zitieren",
+  "55103a7c2be608a1": "Zitieren",
+  "2025b1aabd5bc8cd": "Zitatstil für Auswahl",
+  "7f1425c500b77520": "Zitat-Chip",
+  "8e94d923411f15f5": "Markdown-Zitat",
+  "3d9cb11a2f8a0b27": "Legt fest, ob beim Zitieren markierten Nachrichtentexts ein Zitat-Chip oder ein Markdown-Blockzitat eingefügt wird.",
+  "b54d35f290552c32": "Zitatstil für Auswahl auf Standard zurücksetzen",
+  "5f66ea28a35bf90e": "zitieren zitat markdown blockzitat auswahl antwort"
 }

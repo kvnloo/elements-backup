@@ -23712,5 +23712,14 @@
   "0a29678f5952bd2d": "derecho lateral panel diff cambios navegador redimensionar tamaño cada todos hilos",
   "b782e83d7a9d58a7": "Usa un mismo ancho para el panel derecho en todos los hilos. Si está desactivado, cada hilo conserva su propio ancho.",
   "73002d07c97d5cdf": "Restablecer el ancho de panel compartido al valor predeterminado",
-  "7617d40445b3d64c": "Usar el mismo ancho del panel derecho en todos los hilos"
+  "7617d40445b3d64c": "Usar el mismo ancho del panel derecho en todos los hilos",
+  "fdaf16d522232c8b": "Prueba a citar la selección cuando se resuelva la conexión o la entrada pendiente.",
+  "dcb66ca96253d444": "Citar la selección en el cuadro de mensaje",
+  "55103a7c2be608a1": "Citar",
+  "2025b1aabd5bc8cd": "Estilo de cita de selección",
+  "7f1425c500b77520": "Cita",
+  "8e94d923411f15f5": "Cita de Markdown",
+  "3d9cb11a2f8a0b27": "Elige si al citar texto seleccionado de un mensaje se inserta un chip de cita o un bloque de cita en Markdown.",
+  "b54d35f290552c32": "Restablecer el estilo de cita de selección al valor predeterminado",
+  "5f66ea28a35bf90e": "citar cita markdown bloque de cita selección respuesta"
 }

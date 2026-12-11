@@ -25415,5 +25415,14 @@
   "0a29678f5952bd2d": "prawy boczny panel diff zmiany przeglądarka zmiana rozmiaru rozmiar każdy wszystkie wątki",
   "b782e83d7a9d58a7": "Używaj jednej szerokości prawego panelu w każdym wątku. Po wyłączeniu każdy wątek zachowuje własną szerokość.",
   "73002d07c97d5cdf": "Przywróć domyślną wspólną szerokość panelu",
-  "7617d40445b3d64c": "Używaj tej samej szerokości prawego panelu w każdym wątku"
+  "7617d40445b3d64c": "Używaj tej samej szerokości prawego panelu w każdym wątku",
+  "fdaf16d522232c8b": "Spróbuj zacytować zaznaczenie po rozwiązaniu problemu z połączeniem lub oczekującymi danymi.",
+  "dcb66ca96253d444": "Zacytuj zaznaczenie w kompozytorze",
+  "55103a7c2be608a1": "Zacytuj",
+  "2025b1aabd5bc8cd": "Styl cytowania zaznaczenia",
+  "7f1425c500b77520": "Cytat",
+  "8e94d923411f15f5": "Cytat Markdown",
+  "3d9cb11a2f8a0b27": "Wybierz, czy cytowanie zaznaczonego tekstu wiadomości wstawia etykietę cytatu, czy blok cytatu Markdown.",
+  "b54d35f290552c32": "Zresetuj styl cytowania zaznaczenia do domyślnego",
+  "5f66ea28a35bf90e": "cytuj cytat markdown blok cytatu zaznaczenie odpowiedź"
 }
