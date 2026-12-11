@@ -23358,5 +23358,14 @@
   ],
   "1d39176684bf17b3": "Couldn't insert skill instructions. Choose a complete, readable local skill file.",
   "215ec8bfe5df602c": "Still inserting skill instructions into this message.",
-  "3f03e263cdc77407": "Send again once they appear in the draft."
+  "3f03e263cdc77407": "Send again once they appear in the draft.",
+  "fdaf16d522232c8b": "Try quoting the selection after the connection or pending input is resolved.",
+  "dcb66ca96253d444": "Quote selection in composer",
+  "55103a7c2be608a1": "Quote",
+  "2025b1aabd5bc8cd": "Selection quote style",
+  "7f1425c500b77520": "Citation",
+  "8e94d923411f15f5": "Markdown quote",
+  "3d9cb11a2f8a0b27": "Choose whether quoting selected message text inserts a citation chip or a Markdown blockquote.",
+  "b54d35f290552c32": "Reset selection quote style to default",
+  "5f66ea28a35bf90e": "cite quote markdown blockquote selection reply"
 }

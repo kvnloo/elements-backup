@@ -23733,5 +23733,14 @@
   ],
   "1d39176684bf17b3": "Die Skill-Anweisungen konnten nicht eingefügt werden. Wähle eine vollständige, lesbare lokale Skill-Datei.",
   "215ec8bfe5df602c": "Die Skill-Anweisungen werden noch in diese Nachricht eingefügt.",
-  "3f03e263cdc77407": "Sende erneut, sobald sie im Entwurf erscheinen."
+  "3f03e263cdc77407": "Sende erneut, sobald sie im Entwurf erscheinen.",
+  "fdaf16d522232c8b": "Versuche, die Auswahl zu zitieren, sobald die Verbindung oder ausstehende Eingabe geklärt ist.",
+  "dcb66ca96253d444": "Auswahl im Eingabefeld zitieren",
+  "55103a7c2be608a1": "Zitieren",
+  "2025b1aabd5bc8cd": "Zitatstil für Auswahl",
+  "7f1425c500b77520": "Zitat-Chip",
+  "8e94d923411f15f5": "Markdown-Zitat",
+  "3d9cb11a2f8a0b27": "Legt fest, ob beim Zitieren markierten Nachrichtentexts ein Zitat-Chip oder ein Markdown-Blockzitat eingefügt wird.",
+  "b54d35f290552c32": "Zitatstil für Auswahl auf Standard zurücksetzen",
+  "5f66ea28a35bf90e": "zitieren zitat markdown blockzitat auswahl antwort"
 }
