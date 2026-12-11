@@ -15258,5 +15258,20 @@
     ")"
   ],
   "c868b348e6b2f4b0": "Usuń z kolejki",
-  "a8edc9a3b31cf829": "Usuń z kolejki?"
+  "a8edc9a3b31cf829": "Usuń z kolejki?",
+  "0668127573310264": "Oczekujące",
+  "f060f97f8a45de7d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " oczekujący wątek"],
+        "few": [["count"], " oczekujące wątki"],
+        "many": [["count"], " oczekujących wątków"],
+        "other": [["count"], " oczekującego wątku"]
+      }
+    ]
+  ],
+  "4d08aaf8bd897ff4": "Zwija oczekujące wątki.",
+  "d5b7c7300bde3c23": "Rozwija oczekujące wątki."
 }

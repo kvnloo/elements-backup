@@ -14174,5 +14174,15 @@
     ")"
   ],
   "c868b348e6b2f4b0": "Quitar de la cola",
-  "a8edc9a3b31cf829": "¿Quitar de la cola?"
+  "a8edc9a3b31cf829": "¿Quitar de la cola?",
+  "0668127573310264": "En espera",
+  "f060f97f8a45de7d": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " hilo en espera"], "other": [["count"], " hilos en espera"] }
+    ]
+  ],
+  "4d08aaf8bd897ff4": "Contrae los hilos en espera.",
+  "d5b7c7300bde3c23": "Expande los hilos en espera."
 }
