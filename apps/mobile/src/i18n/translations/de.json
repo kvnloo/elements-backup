@@ -14159,7 +14159,14 @@
     " % sollten jetzt verbraucht sein"
   ],
   "7a101aceb8045610": [
-    ["count", "plural", { "one": [["count"], " läuft"], "other": [["count"], " laufen"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " läuft"],
+        "other": [["count"], " laufen"]
+      }
+    ]
   ],
   "ed38905fcb789a13": [
     "Deine Sitzung auf ",
@@ -14198,5 +14205,15 @@
     ")"
   ],
   "c868b348e6b2f4b0": "Aus Warteschlange entfernen",
-  "a8edc9a3b31cf829": "Aus Warteschlange entfernen?"
+  "a8edc9a3b31cf829": "Aus Warteschlange entfernen?",
+  "52326d7a70b668ee": [["model"], "löschen?"],
+  "17fa7b92208c0ff6": [
+    ["environment"],
+    " gibt ",
+    ["size"],
+    " frei, und das Modell muss erneut heruntergeladen werden, um es zu verwenden."
+  ],
+  "bb69bfede12c1c8b": "Löschen",
+  "61dcc4eb4e4ea337": "Das Modell konnte nicht gelöscht werden",
+  "3a77f85dc1edd82f": [["model"], " löschen"]
 }

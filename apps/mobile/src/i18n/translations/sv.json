@@ -13967,7 +13967,14 @@
     " % använt vid det här laget"
   ],
   "7a101aceb8045610": [
-    ["count", "plural", { "one": [["count"], " körs"], "other": [["count"], " körs"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " körs"],
+        "other": [["count"], " körs"]
+      }
+    ]
   ],
   "ed38905fcb789a13": ["Din session på ", ["targetName"], " kan inte skapa parkopplingskoder."],
   "1ea17acfdb86b419": "Använd en parkopplingskod i stället",
@@ -14002,5 +14009,15 @@
     ")"
   ],
   "c868b348e6b2f4b0": "Ta bort från kön",
-  "a8edc9a3b31cf829": "Ta bort från kön?"
+  "a8edc9a3b31cf829": "Ta bort från kön?",
+  "52326d7a70b668ee": ["Ta bort ", ["model"], "?"],
+  "17fa7b92208c0ff6": [
+    ["environment"],
+    " frigör ",
+    ["size"],
+    " och måste ladda ned den igen för att kunna använda den."
+  ],
+  "bb69bfede12c1c8b": "Ta bort",
+  "61dcc4eb4e4ea337": "Det gick inte att ta bort modellen",
+  "3a77f85dc1edd82f": ["Ta bort ", ["model"]]
 }
