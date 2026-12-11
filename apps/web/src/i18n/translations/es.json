@@ -23660,5 +23660,14 @@
   ],
   "1d39176684bf17b3": "No se pudieron insertar las instrucciones de la habilidad. Elige un archivo de habilidad local completo y legible.",
   "215ec8bfe5df602c": "Aún se están insertando las instrucciones de la habilidad en este mensaje.",
-  "3f03e263cdc77407": "Vuelve a enviar cuando aparezcan en el borrador."
+  "3f03e263cdc77407": "Vuelve a enviar cuando aparezcan en el borrador.",
+  "fdaf16d522232c8b": "Prueba a citar la selección cuando se resuelva la conexión o la entrada pendiente.",
+  "dcb66ca96253d444": "Citar la selección en el cuadro de mensaje",
+  "55103a7c2be608a1": "Citar",
+  "2025b1aabd5bc8cd": "Estilo de cita de selección",
+  "7f1425c500b77520": "Cita",
+  "8e94d923411f15f5": "Cita de Markdown",
+  "3d9cb11a2f8a0b27": "Elige si al citar texto seleccionado de un mensaje se inserta un chip de cita o un bloque de cita en Markdown.",
+  "b54d35f290552c32": "Restablecer el estilo de cita de selección al valor predeterminado",
+  "5f66ea28a35bf90e": "citar cita markdown bloque de cita selección respuesta"
 }

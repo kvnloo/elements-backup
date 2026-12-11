@@ -25361,5 +25361,14 @@
   ],
   "1d39176684bf17b3": "Nie udało się wstawić instrukcji umiejętności. Wybierz kompletny, czytelny lokalny plik umiejętności.",
   "215ec8bfe5df602c": "Nadal trwa wstawianie instrukcji umiejętności do tej wiadomości.",
-  "3f03e263cdc77407": "Wyślij ponownie, gdy pojawią się w wersji roboczej."
+  "3f03e263cdc77407": "Wyślij ponownie, gdy pojawią się w wersji roboczej.",
+  "fdaf16d522232c8b": "Spróbuj zacytować zaznaczenie po rozwiązaniu problemu z połączeniem lub oczekującymi danymi.",
+  "dcb66ca96253d444": "Zacytuj zaznaczenie w kompozytorze",
+  "55103a7c2be608a1": "Zacytuj",
+  "2025b1aabd5bc8cd": "Styl cytowania zaznaczenia",
+  "7f1425c500b77520": "Cytat",
+  "8e94d923411f15f5": "Cytat Markdown",
+  "3d9cb11a2f8a0b27": "Wybierz, czy cytowanie zaznaczonego tekstu wiadomości wstawia etykietę cytatu, czy blok cytatu Markdown.",
+  "b54d35f290552c32": "Zresetuj styl cytowania zaznaczenia do domyślnego",
+  "5f66ea28a35bf90e": "cytuj cytat markdown blok cytatu zaznaczenie odpowiedź"
 }

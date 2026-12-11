@@ -23768,5 +23768,14 @@
   ],
   "1d39176684bf17b3": "Impossible d'insérer les instructions de la compétence. Choisissez un fichier de compétence local complet et lisible.",
   "215ec8bfe5df602c": "Insertion des instructions de la compétence dans ce message en cours.",
-  "3f03e263cdc77407": "Renvoyez quand elles apparaissent dans le brouillon."
+  "3f03e263cdc77407": "Renvoyez quand elles apparaissent dans le brouillon.",
+  "fdaf16d522232c8b": "Réessayez de citer la sélection une fois la connexion ou la saisie en attente résolue.",
+  "dcb66ca96253d444": "Citer la sélection dans la zone de saisie",
+  "55103a7c2be608a1": "Citer",
+  "2025b1aabd5bc8cd": "Style de citation de sélection",
+  "7f1425c500b77520": "Citation",
+  "8e94d923411f15f5": "Citation Markdown",
+  "3d9cb11a2f8a0b27": "Choisissez si la citation du texte sélectionné insère une puce de citation ou une citation en bloc Markdown.",
+  "b54d35f290552c32": "Réinitialiser le style de citation de sélection à la valeur par défaut",
+  "5f66ea28a35bf90e": "citer citation markdown bloc de citation sélection réponse"
 }

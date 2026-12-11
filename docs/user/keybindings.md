@@ -86,7 +86,7 @@ The last matching rule in `keybindings.json` wins, even across different command
 - `thread.popout` (desktop only) opens the thread in its own window or returns it to the main window. Enable **Settings → Labs → Thread pop-out windows** and assign a shortcut to use it.
 - `thread.regenerateTitle`: Regenerates the focused thread's title (unbound by default).
 - `thread.toggleRead` (unbound by default): Marks the focused thread's latest result read or unread.
-- `chat.citeSelection`: Cites the text selected in an assistant message, like clicking **Cite** (unbound by default).
+- `chat.citeSelection`: Quotes the selected message text, like clicking **Cite** or **Quote** (unbound by default). Inserts a citation chip by default, or a Markdown blockquote (including from user messages) when **Selection quote style** is set to **Markdown quote** in **Settings → Chat**.
 - `thread.undo` (`mod+z`): Undoes recent sidebar actions (unpin, settle, snooze, archive, discard draft) within 5 seconds, including consecutive actions of the same kind.
 - `navigation.back` (`mod+[`) / `navigation.forward` (`mod+]`): Moves through visited pages.
 - `thread.recent.next` (`ctrl+tab`) / `thread.recent.previous` (`ctrl+shift+tab`): Switches between recently used threads in this window. A quick press returns to the previous thread; hold Ctrl to see the list, press Tab to move, and release to open (Escape cancels). On by default in the desktop app only, because browsers reserve `Ctrl+Tab`; in a browser, bind another Ctrl shortcut. A binding without Ctrl switches straight to the previous thread.
