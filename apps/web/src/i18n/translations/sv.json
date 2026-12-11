@@ -23298,5 +23298,14 @@
   "50423d47fe8e463f": "Den här kopian kan inte installera uppdateringar. Kör AppImage-filen direkt eller installera .deb-paketet på Ubuntu eller Debian.",
   "c38ec1ad5100c82e": "Manuell uppdatering krävs",
   "bfd4ecb7c3b3287e": "Öppna nedladdningssidan",
-  "f463760dbdf1e4fa": ["Uppdatera T3 Code till ", ["version"], " manuellt på den här datorn."]
+  "f463760dbdf1e4fa": ["Uppdatera T3 Code till ", ["version"], " manuellt på den här datorn."],
+  "fdaf16d522232c8b": "Försök citera markeringen när anslutningen eller den väntande inmatningen är löst.",
+  "dcb66ca96253d444": "Citera markeringen i inmatningsfältet",
+  "55103a7c2be608a1": "Citera",
+  "2025b1aabd5bc8cd": "Citatstil för markering",
+  "7f1425c500b77520": "Citat",
+  "8e94d923411f15f5": "Markdown-citat",
+  "3d9cb11a2f8a0b27": "Välj om citering av markerad meddelandetext infogar en citatbricka eller ett Markdown-blockcitat.",
+  "b54d35f290552c32": "Återställ citatstil för markering till standard",
+  "5f66ea28a35bf90e": "citera citat markdown blockcitat markering svar"
 }

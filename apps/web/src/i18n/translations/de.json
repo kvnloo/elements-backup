@@ -23532,5 +23532,14 @@
   "50423d47fe8e463f": "Diese Kopie kann keine Updates installieren. Starte das AppImage direkt oder installiere unter Ubuntu oder Debian das .deb-Paket.",
   "c38ec1ad5100c82e": "Manuelles Update erforderlich",
   "bfd4ecb7c3b3287e": "Downloads öffnen",
-  "f463760dbdf1e4fa": ["Aktualisiere T3 Code auf diesem Computer manuell auf ", ["version"], "."]
+  "f463760dbdf1e4fa": ["Aktualisiere T3 Code auf diesem Computer manuell auf ", ["version"], "."],
+  "fdaf16d522232c8b": "Versuche, die Auswahl zu zitieren, sobald die Verbindung oder ausstehende Eingabe geklärt ist.",
+  "dcb66ca96253d444": "Auswahl im Eingabefeld zitieren",
+  "55103a7c2be608a1": "Zitieren",
+  "2025b1aabd5bc8cd": "Zitatstil für Auswahl",
+  "7f1425c500b77520": "Zitat-Chip",
+  "8e94d923411f15f5": "Markdown-Zitat",
+  "3d9cb11a2f8a0b27": "Legt fest, ob beim Zitieren markierten Nachrichtentexts ein Zitat-Chip oder ein Markdown-Blockzitat eingefügt wird.",
+  "b54d35f290552c32": "Zitatstil für Auswahl auf Standard zurücksetzen",
+  "5f66ea28a35bf90e": "zitieren zitat markdown blockzitat auswahl antwort"
 }
