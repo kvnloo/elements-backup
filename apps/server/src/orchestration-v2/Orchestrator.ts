@@ -29,7 +29,6 @@ import {
   ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
   type ChatAttachment,
   CommandId,
-  GUEST_MESSAGE_MAX_LENGTH,
   GuestMessageId,
   isCompactionCommandMessage,
   isDeliveredProviderTurn,
@@ -13145,7 +13144,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               guest: {
                 guestMessageId: GuestMessageId.make(`answer:${command.requestId}`),
                 name: guestShare.guestName,
-                text: userReply.text.slice(0, GUEST_MESSAGE_MAX_LENGTH),
+                text: userReply.text,
                 shareId: guestShare.id,
               },
             };
@@ -13334,7 +13333,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                   guest: {
                     guestMessageId: GuestMessageId.make(`answer:${command.requestId}`),
                     name: guestShare.guestName,
-                    text: replies.join("\n\n").slice(0, GUEST_MESSAGE_MAX_LENGTH),
+                    text: replies.join("\n\n"),
                     shareId: guestShare.id,
                   },
                 },

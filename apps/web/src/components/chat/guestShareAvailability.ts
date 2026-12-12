@@ -1,6 +1,7 @@
 import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
 import {
   AuthOrchestrationOperateScope,
+  AuthRelayReadScope,
   type EnvironmentId,
   type GuestShareAccess,
 } from "@t3tools/contracts";
@@ -37,6 +38,10 @@ const canIssueGuestLinkAtom = Atom.family((key: string) => {
     (get) =>
       get(environmentPresentations.connectionPhaseAtom(environmentId)) === "connected" &&
       get(canShareWithGuestAtom(environmentId)) &&
+      sessionHasScope(
+        get(environmentSession.sessionStateAtom(environmentId)),
+        AuthRelayReadScope,
+      ) &&
       (access !== "full" ||
         sessionHasScope(
           get(environmentSession.sessionStateAtom(environmentId)),

@@ -20,6 +20,7 @@ import { msg, T, useGT, plural, part, Var } from "gt-react";
 import { CheckIcon, CopyIcon, TriangleAlertIcon, UserIcon } from "lucide-react";
 import { useState } from "react";
 
+import { readLinkState } from "~/cloud/linkEnvironmentAtoms";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useDeadlinePassed } from "~/hooks/useDeadline";
 import { useQuietThreadProjection } from "~/state/entities";
@@ -104,6 +105,7 @@ function GuestShareDialog({
   const createGuestShare = useAtomCommand(serverEnvironment.createGuestShare, {
     reportFailure: false,
   });
+  const readDestination = useAtomCommand(readLinkState, { reportFailure: false });
   const startHandoff = useAtomCommand(threadHandoffEnvironment.start, { reportFailure: false });
   const { copyToClipboard, isCopied } = useCopyToClipboard({
     target: {
@@ -191,6 +193,15 @@ function GuestShareDialog({
     }
     const machineLabel = target.label;
     setState({ status: "moving", machine: machineLabel });
+    const link = await readDestination({ target: { environmentId: target.environmentId } });
+    if (link._tag !== "Success") {
+      showFailure(failureText(link, couldNotCreate));
+      return;
+    }
+    if (!link.value?.tunnelHostname || link.value.linkRevoked) {
+      showFailure(gt`${{ environment: machineLabel }}'s T3 Connect is offline`);
+      return;
+    }
     const moved = await startHandoff({
       environmentId: threadRef.environmentId,
       input: {
