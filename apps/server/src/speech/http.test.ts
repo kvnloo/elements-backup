@@ -37,6 +37,7 @@ import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
 import * as SpeechService from "./SpeechService.ts";
 import * as CloudSpeech from "./CloudSpeech.ts";
+import * as EdgeSpeechSynthesis from "./EdgeSpeechSynthesis.ts";
 import * as LocalSpeechSynthesis from "./LocalSpeechSynthesis.ts";
 import * as SpeechSynthesisStreams from "./synthesisStreams.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -80,6 +81,14 @@ const makeCloudSpeech = (overrides: Partial<CloudSpeech.CloudSpeech["Service"]> 
       ...overrides,
     }),
   );
+
+const edgeSpeechLayer = Layer.succeed(
+  EdgeSpeechSynthesis.EdgeSpeechSynthesis,
+  EdgeSpeechSynthesis.EdgeSpeechSynthesis.of({
+    catalog: Effect.succeed(EMPTY_SPEECH_SYNTHESIS_CATALOG),
+    stream: () => Stream.empty,
+  }),
+);
 
 const makeLocalSpeechSynthesis = (
   overrides: Partial<LocalSpeechSynthesis.LocalSpeechSynthesis["Service"]> = {},
@@ -178,6 +187,7 @@ const makeVoiceRoutes = (options: {
       ),
     ),
     Layer.provide(cloudLayer),
+    Layer.provide(edgeSpeechLayer),
     Layer.provide(makeLocalSpeechSynthesis(options.local)),
     Layer.provide(makeSpeechSynthesisStreams(options.streams)),
     Layer.provide(makeSpeechService(options.speech)),
