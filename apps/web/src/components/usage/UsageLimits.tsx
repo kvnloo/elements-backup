@@ -21,6 +21,7 @@ import { GaugeIcon, TrendingDownIcon, TrendingUpIcon } from "lucide-react";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { Fragment, useLayoutEffect, useState } from "react";
 
+import { useDeadlinePassed } from "../../hooks/useDeadline";
 import { useClientSettings, usePrimarySettings } from "../../hooks/useSettings";
 import { observeResize } from "../../lib/observeResize";
 import { useEnvironmentScope, readEnvironmentScope } from "../../state/session";
@@ -37,7 +38,13 @@ import {
   AlertDialogTitle,
 } from "../ui/alert-dialog";
 import { Button } from "../ui/button";
-import { formatResetsIn, resetCreditChoices } from "@t3tools/shared/usageLimitsCopy";
+import {
+  formatResetsIn,
+  nextResetCreditExpiry,
+  resetCreditChoices,
+  resetCreditExpired,
+  resetCreditExpiredText,
+} from "@t3tools/shared/usageLimitsCopy";
 import { PROVIDER_PRESENTATION } from "./usageProviders";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { toastManager } from "../ui/toast";
@@ -284,6 +291,7 @@ function useResetCredit(environmentId: EnvironmentId, ledgerLabel: string | unde
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
+  const expired = useDeadlinePassed(confirming ? (choice?.expiresAt ?? null) : null);
 
   const redeem = async () => {
     setConfirming(false);
@@ -294,6 +302,10 @@ function useResetCredit(environmentId: EnvironmentId, ledgerLabel: string | unde
       !readEnvironmentScope(environmentId, AuthProvidersManageScope)
     )
       return;
+    if (resetCreditExpired(choice, Date.now())) {
+      setStatus(resetCreditExpiredText(m));
+      return;
+    }
     setBusy(true);
     setStatus(null);
     const result = await consume({ environmentId, input: choice.input });
@@ -327,7 +339,36 @@ function useResetCredit(environmentId: EnvironmentId, ledgerLabel: string | unde
     setConfirming(true);
   };
 
-  return { canManageProviders, choice, confirming, setConfirming, confirm, busy, status, redeem };
+  // An open confirmation closes when its credit expires instead of offering a stale choice.
+  const expiredWhileConfirming = confirming && expired;
+  return {
+    canManageProviders,
+    choice,
+    confirming: confirming && !expired,
+    setConfirming,
+    confirm,
+    busy,
+    status: expiredWhileConfirming ? resetCreditExpiredText(m) : status,
+    redeem,
+  };
+}
+
+/**
+ * Choices priced at the later of `now` and a clock that advances exactly when a
+ * credit expires, so a coarse or frozen `now` never leaves an expired credit usable.
+ */
+function useResetCreditChoices(
+  ...args: Parameters<typeof resetCreditChoices>
+): ReturnType<typeof resetCreditChoices> {
+  const [credits, input, now, compact, resolve] = args;
+  const [seen, setSeen] = useState(() => Date.now());
+  const choices = resetCreditChoices(credits, input, Math.max(now, seen), compact, resolve);
+  const deadline = nextResetCreditExpiry(choices);
+  // Read the clock in the updater: the compiler would cache a bare Date.now() in render.
+  if (useDeadlinePassed(deadline) && deadline !== null) {
+    setSeen(() => Math.max(deadline, Date.now()));
+  }
+  return choices;
 }
 
 /** Require confirmation because redemption spends credits. Mount outside popovers, which stack above
@@ -391,10 +432,11 @@ export function ResetCredits({
     useResetCredit(environmentId, ledgerLabel);
   const gt = useGT();
   const m = useMessages();
+  const choices = useResetCreditChoices(credits, input, now, Boolean(ledgerLabel), m);
   if (credits.availableCount === 0 && status === null) return null;
   return (
     <div className="flex flex-col gap-1 text-xs text-muted-foreground">
-      {resetCreditChoices(credits, input, now, Boolean(ledgerLabel), m).map((choice) => (
+      {choices.map((choice) => (
         <div key={choice.key} className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="tabular-nums">{choice.summary}</span>
           {choice.availableCount > 0 ? (
