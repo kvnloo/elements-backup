@@ -23353,5 +23353,10 @@
   "08af79b31299d04c": [
     { "i": 1, "v": "v" },
     { "t": "span", "i": 2, "c": [" ", "via", " ", { "i": 3, "v": "v" }] }
-  ]
+  ],
+  "06a48b11c750b7b0": "Default diff scope",
+  "57d8044d716d2202": "Last used",
+  "7bdb3af520427e1f": "Choose what the diff panel shows when you open it.",
+  "dc9d180e96f555d9": "Reset diff scope to default",
+  "10cdbdf501bf252b": "uncommitted changes latest turn last used diff sidebar"
 }

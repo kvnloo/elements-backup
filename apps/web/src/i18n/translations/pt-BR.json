@@ -23666,5 +23666,10 @@
   "08af79b31299d04c": [
     { "i": 1, "v": "v" },
     { "t": "span", "i": 2, "c": [" via ", { "i": 3, "v": "v" }] }
-  ]
+  ],
+  "06a48b11c750b7b0": "Visualização padrão de diferenças",
+  "57d8044d716d2202": "Última usada",
+  "7bdb3af520427e1f": "Escolha o que o painel de diferenças mostra ao ser aberto.",
+  "dc9d180e96f555d9": "Restaurar a visualização padrão de diferenças",
+  "10cdbdf501bf252b": "sem commit alterações último turno última usada diferenças barra lateral"
 }
