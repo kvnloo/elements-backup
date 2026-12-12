@@ -3324,7 +3324,7 @@
   "44efb3045fac788d": "Annuler le téléchargement",
   "ebaeeffa8f5c215f": "Utiliser ce modèle",
   "bb69bfede12c1c8b": "Supprimer",
-  "52326d7a70b668ee": ["Supprimer ", ["model"], " ?"],
+  "52326d7a70b668ee": ["Supprimer ", ["model"], " ?"],
   "601c3677eaed3bf5": [
     "Le modèle sera retiré de ",
     ["environment"],
@@ -3332,16 +3332,15 @@
   ],
   "2d3af88fb4399ee0": [
     ["environment"],
-    " cessera d’utiliser ",
+    " n'utilisera plus ",
     ["path"],
-    ". Le fichier restera sur le disque."
+    ". Le fichier reste sur le disque."
   ],
   "17fa7b92208c0ff6": [
-    "La suppression libérera ",
-    ["size"],
-    " sur ",
     ["environment"],
-    ". Il faudra télécharger à nouveau le modèle pour le réutiliser."
+    " libérera ",
+    ["size"],
+    " et devra le télécharger à nouveau pour l’utiliser."
   ],
   "3a77f85dc1edd82f": ["Supprimer ", ["model"]],
   "1fb72ef67210fc7b": "Saisissez un nom pour ce compte.",
@@ -8158,7 +8157,13 @@
   "82aeb2358dc16045": ["En attente de ", ["groups"]],
   "1bd9dfcadea4c554": ["Exécution de ", ["groups"]],
   "5caab9cd43475707": ["En attente de toi · ", ["kind"]],
-  "ece450a743ee54dc": ["En attente de toi · ", { "i": 1, "v": "v" }],
+  "ece450a743ee54dc": [
+    "En attente de toi · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3e1325a7c4923f84": "Attend ton action",
   "94d9357656f20c22": ["En attente de toi · ", ["tasks"]],
   "d0a56145cb89b208": "En attente d’un sous-agent",
@@ -13625,7 +13630,14 @@
   "9f93cd2411723c4a": "Appuyez longuement sur un fil. Choisissez « Plus » → « Ajouter au groupe » ou, s’il est déjà groupé, « Plus » → « Groupe ». Les forks et les fils lancés par l’agent rejoignent automatiquement le groupe. Les sous-agents restent à part.",
   "3842b7c563d94e76": "Appuyez longuement sur un fil. Dans « Plus » puis « Organiser » si présent, choisissez « Ajouter au groupe » ou « Déplacer vers le groupe ». Les forks et les fils lancés par l’agent rejoignent automatiquement le groupe. Les sous-agents restent à part.",
   "47cd1f3aafc890ef": [
-    ["count", "plural", { "one": [["shown"], " fil"], "other": [["shown"], " fils"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " fil"],
+        "other": [["shown"], " fils"]
+      }
+    ]
   ],
   "079c938b15263152": [
     [
@@ -14167,5 +14179,6 @@
   "280f5129804c69ed": [["label"], " (facultatif)"],
   "025dcc42eb22e58a": "Ouvrir les fils à votre dernier message",
   "3b2d9ef9d4799c03": "Ouverture des fils",
-  "a4b4399b75cd2179": "Affiche votre dernier message en haut avec la réponse en dessous, au lieu d’aller directement à la fin."
+  "a4b4399b75cd2179": "Affiche votre dernier message en haut avec la réponse en dessous, au lieu d’aller directement à la fin.",
+  "61dcc4eb4e4ea337": "Impossible de supprimer le modèle"
 }
