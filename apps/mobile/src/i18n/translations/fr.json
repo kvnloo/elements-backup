@@ -14208,7 +14208,7 @@
   "c868b348e6b2f4b0": "Retirer de la file d’attente",
   "a8edc9a3b31cf829": "Retirer de la file d’attente ?",
   "eaf3beb8101eccd9": "Aucune sélection",
-"5a880d5a7ba95979": "Passer le compactage et envoyer",
+  "5a880d5a7ba95979": "Passer le compactage et envoyer",
   "d2df20a7faeba496": ["Passer le compactage et envoyer le message en file d’attente ", ["number"]],
   "7f5ef0f6ded1ffa7": "Passer et envoyer"
 }

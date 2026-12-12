@@ -13940,7 +13940,7 @@
   "c868b348e6b2f4b0": "Remove from queue",
   "a8edc9a3b31cf829": "Remove from queue?",
   "eaf3beb8101eccd9": "None selected",
-"5a880d5a7ba95979": "Skip compaction and send",
+  "5a880d5a7ba95979": "Skip compaction and send",
   "d2df20a7faeba496": ["Skip compaction and send, queued message ", ["number"]],
   "7f5ef0f6ded1ffa7": "Skip & send"
 }

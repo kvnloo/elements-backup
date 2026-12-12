@@ -14167,7 +14167,7 @@
   "c868b348e6b2f4b0": "Quitar de la cola",
   "a8edc9a3b31cf829": "¿Quitar de la cola?",
   "eaf3beb8101eccd9": "Ninguna opción seleccionada",
-"5a880d5a7ba95979": "Omitir la compactación y enviar",
+  "5a880d5a7ba95979": "Omitir la compactación y enviar",
   "d2df20a7faeba496": ["Omitir la compactación y enviar, mensaje en cola ", ["number"]],
   "7f5ef0f6ded1ffa7": "Omitir y enviar"
 }
