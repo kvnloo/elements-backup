@@ -182,6 +182,7 @@ import {
   type VoiceInputPersistentDraft,
 } from "../../speech/useEnvironmentSpeechInput";
 import {
+  canRetryTranscription,
   ComposerDictationLevel,
   ComposerDictationLevelPill,
   ComposerSpeechControls,
@@ -2511,7 +2512,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const recordMode =
     canRecordAudio &&
     settings.composerMicAction === "record" &&
-    speechInput.state.errorAction !== "retry";
+    !canRetryTranscription(speechInput.state);
+  const startVoiceInput = recordMode ? startRecordingStable : startDictationStable;
   const dictationShortcutLabel = useDictationShortcut({
     keybindings,
     speech: recordMode
@@ -2574,7 +2576,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           state={speechInput.state}
           download={speechDownload}
           disabled={dictationDisabled}
-          onStart={startDictationStable}
+          onStart={startVoiceInput}
           onCancel={() => speechInput.cancel()}
           onCancelDownload={() => void speechInput.setup.cancelDownload()}
           onSkipPostProcessing={() => speechInput.skipPostProcessing()}
@@ -2595,7 +2597,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           state={speechInput.state}
           shortcutLabel={dictationShortcutLabel}
           disabled={dictationDisabled || speechInput.busyElsewhere}
-          onStart={recordMode ? startRecordingStable : startDictationStable}
+          onStart={startVoiceInput}
           onPrewarm={speechInput.prewarm}
           onStop={() => void speechInput.stop()}
           onCancel={() => speechInput.cancel()}
