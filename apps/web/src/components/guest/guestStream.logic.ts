@@ -48,9 +48,16 @@ const guestMessageIdOf = (item: OrchestrationV2TurnItem) =>
 
 function withPendingFrom(
   awaiting: ReadonlySet<GuestMessageId>,
+  previous: GuestShareView | null,
   view: GuestShareView,
 ): ReadonlySet<GuestMessageId> {
-  const pending = view.messages.filter((message) => message.status === "pending");
+  // A full-access guest's message arrives already sent and may wait in the queue for its row.
+  const known = new Set(previous?.messages.map((message) => message.id));
+  const pending = view.messages.filter(
+    (message) =>
+      message.status === "pending" ||
+      (previous !== null && message.status === "sent" && !known.has(message.id)),
+  );
   if (pending.every((message) => awaiting.has(message.id))) return awaiting;
   return new Set([...awaiting, ...pending.map((message) => message.id)]);
 }
@@ -133,7 +140,10 @@ export function applyGuestStreamEvent(
       return {
         ...state,
         view: event.view,
-        awaitingRowIds: withPendingFrom(state.awaitingRowIds, event.view),
+        awaitingRowIds: withoutPlaced(
+          withPendingFrom(state.awaitingRowIds, state.view, event.view),
+          state.projection?.visibleTurnItems.map((row) => row.item) ?? [],
+        ),
       };
     case "thread": {
       const next = applyThreadStreamItem(state, event.item);

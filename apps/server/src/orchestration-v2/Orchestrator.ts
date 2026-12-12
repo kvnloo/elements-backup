@@ -7,6 +7,7 @@ import type {
   ProjectId,
   ServerSettings as ServerSettingsValue,
   ThreadGroup,
+  ThreadGuestShare,
 } from "@t3tools/contracts";
 import {
   latestExecutedRun,
@@ -28,7 +29,8 @@ import {
   ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
   type ChatAttachment,
   CommandId,
-  type GuestMessageId,
+  GUEST_MESSAGE_MAX_LENGTH,
+  GuestMessageId,
   isCompactionCommandMessage,
   isDeliveredProviderTurn,
   isOrchestrationV2WorkActive,
@@ -180,8 +182,10 @@ import {
 } from "./NotificationMailbox.ts";
 import { EventSinkV2 } from "./EventSink.ts";
 import {
+  decideFullGuestMessage,
   decideGuestMessageSend,
   guestShareAfterCancelledSend,
+  liveFullGuestShare,
   releasedGuestAttachmentIds,
   withoutGuestAttribution,
   decideGuestShareCommand,
@@ -455,9 +459,38 @@ export type OrchestratorV2Error = typeof OrchestratorV2Error.Type;
 type RunInterruptCommand = Extract<OrchestrationV2Command, { readonly type: "run.interrupt" }> & {
   readonly allowAlreadySettled?: true;
 };
-type DispatchCommand =
-  | Exclude<OrchestrationV2ServerCommand, { readonly type: "run.interrupt" }>
-  | RunInterruptCommand;
+/**
+ * A full-access guest acting through share `shareId`. Only GuestShareService sets it, after the
+ * guest's session check; no wire schema carries it, so a client cannot claim it. Dispatch checks
+ * the share again under the thread lock.
+ */
+export interface GuestActor {
+  readonly shareId: GuestShareId;
+}
+/** A full-access guest's message. Its words ride here, not in `text`, so intake never parses them. */
+export interface GuestMessageActor extends GuestActor {
+  readonly guestMessageId: GuestMessageId;
+  readonly text: string;
+}
+type GuestActed<Type extends OrchestrationV2Command["type"], Actor> = Extract<
+  OrchestrationV2Command,
+  { readonly type: Type }
+> & { readonly guestActor?: Actor };
+export type DispatchCommand =
+  | Exclude<
+      OrchestrationV2ServerCommand,
+      {
+        readonly type:
+          | "run.interrupt"
+          | "thread.stop"
+          | "runtime-request.respond"
+          | "message.dispatch";
+      }
+    >
+  | RunInterruptCommand
+  | GuestActed<"thread.stop", GuestActor>
+  | GuestActed<"runtime-request.respond", GuestActor>
+  | GuestActed<"message.dispatch", GuestMessageActor>;
 
 export interface OrchestratorV2DispatchResult {
   readonly sequence: number;
@@ -4810,6 +4843,70 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     });
     return decided.success;
   });
+
+  /** A full-access guest's message: recorded as sent on the share in the same commit as the send. */
+  const emitFullGuestMessage = Effect.fn("orchestrationV2.dispatch.fullGuestMessage")(function* (
+    command: Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>,
+    actor: GuestMessageActor,
+    thread: OrchestrationV2AppThread,
+    events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
+  ) {
+    const now = yield* DateTime.now;
+    const decided = decideFullGuestMessage({
+      thread,
+      shareId: actor.shareId,
+      guestMessageId: actor.guestMessageId,
+      text: actor.text,
+      attachments: command.attachments,
+      now,
+    });
+    if (Result.isFailure(decided)) {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: decided.failure,
+      });
+    }
+    yield* emit(
+      events,
+      command,
+    )({
+      type: "thread.guest-share-updated",
+      threadId: command.threadId,
+      providerInstanceId: thread.providerInstanceId,
+      occurredAt: now,
+      payload: decided.success.thread,
+    });
+    return decided.success;
+  });
+
+  /** A guest's Stop or answer commits only while their full-access link is still the live one. */
+  const requireLiveFullGuestShare = Effect.fn("orchestrationV2.dispatch.requireLiveFullGuestShare")(
+    function* (
+      command: Extract<
+        DispatchCommand,
+        { readonly type: "thread.stop" | "runtime-request.respond" }
+      >,
+      actor: GuestActor,
+    ) {
+      const { thread } = yield* projectionStore
+        .getThreadRecords(command.threadId, [])
+        .pipe(
+          Effect.mapError(
+            (cause) => new OrchestratorProjectionError({ threadId: command.threadId, cause }),
+          ),
+        );
+      const share = liveFullGuestShare(thread, actor.shareId, yield* DateTime.now);
+      if (Result.isFailure(share)) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: share.failure,
+        });
+      }
+      return share.success;
+    },
+  );
 
   const dispatchThreadMutation = Effect.fn("orchestrationV2.dispatch.threadMutation")(function* (
     command: Extract<
@@ -11436,6 +11533,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     function* (
       command: Extract<OrchestrationV2InternalCommand, { readonly type: "thread.handoff.update" }>,
       events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
+      effects: Ref.Ref<Array<PendingOrchestrationEffectV2>>,
     ) {
       const projection = yield* projectionStore
         .getThreadRecords(command.threadId, ["runs"])
@@ -11550,6 +11648,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         }
       }
       const { handoff: _previous, ...rest } = thread;
+      // The thread continues on the other machine, so a guest link here ends with the move. A link
+      // there is the owner's to make.
+      const departed = command.handoff?.state === "departed";
       yield* emit(
         events,
         command,
@@ -11561,9 +11662,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         payload: {
           ...rest,
           ...(command.handoff === null ? {} : { handoff: command.handoff }),
+          ...(departed ? { guestShare: null } : {}),
           updatedAt: now,
         },
       });
+      if (departed) yield* releaseGuestAttachments(command, thread.guestShare, null, effects);
     },
   );
 
@@ -12799,6 +12902,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       command: Extract<OrchestrationV2Command, { readonly type: "runtime-request.respond" }>,
       events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
       effects: Ref.Ref<Array<PendingOrchestrationEffectV2>>,
+      /** The live full-access share whose guest answered, checked under the thread lock. */
+      guestShare?: ThreadGuestShare & { readonly guestName: string },
     ) {
       const context = yield* projectionStore
         .getRuntimeResponseContext(command.threadId, command.requestId)
@@ -13029,6 +13134,21 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                 creationSource: command.creationSource ?? "server",
               }
             : undefined;
+      // A guest's answer shows as theirs, like their messages. The agent gets it unprefixed: it is
+      // the answer to its own question, not a prompt to mistake for the owner's.
+      const guestContext =
+        guestShare === undefined || userReply === undefined
+          ? undefined
+          : {
+              version: 1 as const,
+              records: [],
+              guest: {
+                guestMessageId: GuestMessageId.make(`answer:${command.requestId}`),
+                name: guestShare.guestName,
+                text: userReply.text.slice(0, GUEST_MESSAGE_MAX_LENGTH),
+                shareId: guestShare.id,
+              },
+            };
       if (userReply !== undefined) {
         const { messageId } = userReply;
         // Record the reply for every client without dispatching a prompt to the parent agent.
@@ -13045,6 +13165,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             nodeId: runtimeRequest.nodeId,
             role: "user",
             text: userReply.text,
+            ...(guestContext === undefined ? {} : { context: guestContext }),
             attachments: [],
             streaming: false,
             createdBy: userReply.createdBy,
@@ -13085,6 +13206,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             messageId,
             inputIntent: "steer",
             text: userReply.text,
+            ...(guestContext === undefined ? {} : { context: guestContext }),
             attachments: [],
             createdBy: userReply.createdBy,
             creationSource: userReply.creationSource,
@@ -13203,6 +13325,20 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           threadId: command.threadId,
           messageId: MessageId.make(`async-answer:${command.requestId}`),
           text: replies.join("\n\n"),
+          ...(guestShare === undefined
+            ? {}
+            : {
+                context: {
+                  version: 1 as const,
+                  records: [],
+                  guest: {
+                    guestMessageId: GuestMessageId.make(`answer:${command.requestId}`),
+                    name: guestShare.guestName,
+                    text: replies.join("\n\n").slice(0, GUEST_MESSAGE_MAX_LENGTH),
+                    shareId: guestShare.id,
+                  },
+                },
+              }),
           attachments: Object.values(command.attachmentsByQuestionId ?? {}).flat(),
           createdBy: "user" as const,
           creationSource: "server" as const,
@@ -18039,9 +18175,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         const thread = yield* refuseNativeSubagentMessage(command);
         yield* refuseMovedThread(command, thread.handoff);
         const guestSend =
-          command.guestMessageId === undefined
-            ? undefined
-            : yield* emitGuestMessageSent(command, command.guestMessageId, thread, events);
+          command.guestActor !== undefined
+            ? yield* emitFullGuestMessage(command, command.guestActor, thread, events)
+            : command.guestMessageId === undefined
+              ? undefined
+              : yield* emitGuestMessageSent(command, command.guestMessageId, thread, events);
         const dispatched =
           guestSend === undefined
             ? withoutGuestAttribution(command)
@@ -18069,9 +18207,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       case "prepared-run.retry":
         yield* dispatchPreparedRunRetry(command, events);
         break;
-      case "runtime-request.respond":
-        yield* dispatchRuntimeRequestRespond(command, events, effects);
+      case "runtime-request.respond": {
+        const guest =
+          command.guestActor === undefined
+            ? undefined
+            : yield* requireLiveFullGuestShare(command, command.guestActor);
+        yield* dispatchRuntimeRequestRespond(command, events, effects, guest);
         break;
+      }
       case "thread.user-input.dismiss":
         yield* dispatchThreadUserInputDismiss(command, events, effects);
         break;
@@ -18116,6 +18259,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         }
         break;
       case "thread.stop":
+        if (command.guestActor !== undefined) {
+          yield* requireLiveFullGuestShare(command, command.guestActor);
+        }
         cancelUnsettledEffects = yield* dispatchThreadStop(command, events, effects);
         break;
       case "queued-message.promote-to-steer":
@@ -18300,7 +18446,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         yield* dispatchRemoteDelegatedTaskRequest(command, events);
         break;
       case "thread.handoff.update":
-        yield* dispatchThreadHandoffUpdate(command, events);
+        yield* dispatchThreadHandoffUpdate(command, events, effects);
         break;
       case "thread.link-origin.adopt":
         yield* dispatchThreadLinkOriginAdopt(command, events);

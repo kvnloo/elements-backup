@@ -6,6 +6,8 @@ import {
   CommandId,
   EventId,
   GUEST_SHARE_TTL_MS,
+  GuestMessageId,
+  type GuestShareAccess,
   type GuestStreamEvent,
   MessageId,
   type OrchestrationV2ThreadHistoryPage,
@@ -14,6 +16,7 @@ import {
   ProviderDriverKind,
   ProviderInstanceId,
   RunId,
+  RuntimeRequestId,
   ThreadId,
   TurnItemId,
 } from "@t3tools/contracts";
@@ -50,6 +53,7 @@ import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ResourceCleanupService from "../orchestration-v2/ResourceCleanupService.ts";
+import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProviderReplayHarness from "../orchestration-v2/testkit/ProviderReplayHarness.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
@@ -140,7 +144,17 @@ const layerAnalytics = Layer.effectContext(
     );
   }),
 );
+// A guest's send goes through thread management, whose other checks this file does not exercise.
+const layerThreadManagement = Layer.unwrap(
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    return Layer.mock(ThreadManagement.ThreadManagementService)({
+      dispatch: orchestrator.dispatch,
+    });
+  }),
+);
 const layerTest = GuestShareService.layer.pipe(
+  Layer.provide(layerThreadManagement),
   Layer.provideMerge(
     CommandOutputHub.layer.pipe(
       Layer.provideMerge(layerOrchestration.pipe(Layer.provide(layerCleanup))),
@@ -158,7 +172,7 @@ const layerTest = GuestShareService.layer.pipe(
 
 const threadId = ThreadId.make("thread:guest-share-service");
 
-const shareThreadFor = Effect.fn(function* (threadId: ThreadId) {
+const shareThreadFor = Effect.fn(function* (threadId: ThreadId, access?: GuestShareAccess) {
   yield* Ref.set(hostname, "env.t3.test");
   const orchestrator = yield* Orchestrator.OrchestratorV2;
   yield* orchestrator.dispatch({
@@ -176,7 +190,10 @@ const shareThreadFor = Effect.fn(function* (threadId: ThreadId) {
     creationSource: "web",
   });
   const guestShares = yield* GuestShareService.GuestShareService;
-  const { url } = yield* guestShares.create({ threadId });
+  const { url } = yield* guestShares.create({
+    threadId,
+    ...(access === undefined ? {} : { access }),
+  });
   assert.isTrue(url.startsWith("https://env.t3.test/guest#"));
   const credential = url.slice(url.indexOf("#") + 1);
   return { orchestrator, guestShares, credential };
@@ -723,6 +740,93 @@ const waitingMessages = Effect.gen(function* () {
   const { thread } = yield* orchestrator.getThreadRecords(threadId, []);
   return thread.guestShare?.messages ?? [];
 });
+
+const joinedGuestWith = (access: GuestShareAccess) =>
+  Effect.gen(function* () {
+    const shared = yield* shareThreadFor(threadId, access);
+    const { token: session, shareId } = yield* shared.guestShares.redeem({
+      credential: shared.credential,
+      name: "Sam",
+    });
+    return { ...shared, session, shareId };
+  });
+
+it.effect("lets a view-only guest watch but not send, stop, or answer", () =>
+  Effect.gen(function* () {
+    const { guestShares, session, shareId } = yield* joinedGuestWith("view");
+    const refused = yield* Effect.flip(guestShares.submit(session, { shareId, text: "Hi" }, []));
+    assert.equal(refused.reason, "read_only");
+    assert.equal(
+      (yield* Effect.flip(guestShares.stop(session, { shareId }))).reason,
+      "not_allowed",
+    );
+    const answer = guestShares.respond(session, {
+      shareId,
+      requestId: RuntimeRequestId.make("request:any"),
+      decision: "accept",
+    });
+    assert.equal((yield* Effect.flip(answer)).reason, "not_allowed");
+    assert.deepEqual(yield* waitingMessages, []);
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("sends a full-access guest's message to the agent without waiting on the owner", () =>
+  Effect.gen(function* () {
+    const { orchestrator, guestShares, session, shareId } = yield* joinedGuestWith("full");
+    yield* guestShares.submit(session, { shareId, text: "Run the tests" }, []);
+    const [message] = yield* waitingMessages;
+    assert.equal(message?.status, "sent");
+    const items = (yield* orchestrator.getThreadSnapshotWindow(threadId, {
+      rowLimit: 20,
+    })).projection.visibleTurnItems.map((entry) => entry.item);
+    const sent = items.find(
+      (item) => item.type === "user_message" && item.context?.guest?.guestMessageId === message!.id,
+    );
+    if (sent?.type !== "user_message") return assert.fail("Expected the guest's message.");
+    assert.equal(sent.context?.guest?.name, "Sam");
+    // A request the thread does not have is not the guest's to answer.
+    const answer = guestShares.respond(session, {
+      shareId,
+      requestId: RuntimeRequestId.make("request:missing"),
+      decision: "accept",
+    });
+    assert.equal((yield* Effect.flip(answer)).reason, "unavailable");
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("refuses a full-access guest's action that commits after the link closed", () =>
+  Effect.gen(function* () {
+    const { orchestrator, shareId } = yield* joinedGuestWith("full");
+    // The guest's request passed its session check; the owner closes the link before it commits.
+    yield* orchestrator.dispatch({
+      type: "thread.guest-share.close",
+      commandId: CommandId.make("close-before-guest-acts"),
+      threadId,
+    });
+    const stop = orchestrator.dispatch({
+      type: "thread.stop",
+      commandId: CommandId.make("guest-stop-after-close"),
+      threadId,
+      guestActor: { shareId },
+    });
+    assert.isTrue(Exit.isFailure(yield* Effect.exit(stop)));
+    const send = orchestrator.dispatch({
+      type: "message.dispatch",
+      commandId: CommandId.make("guest-send-after-close"),
+      threadId,
+      messageId: MessageId.make("guest-send-after-close"),
+      text: "",
+      attachments: [],
+      dispatchMode: { type: "queue_after_active" },
+      createdBy: "user",
+      creationSource: "web",
+      guestActor: { shareId, guestMessageId: GuestMessageId.make("late"), text: "Hi" },
+    });
+    assert.isTrue(Exit.isFailure(yield* Effect.exit(send)));
+    const { messages } = yield* orchestrator.getThreadRecords(threadId, ["messages"]);
+    assert.isFalse(messages.some((message) => message.context?.guest !== undefined));
+  }).pipe(Effect.provide(layerTest)),
+);
 
 it.effect("refuses too many files, too many bytes, and images that are not what they say", () =>
   Effect.gen(function* () {

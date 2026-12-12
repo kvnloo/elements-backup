@@ -3735,7 +3735,6 @@
   "8d28dd7db37deb81": "Impossible de créer un lien invité.",
   "28c84c847635a0eb": "Envoyez-le à une personne. Il est à usage unique et expire dans 24 heures.",
   "54346cbaeca965aa": "Copier",
-  "f44720e2f763e775": "L'invité voit le fil comme vous, y compris les sorties des commandes et le raisonnement de l'agent. Chaque message qu'il envoie attend votre intervention.",
   "4ed77e52e0fef492": "Ce fil a été supprimé.",
   "1074b03709914a69": "Recherche d'un lien actif…",
   "900d7be28ea35e56": [["name"], " est invité. Un nouveau lien met fin à son accès."],
@@ -12798,7 +12797,6 @@
   "fc276e57fc0e5c99": "Impossible de partager le lien",
   "3e1fb0fa426dd629": "Copiez-le à la place.",
   "c0a91279ab9b7a3e": "Envoyez-le à une personne. Il est à usage unique et expire dans 24 heures.",
-  "356ec2ce33231586": "L'invité voit le fil comme vous, y compris les sorties des commandes et le raisonnement de l'agent. Chaque message qu'il envoie attend votre intervention.",
   "11bb30071c8d00e4": "Le lien est à usage unique et expire dans 24 heures.",
   "f174b5d3c91658f9": "Le fil est déplacé avec sa conversation et son code, y compris les commits non poussés et les modifications non commitées. Cette copie passe en lecture seule.",
   "a87c05459518cd4a": "Un message attend encore d’être envoyé depuis cet appareil. Envoyez-le ou supprimez-le d’abord.",
@@ -14211,5 +14209,14 @@
     ")"
   ],
   "c868b348e6b2f4b0": "Retirer de la file d’attente",
-  "a8edc9a3b31cf829": "Retirer de la file d’attente ?"
+  "a8edc9a3b31cf829": "Retirer de la file d’attente ?",
+  "7cabeda5bdf173f0": "Accès complet",
+  "e216f702052633c6": "Peut consulter",
+  "39a05e8a2f6eb3ad": "Cette machine utilise une ancienne version de T3 Code : chaque message de l'invité attend donc votre approbation.",
+  "4497d6b6b61ad0b3": "L'invité voit le fil comme vous, y compris la sortie des commandes et le raisonnement de l'agent. Vous seul pouvez changer avec qui il est partagé ou arrêter le partage.",
+  "e3f57126370cc9fe": "Envoie des messages à l'agent, arrête les tours et répond aux questions et approbations de l'agent.",
+  "b49abdf3a27ec668": "Suit le fil en direct. L'invité ne peut ni envoyer de messages ni agir dessus.",
+  "f34e197d74be0d3a": "L'invité pilote l'agent sur la machine du fil avec le mode d'autorisation du fil, comme vous. Ne partagez l'accès complet qu'avec quelqu'un à qui vous confieriez cette machine.",
+  "db66114e7d349bd3": "Cette machine utilise une ancienne version de T3 Code : chaque message de l'invité attend donc votre approbation.",
+  "776cfc95597953df": "L'invité voit le fil comme vous, y compris la sortie des commandes et le raisonnement de l'agent. Vous seul pouvez changer avec qui il est partagé ou arrêter le partage."
 }

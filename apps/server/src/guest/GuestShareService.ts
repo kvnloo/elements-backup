@@ -4,13 +4,17 @@ import {
   CommandId,
   GUEST_SHARE_TTL_MS,
   GuestMessageId,
+  type GuestRespondRequest,
   GuestShareCreateError,
   type GuestShareCreateInput,
   type GuestShareCreateResult,
   GuestShareId,
   type GuestRedeemRequest,
   type GuestStreamEvent,
+  type GuestStopRequest,
   type GuestSubmitRequest,
+  guestShareAccess,
+  MessageId,
   type OrchestrationV2AppThread,
   type OrchestrationV2CommandOutputFrame,
   type OrchestrationV2DomainEvent,
@@ -18,6 +22,7 @@ import {
   type OrchestrationV2ThreadHistoryPage,
   type OrchestrationV2TurnItem,
   ThreadId,
+  type ThreadGuestShare,
   TurnItemId,
 } from "@t3tools/contracts";
 import { chatMarkdownImageSources } from "@t3tools/shared/markdownPipeline";
@@ -48,6 +53,7 @@ import { CloudManagedEndpointRuntime } from "../cloud/ManagedEndpointRuntime.ts"
 import * as CommandOutputHub from "../orchestration-v2/CommandOutputHub.ts";
 import { GUEST_FAILURE } from "../orchestration-v2/GuestShareDecider.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
+import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import { buildBoundedThreadProjection } from "../orchestration-v2/threadHistoryPaging.ts";
 import { coalesceThreadLiveStream } from "../orchestration-v2/ThreadLiveEventCoalescer.ts";
 import { boundedSnapshotResponseFields } from "../orchestration-v2/ThreadStream.ts";
@@ -92,6 +98,8 @@ const GUEST_ACCESS_MESSAGES = {
   too_large: "Attached files can total up to 10 MB per message.",
   unsupported_file: "This file cannot be attached. Images must be PNG, JPEG, GIF, or WebP.",
   files_busy: GUEST_FAILURE.filesBusy,
+  read_only: GUEST_FAILURE.readOnly,
+  not_allowed: GUEST_FAILURE.notAllowed,
 } as const;
 
 /** What a guest is told. The message comes from `reason`, never from a cause. */
@@ -111,6 +119,8 @@ export class GuestShareAccessError extends Schema.TaggedError<GuestShareAccessEr
       "too_large",
       "unsupported_file",
       "files_busy",
+      "read_only",
+      "not_allowed",
     ]),
     cause: Schema.optional(Schema.Defect()),
   },
@@ -129,7 +139,11 @@ const guestFailureReason = (cause: unknown): GuestShareAccessError["reason"] =>
         ? "busy"
         : cause === GUEST_FAILURE.filesBusy
           ? "files_busy"
-          : "rejected";
+          : cause === GUEST_FAILURE.readOnly
+            ? "read_only"
+            : cause === GUEST_FAILURE.notAllowed
+              ? "not_allowed"
+              : "rejected";
 
 const SessionClaims = Schema.Struct({
   kind: Schema.Literal("session"),
@@ -140,6 +154,7 @@ type SessionClaims = typeof SessionClaims.Type;
 const decodeSessionClaims = Schema.decodeUnknownOption(Schema.fromJsonString(SessionClaims));
 
 const inactive = new GuestShareAccessError({ reason: "inactive" });
+const unavailable = new GuestShareAccessError({ reason: "unavailable" });
 
 export class GuestShareService extends Context.Service<
   GuestShareService,
@@ -161,6 +176,16 @@ export class GuestShareService extends Context.Service<
       session: string,
       request: GuestSubmitRequest,
       uploads: ReadonlyArray<GuestUpload>,
+    ) => Effect.Effect<void, GuestShareAccessError>;
+    /** A full-access guest's Stop, as the owner's: ends the running turn and holds the queue. */
+    readonly stop: (
+      session: string,
+      request: GuestStopRequest,
+    ) => Effect.Effect<void, GuestShareAccessError>;
+    /** A full-access guest's answer to an approval or question the owner could answer. */
+    readonly respond: (
+      session: string,
+      request: GuestRespondRequest,
     ) => Effect.Effect<void, GuestShareAccessError>;
     readonly stream: (
       session: string,
@@ -237,6 +262,7 @@ const rowWithoutFileText = <Row extends { readonly item: OrchestrationV2TurnItem
 
 const make = Effect.gen(function* () {
   const orchestrator = yield* Orchestrator.OrchestratorV2;
+  const threads = yield* ThreadManagement.ThreadManagementService;
   const commandOutputs = yield* CommandOutputHub.CommandOutputHub;
   const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
@@ -307,17 +333,13 @@ const make = Effect.gen(function* () {
     Effect.orElseSucceed(() => false),
   );
 
-  const dispatchGuestCommand = (
-    command: Parameters<Orchestrator.OrchestratorV2["Service"]["dispatch"]>[0],
-  ) =>
-    orchestrator.dispatch(command).pipe(
-      Effect.mapError(
-        (error) =>
-          new GuestShareAccessError({
-            reason: guestFailureReason("cause" in error ? error.cause : undefined),
-          }),
-      ),
-    );
+  const guestDispatchError = (error: object) =>
+    new GuestShareAccessError({
+      reason: guestFailureReason("cause" in error ? error.cause : undefined),
+    });
+
+  const dispatchGuestCommand = (command: Orchestrator.DispatchCommand) =>
+    orchestrator.dispatch(command).pipe(Effect.mapError(guestDispatchError));
 
   const commandId = (label: string) =>
     random.uuidV4().pipe(
@@ -373,6 +395,7 @@ const make = Effect.gen(function* () {
         shareId,
         host,
         expiresAt,
+        ...(input.access === undefined ? {} : { access: input.access }),
       })
       .pipe(
         // oxlint-disable-next-line t3code/require-error-cause -- RPC wire error that carries only a reason code clients match on
@@ -483,22 +506,159 @@ const make = Effect.gen(function* () {
     if (request.shareId !== share.id) {
       return yield* new GuestShareAccessError({ reason: "stale_page" });
     }
+    if (guestShareAccess(share) === "view") {
+      return yield* new GuestShareAccessError({ reason: "read_only" });
+    }
     if (request.text === "" && uploads.length === 0) {
       return yield* new GuestShareAccessError({ reason: "empty" });
     }
     const attachments = yield* storeUploads(thread.id, uploads);
-    yield* dispatchGuestCommand({
-      type: "thread.guest-message.submit",
-      commandId: yield* commandId("submit"),
-      threadId: thread.id,
-      shareId: share.id,
-      guestMessageId: GuestMessageId.make(yield* random.uuidV4()),
-      text: request.text,
-      ...(attachments.length === 0 ? {} : { attachments }),
-    }).pipe(Effect.onError(() => removeStored(attachments)));
+    const guestMessageId = GuestMessageId.make(yield* random.uuidV4());
+    const intake: Effect.Effect<void, GuestShareAccessError> =
+      guestShareAccess(share) === "full"
+        ? sendDirectly(thread.id, share.id, guestMessageId, request.text, attachments)
+        : dispatchGuestCommand({
+            type: "thread.guest-message.submit",
+            commandId: yield* commandId("submit"),
+            threadId: thread.id,
+            shareId: share.id,
+            guestMessageId,
+            text: request.text,
+            ...(attachments.length === 0 ? {} : { attachments }),
+          }).pipe(Effect.asVoid);
+    yield* intake.pipe(
+      Effect.onError(() =>
+        // A failure after the message committed must not take the files it now holds.
+        orchestrator.getThreadRecords(thread.id, []).pipe(
+          Effect.flatMap(({ thread: current }) =>
+            current.guestShare?.messages.some((message) => message.id === guestMessageId)
+              ? Effect.void
+              : removeStored(attachments),
+          ),
+          Effect.ignore,
+        ),
+      ),
+    );
     yield* analytics.record("feature.used", {
       feature: "guest_message.submit",
       variant: attachments.length === 0 ? "text_only" : "with_files",
+    });
+  });
+
+  /**
+   * A full-access guest's message goes through the thread's normal intake as one command, queued
+   * behind a running turn in the thread's own modes. Dispatch checks the share again and records
+   * the message as sent with the send, so a refusal or interruption leaves nothing waiting.
+   */
+  const sendDirectly = Effect.fn("GuestShareService.sendDirectly")(function* (
+    threadId: ThreadId,
+    shareId: GuestShareId,
+    guestMessageId: GuestMessageId,
+    text: string,
+    attachments: ReadonlyArray<ChatAttachment>,
+  ) {
+    const id = yield* commandId("send");
+    yield* threads
+      .dispatch({
+        type: "message.dispatch",
+        commandId: id,
+        threadId,
+        messageId: MessageId.make(id),
+        // The guest's words ride on `guestActor`; dispatch builds the agent's text from them.
+        text: "",
+        attachments,
+        dispatchMode: { type: "queue_after_active" },
+        createdBy: "user",
+        creationSource: "web",
+        guestActor: { shareId, guestMessageId, text },
+      })
+      .pipe(Effect.mapError(guestDispatchError));
+  });
+
+  /** Authorizes a full-access guest acting on the share their page shows. */
+  const authorizeFull = Effect.fn("GuestShareService.authorizeFull")(function* (
+    session: string,
+    shareId: ThreadGuestShare["id"],
+  ) {
+    const authorized = yield* authorize(session, "session");
+    if (shareId !== authorized.share.id) {
+      return yield* new GuestShareAccessError({ reason: "stale_page" });
+    }
+    if (guestShareAccess(authorized.share) !== "full") {
+      return yield* new GuestShareAccessError({ reason: "not_allowed" });
+    }
+    return authorized;
+  });
+
+  const stop = Effect.fn("GuestShareService.stop")(function* (
+    session: string,
+    request: GuestStopRequest,
+  ) {
+    const { thread, share } = yield* authorizeFull(session, request.shareId);
+    yield* dispatchGuestCommand({
+      type: "thread.stop",
+      commandId: yield* commandId("stop"),
+      threadId: thread.id,
+      reason: "Stopped by guest",
+      guestActor: { shareId: share.id },
+    });
+  });
+
+  const notAllowed = new GuestShareAccessError({ reason: "not_allowed" });
+
+  const respond = Effect.fn("GuestShareService.respond")(function* (
+    session: string,
+    request: GuestRespondRequest,
+  ) {
+    const { thread, share } = yield* authorizeFull(session, request.shareId);
+    const { runtimeRequests } = yield* orchestrator
+      .getThreadRecords(thread.id, ["runtimeRequests"], { runtimeRequestStatuses: ["pending"] })
+      .pipe(Effect.mapError(() => unavailable));
+    const pending = runtimeRequests.find(
+      (candidate) => candidate.id === request.requestId && candidate.status === "pending",
+    );
+    if (pending === undefined) return yield* unavailable;
+    if (pending.kind === "user_input") {
+      if (request.answers === undefined || request.decision !== undefined) return yield* notAllowed;
+    } else {
+      if (
+        pending.kind === "auth_refresh" ||
+        pending.kind === "dynamic_tool_call" ||
+        request.decision === undefined ||
+        request.answers !== undefined
+      ) {
+        return yield* notAllowed;
+      }
+      // Raising the thread's access or running a repository's push hooks is the owner's call. An
+      // approval whose card cannot be read is treated as one of those.
+      const { turnItems } = yield* orchestrator
+        .getThreadRecords(thread.id, ["turnItems"], {
+          turnItemTypes: ["approval_request"],
+          turnItemNodeIds: [pending.nodeId],
+          messageRoles: [],
+        })
+        .pipe(Effect.mapError(() => unavailable));
+      const item = turnItems.findLast(
+        (candidate) => candidate.type === "approval_request" && candidate.requestId === pending.id,
+      );
+      if (
+        item?.type !== "approval_request" ||
+        item.fullAccessOverride !== undefined ||
+        item.pushHooks !== undefined
+      ) {
+        return yield* notAllowed;
+      }
+    }
+    yield* dispatchGuestCommand({
+      type: "runtime-request.respond",
+      commandId: yield* commandId("respond"),
+      threadId: thread.id,
+      requestId: pending.id,
+      ...(request.decision === undefined ? {} : { decision: request.decision }),
+      ...(request.answers === undefined ? {} : { answers: request.answers }),
+      createdBy: "user",
+      creationSource: "web",
+      guestActor: { shareId: share.id },
     });
   });
 
@@ -680,8 +840,6 @@ const make = Effect.gen(function* () {
     );
   });
 
-  const unavailable = new GuestShareAccessError({ reason: "unavailable" });
-
   /** An item of the shared thread, read after the session check. */
   const threadItem = Effect.fn("GuestShareService.threadItem")(function* (
     session: string,
@@ -835,6 +993,8 @@ const make = Effect.gen(function* () {
     redeem,
     check,
     submit,
+    stop,
+    respond,
     stream,
     render,
     item,
