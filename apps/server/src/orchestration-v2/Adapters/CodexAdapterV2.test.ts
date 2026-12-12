@@ -1,5 +1,6 @@
 import { historyResponseItems } from "@t3tools/provider-core/server/handoffBudget";
 import { recordCodexSteers } from "./CodexSteerReceipts.ts";
+import { ATTACHMENT_ONLY_BOOTSTRAP_PROMPT } from "@t3tools/shared/composerContextReferences";
 import {
   makeProviderTextDeltaCoalescer,
   type ProviderTextDeltaUpdate,
@@ -816,10 +817,13 @@ function codexReplayPreamble(input: {
         method: "turn/start",
         params: {
           threadId: input.nativeThreadId,
-          input: [
-            { type: "text", text: input.sentPrompt ?? input.prompt },
-            ...(input.attachments ?? []),
-          ],
+          input:
+            input.sentPrompt === ""
+              ? (input.attachments ?? [])
+              : [
+                  { type: "text", text: input.sentPrompt ?? input.prompt },
+                  ...(input.attachments ?? []),
+                ],
           cwd: "/workspace",
           model: "gpt-5.4",
           approvalPolicy: "never",
@@ -4622,6 +4626,14 @@ describe("CodexAdapterV2 post-settle continuation", () => {
   it.effect.each([
     { name: "mislabeled.wav", bytes: webp, wavSize: audioBudget, native: 1 },
     { name: "over-budget.mp3", bytes: mp3, wavSize: audioBudget, native: 0 },
+    {
+      name: "microphone clip",
+      bytes: Buffer.alloc(0),
+      wavSize: 46,
+      native: 1,
+      noAudio: true,
+      recording: true,
+    },
     { name: "music.MP3", bytes: mp3, wavSize: 46, native: 0, noAudio: true },
     { name: "footer.mp3", bytes: taggedMp3, wavSize: 46, native: 2 },
     { name: "chapters.m4a", bytes: m4a(track("soun") + track("text")), wavSize: 46, native: 2 },
@@ -4631,7 +4643,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
     { name: "video.webm", bytes: webm("8aae83838102ae83838101"), wavSize: 46, native: 1 },
   ])(
     "sends $native native audio items for a WAV and $name",
-    ({ name, bytes, wavSize, native, noAudio }) =>
+    ({ name, bytes, wavSize, native, noAudio, recording }) =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const attachmentsDir = yield* fs.makeTempDirectoryScoped();
@@ -4639,7 +4651,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
           type: "file",
           id: "voice",
           name: "note.WAV",
-          mimeType: "application/octet-stream",
+          mimeType: recording ? "audio/wav" : "application/octet-stream",
           sizeBytes: wavSize,
         } as const;
         const file = {
@@ -4666,7 +4678,10 @@ describe("CodexAdapterV2 post-settle continuation", () => {
             entries: codexReplayPreamble({
               nativeThreadId: "wav-thread",
               nativeTurnId: "wav-turn",
-              prompt: `[Attached file "note.WAV" is saved at: ${path}]\n\n[Attached file "${file.name}" is saved at: ${other}]`,
+              ...(recording ? { sentPrompt: "" } : {}),
+              prompt: recording
+                ? ATTACHMENT_ONLY_BOOTSTRAP_PROMPT
+                : `[Attached file "note.WAV" is saved at: ${path}]\n\n[Attached file "${file.name}" is saved at: ${other}]`,
               attachments: [path, other]
                 .slice(0, native)
                 .map((path) => ({ type: "localAudio", path })),
@@ -4696,11 +4711,14 @@ describe("CodexAdapterV2 post-settle continuation", () => {
           providerThread: harness.providerThread,
           now: yield* DateTime.now,
           attemptId: RunAttemptId.make("wav-attempt"),
-          text: "",
+          text: recording ? ATTACHMENT_ONLY_BOOTSTRAP_PROMPT : "",
         });
         yield* harness.runtime.startTurn({
           ...turn,
-          message: { ...turn.message, attachments: [wav, file] },
+          message: {
+            ...turn.message,
+            attachments: recording ? [{ ...wav, nativeAudio: true }] : [wav, file],
+          },
         });
       }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
