@@ -175,8 +175,6 @@ import {
 } from "../../lib/attachmentUploadQueue";
 import { attachmentUploadBlockReason } from "../../lib/attachmentUploadState";
 import { useDictationShortcut } from "../../speech/useDictationShortcut";
-import { useLocalStorage } from "../../hooks/useLocalStorage";
-import { SHOW_DICTATION_BUTTON_KEY } from "../../speech/voiceConsent";
 import { useDictationSubmissionShortcut } from "../../speech/useDictationSubmissionShortcut";
 import {
   useEnvironmentSpeechInput,
@@ -2254,6 +2252,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     label: activeThread?.title ?? null,
     presented: !hiddenThread,
     readsActivity: false,
+    offerSetup: false,
     inlineSetup: true,
     persistentDraft: questionAttachmentTarget
       ? questionVoicePersistentDraft
@@ -2407,13 +2406,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       />
     </div>
   ) : null;
-  const [showDictationButton] = useLocalStorage(SHOW_DICTATION_BUTTON_KEY, true, Schema.Boolean);
   const speechDownload = speechInput.state.phase === "idle" ? (speechInput.download ?? null) : null;
   const speechControls =
     // Another draft's recording dims this mic in place, so the footer keeps its width.
-    speechInput.state.phase !== "idle" ||
-    speechDownload ||
-    (showDictationButton && (speechInput.available || speechInput.busyElsewhere)) ? (
+    speechInput.available || speechDownload || speechInput.busyElsewhere ? (
       <>
         <ComposerSpeechNotice
           state={speechInput.state}
@@ -2424,20 +2420,18 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           onCancelDownload={() => void speechInput.setup.cancelDownload()}
           onSkipPostProcessing={() => speechInput.skipPostProcessing()}
         />
-        {showDictationButton || speechInput.state.phase !== "error" ? (
-          <ComposerSpeechControls
-            floatingStatus
-            download={speechDownload}
-            state={speechInput.state}
-            shortcutLabel={dictationShortcutLabel}
-            disabled={dictationDisabled || speechInput.busyElsewhere}
-            onStart={() => void speechInput.start()}
-            onPrewarm={speechInput.prewarm}
-            onStop={() => void speechInput.stop()}
-            onCancel={() => speechInput.cancel()}
-            onSkipPostProcessing={() => speechInput.skipPostProcessing()}
-          />
-        ) : null}
+        <ComposerSpeechControls
+          floatingStatus
+          download={speechDownload}
+          state={speechInput.state}
+          shortcutLabel={dictationShortcutLabel}
+          disabled={dictationDisabled || speechInput.busyElsewhere}
+          onStart={() => void speechInput.start()}
+          onPrewarm={speechInput.prewarm}
+          onStop={() => void speechInput.stop()}
+          onCancel={() => speechInput.cancel()}
+          onSkipPostProcessing={() => speechInput.skipPostProcessing()}
+        />
       </>
     ) : null;
 

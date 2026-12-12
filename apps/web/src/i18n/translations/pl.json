@@ -22367,7 +22367,6 @@
     " nie może transkrybować audio lokalnie. Wybierz inne miejsce docelowe."
   ],
   "74f386d545336418": "Miejsce, w którym Twoja mowa zamienia się w tekst.",
-  "c86017d513ec6b37": "Pokaż przycisk dyktowania na czacie",
   "2852779774344558": "Wybrane środowisko (niedostępne)",
   "53e6bb4bce806746": "niedostępne środowisko",
   "5e9c9a38a3605adb": "Sprawdzanie, jakie języki obsługuje model…",
@@ -22655,7 +22654,6 @@
   "6c09c8eca7fa5da8": "Host urządzeń Simlock (alfa)",
   "f64cfb78d6194173": "beta alfa simlock callstack symulator emulator ios android pula dzierżawa brama",
   "53893f6abff70b43": "beta szybki worktree checkout klon apfs copy-on-write pamięć podręczna macos szybkość",
-  "79d7d231ad8ad822": "ukryj mikrofon dyktowanie pole wiadomości",
   "7980d0b2268783f3": "wyślij mikrofon audio dyktowanie cel mowa głos stt transkrypcja środowisko maszyna zgoda prywatność chmura OpenAI Grok OpenRouter",
   "3645943f4c91d7ff": "mikrofon wejście urządzenie audio kolejność priorytet preferowany",
   "a2fbf8687257120c": "mowa głos klawiatura skrót przytrzymaj przełącz auto",

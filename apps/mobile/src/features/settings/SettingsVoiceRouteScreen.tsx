@@ -281,6 +281,16 @@ export function SettingsVoiceRouteScreen() {
         contentContainerClassName="gap-3 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
+        <SettingsSection>
+          <SettingsSwitchRow
+            label={gt`Enable dictation`}
+            value={
+              !AsyncResult.isSuccess(preferences) || preferences.value.dictationEnabled !== false
+            }
+            disabled={!AsyncResult.isSuccess(preferences) || preferences.waiting}
+            onValueChange={(dictationEnabled) => void savePreferences({ dictationEnabled })}
+          />
+        </SettingsSection>
         <SettingsSection title={gt`Transcribe on`}>
           <ListChoiceRow
             label={gt`This device`}
@@ -334,16 +344,6 @@ export function SettingsVoiceRouteScreen() {
             onClose={() => setCloudSheet(null)}
           />
         ) : null}
-        <SettingsSection>
-          <SettingsSwitchRow
-            label={gt`Show dictation button in chat`}
-            value={
-              !AsyncResult.isSuccess(preferences) || preferences.value.showDictationButton !== false
-            }
-            disabled={!AsyncResult.isSuccess(preferences) || preferences.waiting}
-            onValueChange={(showDictationButton) => void savePreferences({ showDictationButton })}
-          />
-        </SettingsSection>
         {permission === "ask" || permission === "denied" ? (
           <SettingsSection
             title={gt`Microphone access`}

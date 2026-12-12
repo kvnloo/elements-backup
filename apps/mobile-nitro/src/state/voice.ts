@@ -43,6 +43,7 @@ import { m } from "../i18n/messages.ts";
 import { platformFetch } from "../platform/globals.ts";
 import { randomUUID } from "../platform/native.ts";
 import { environmentPresentations } from "./environments.ts";
+import { preferencesAtom } from "./preferences.ts";
 import { appAtomRegistry } from "./registry.ts";
 import { environmentSession, sessionHasScope } from "./server.ts";
 
@@ -133,8 +134,21 @@ export const voiceConnectionAtom = makeVoiceConnections("voiceTranscription");
 /** The environment's prepared connection while it can proxy cloud speech transcription. */
 export const cloudVoiceConnectionAtom = makeVoiceConnections("cloudVoiceTranscription");
 
+export const dictationEnabledAtom = Atom.make((get) => {
+  if (!get(preferencesAtom).dictationEnabled) return false;
+  const destination = get(voiceGrantAtom)?.destination;
+  if (!destination) return true;
+  if (destination.kind === "cloud") {
+    const keys = get(cloudVoiceKeysAtom(destination.environmentId));
+    return !AsyncResult.isSuccess(keys) || !!keys.value?.[destination.provider];
+  }
+  const status = AsyncResult.getOrElse(get(voiceStatusAtom(destination.environmentId)), () => null);
+  return !status || (status.supported && status.state !== "missing-model");
+});
+
 /** The granted environment's connection while it can load a local speech model. */
 export const voicePrewarmConnectionAtom = Atom.make((get) => {
+  if (!get(dictationEnabledAtom)) return null;
   const grant = get(voiceGrantAtom);
   return grant?.destination.kind === "environment"
     ? get(voiceConnectionAtom(grant.destination.environmentId))
@@ -143,7 +157,11 @@ export const voicePrewarmConnectionAtom = Atom.make((get) => {
 
 /** Loads the granted environment's model while a composer's mic is on screen. */
 export function prewarmVoiceDestination(prepared: PreparedConnection) {
-  prewarmEnvironmentSpeech(prepared, (effect) => runSpeech(effect));
+  prewarmEnvironmentSpeech(
+    prepared,
+    (effect) => runSpeech(effect),
+    () => appAtomRegistry.get(voicePrewarmConnectionAtom) === prepared,
+  );
 }
 
 export function runSpeech<A, E>(

@@ -1,5 +1,6 @@
 import type { VoiceInputErrorCode, VoiceInputState } from "@t3tools/client-runtime/voice-input";
 import { useAtomValue } from "@effect/atom-react";
+import { useNavigation } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
 import { memo, useEffect, useRef, useState } from "react";
 import {
@@ -288,9 +289,20 @@ export function ComposerDictationButton(props: {
   readonly onCancel: () => void;
 }) {
   const gt = useGT();
-  if (!props.isAvailable) return null;
-
+  const navigation = useNavigation();
   const phase = props.state.phase;
+  if (!props.isAvailable) {
+    if (phase !== "error" || props.state.errorCode === "no-speech") return null;
+    return (
+      <VoiceActionButton
+        size={props.size}
+        accessibilityLabel={gt`Voice`}
+        icon="gearshape"
+        onPress={() => navigation.navigate("SettingsVoice")}
+      />
+    );
+  }
+
   const openSettings = phase === "error" && props.state.errorAction === "settings";
   const busy = phase === "preparing" || phase === "transcribing" || phase === "post-processing";
   const recording = phase === "recording";

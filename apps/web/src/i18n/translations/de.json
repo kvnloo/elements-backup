@@ -20940,7 +20940,6 @@
     " kann Audio nicht lokal transkribieren. Wähle ein anderes Ziel."
   ],
   "74f386d545336418": "Wo deine Sprache in Text umgewandelt wird.",
-  "c86017d513ec6b37": "Diktierbutton im Chat anzeigen",
   "2852779774344558": "Gewählte Umgebung (nicht verfügbar)",
   "53e6bb4bce806746": "nicht verfügbare Umgebung",
   "5e9c9a38a3605adb": "Prüfe, welche Sprachen das Modell unterstützt…",
@@ -21219,7 +21218,6 @@
   "6c09c8eca7fa5da8": "Simlock-Geräte-Hosts (Alpha)",
   "f64cfb78d6194173": "beta alpha simlock callstack simulator emulator ios android pool lease gateway",
   "53893f6abff70b43": "beta schneller worktree checkout klonen apfs copy-on-write cache macos geschwindigkeit",
-  "79d7d231ad8ad822": "ausblenden Mikrofon Diktat Eingabefeld",
   "7980d0b2268783f3": "mikrofon audio senden diktat ziel sprache spracheingabe stt transkription umgebung rechner einwilligung datenschutz cloud OpenAI Grok OpenRouter",
   "3645943f4c91d7ff": "mikrofon eingabe audio gerät reihenfolge priorität bevorzugt",
   "a2fbf8687257120c": "sprache spracheingabe tastatur hotkey halten umschalten auto",

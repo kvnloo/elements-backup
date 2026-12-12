@@ -79,11 +79,8 @@ import { preferredSpeechLanguages } from "../../speech/preferredSpeechLanguages"
 import {
   chooseAudioDestination,
   chooseTranscriptCleanup,
-  SHOW_DICTATION_BUTTON_KEY,
   useCleanupGrant,
 } from "../../speech/voiceConsent";
-import * as Schema from "effect/Schema";
-import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { updateClientSettings, useClientSettings } from "../../hooks/useSettings";
 import { runEnvironmentSpeech } from "../../speech/runEnvironmentSpeech";
 import {
@@ -1390,11 +1387,6 @@ export function VoiceSettingsPanel() {
   const setting = useSearchableSetting();
   const gt = useGT();
   const cleanupEnabled = useCleanupGrant() !== null;
-  const [showDictationButton, setShowDictationButton] = useLocalStorage(
-    SHOW_DICTATION_BUTTON_KEY,
-    true,
-    Schema.Boolean,
-  );
   const settings = useClientSettings();
   const settingsScope = useOptionalSettingsScope();
   const destination = useVoiceTranscriptionDestination();
@@ -1537,6 +1529,7 @@ export function VoiceSettingsPanel() {
       <SettingsSection id="voice-transcription" title={gt`Transcription`}>
         <SettingsRow
           {...setting("voice-transcription-destination")}
+          devicePreference
           title={gt`Transcribe with`}
           description={
             destination.environmentId && chosenUnsupported
@@ -1698,18 +1691,6 @@ export function VoiceSettingsPanel() {
                 />
               )}
             </div>
-          }
-        />
-        <SettingsRow
-          {...setting("voice-dictation-button")}
-          devicePreference
-          title={gt`Show dictation button in chat`}
-          control={
-            <Switch
-              aria-label={gt`Show dictation button in chat`}
-              checked={showDictationButton}
-              onCheckedChange={setShowDictationButton}
-            />
           }
         />
         {pendingCloud && cloudEnvironment && (

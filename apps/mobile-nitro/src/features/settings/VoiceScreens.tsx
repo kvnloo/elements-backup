@@ -646,7 +646,7 @@ function useGrantEnvironment() {
 
 export function VoiceScreen() {
   const m = useMessages();
-  const showDictationButton = useAtomValue(preferencesAtom, (prefs) => prefs.showDictationButton);
+  const dictationEnabled = useAtomValue(preferencesAtom, (prefs) => prefs.dictationEnabled);
   const preferencesLoaded = useAtomValue(preferencesLoadedAtom);
   const navigation = useNavigation<StackNavigationProp<SettingsRoutes>>();
   const { presentations, grant, grantEnvironment } = useGrantEnvironment();
@@ -656,22 +656,30 @@ export function VoiceScreen() {
   const grantEnvironmentId = grantEnvironment?.entry.target.environmentId ?? null;
   const grantLabel = grantEnvironment?.entry.target.label ?? "";
 
-  async function saveDictationButton(showDictationButton: boolean) {
+  async function saveDictationEnabled(dictationEnabled: boolean) {
     try {
-      await savePreferences({ showDictationButton });
+      await savePreferences({ dictationEnabled });
     } catch {
-      if (readPreferences().showDictationButton !== showDictationButton) return;
+      if (readPreferences().dictationEnabled !== dictationEnabled) return;
       const retry = await confirmAlert({
         title: m(msg("Could not save settings")),
-        message: m(msg("Show dictation button in chat")),
+        message: m(msg("Enable dictation")),
         confirmTitle: m(msg("Retry")),
       });
-      if (retry) void saveDictationButton(readPreferences().showDictationButton);
+      if (retry) void saveDictationEnabled(readPreferences().dictationEnabled);
     }
   }
 
   return (
     <SettingsPage>
+      <GroupedSection>
+        <ToggleRow
+          title={m(msg("Enable dictation"))}
+          value={dictationEnabled}
+          disabled={!preferencesLoaded}
+          onChange={(value) => void saveDictationEnabled(value)}
+        />
+      </GroupedSection>
       <GroupedSection title={m(msg("Transcribe on"))}>
         <ChoiceRow
           title={m(msg("This device"))}
@@ -748,15 +756,6 @@ export function VoiceScreen() {
           />
         </GroupedSection>
       )}
-
-      <GroupedSection>
-        <ToggleRow
-          title={m(msg("Show dictation button in chat"))}
-          value={showDictationButton}
-          disabled={!preferencesLoaded}
-          onChange={(value) => void saveDictationButton(value)}
-        />
-      </GroupedSection>
 
       {permission === "undetermined" || permission === "denied" ? (
         <GroupedSection
