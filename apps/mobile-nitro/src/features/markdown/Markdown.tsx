@@ -1,5 +1,12 @@
 import { T3MarkdownView } from "app-t3markdown";
-import { memo, type ReactNode, useCallback, useContext } from "react";
+import {
+  createContext,
+  memo,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useLayoutEffect,
+} from "react";
 import {
   registerView,
   RootLayoutContext,
@@ -21,6 +28,15 @@ import {
   markdownWithMultilineFileLinks,
 } from "./markdownDocument.ts";
 import { fileLinkColor, markdownStyleJson, type MarkdownStyleVariant } from "./markdownStyle.ts";
+
+/** A scroll container can remeasure after an image changes the markdown height. */
+export const MarkdownLayoutContext = createContext<(() => void) | undefined>(undefined);
+
+// Standalone images resolve their dimensions in React, outside the native markdown view.
+export function useMarkdownImageLayout() {
+  const onLayout = useContext(MarkdownLayoutContext);
+  useLayoutEffect(() => onLayout?.());
+}
 
 interface NativeMarkdownProps extends SharedViewProps {
   markdown?: string;
@@ -135,7 +151,7 @@ export interface MarkdownProps {
   readonly blockSlotsJson?: string;
   readonly onBlockSlotsLayout?: (layoutJson: string) => void;
   /** Draws images alone on a line, as apps/mobile's image renderer does; else the renderer does. */
-  readonly renderImage?: (image: MarkdownImage, index: number) => ReactNode;
+  readonly renderImage?: (image: MarkdownImage) => ReactNode;
 }
 
 const PARTS_LAYOUT = { gap: 8, alignItems: "stretch" } as const;
@@ -147,7 +163,7 @@ export const Markdown = memo(function Markdown(props: MarkdownProps) {
   if (parts === null || parts.length === 1) {
     const only = parts?.[0];
     return only?.kind === "image" ? (
-      props.renderImage!(only.image, 0)
+      props.renderImage!(only.image)
     ) : (
       <MarkdownText
         text={props.text}
@@ -165,13 +181,12 @@ export const Markdown = memo(function Markdown(props: MarkdownProps) {
       />
     );
   }
-  let imageIndex = 0;
   return (
     <View layout={PARTS_LAYOUT}>
       {parts.map((part, index) =>
         part.kind === "image" ? (
           <View key={`img:${part.line}:${part.slot ?? 0}`} layout={IMAGE_PART_LAYOUT}>
-            {props.renderImage!(part.image, imageIndex++)}
+            {props.renderImage!(part.image)}
           </View>
         ) : (
           <MarkdownText
@@ -214,6 +229,7 @@ const MarkdownText = memo(function MarkdownText(props: {
   const theme = useTheme();
   const typography = useAppearanceTypography();
   const requestLayout = useContext(RootLayoutContext);
+  const onLayout = useContext(MarkdownLayoutContext);
   const m = useMessages();
   const styleJson = markdownStyleJson(theme, m, typography, props.variant, props.windowsDrivePaths);
   const preparedText = markdownWithMultilineFileLinks(
@@ -230,8 +246,15 @@ const MarkdownText = memo(function MarkdownText(props: {
   const bind = useCallback(
     (view: T3MarkdownView | null) => {
       if (view === null) return;
-      // An image loading changes the height outside a commit, so the view asks for a layout pass.
-      if (requestLayout !== undefined) view.setOnLayoutInvalidated(requestLayout);
+      if (requestLayout && onLayout) {
+        view.setOnLayoutInvalidated(() => {
+          // Nitro queues the layout pass in a microtask. Measure after it runs.
+          requestLayout();
+          queueMicrotask(onLayout);
+        });
+      } else if (requestLayout) {
+        view.setOnLayoutInvalidated(requestLayout);
+      }
       if (onLinkPress !== undefined) {
         view.setOnLinkPress(onLinkPress);
       }
@@ -258,6 +281,7 @@ const MarkdownText = memo(function MarkdownText(props: {
     },
     [
       requestLayout,
+      onLayout,
       onLinkPress,
       onLinkMenuAction,
       imagePress,
