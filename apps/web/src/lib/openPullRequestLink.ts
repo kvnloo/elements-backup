@@ -16,7 +16,7 @@ import { sourceControlClients } from "@t3tools/client-runtime/source-control-cli
 
 import { canOpenLinksInApp } from "../browser/browserLinkTarget";
 import { useOpenLink } from "../browser/useOpenLink";
-import { useClientSettings } from "../hooks/useSettings";
+import { getClientSettings, useClientSettings } from "../hooks/useSettings";
 import { stackedThreadToast, toastManager } from "../components/ui/toast";
 
 import { PULL_REQUESTS_PANEL_REF, rightPanelHostRef, useRightPanelStore } from "../rightPanelStore";
@@ -216,6 +216,7 @@ export function useOpenChangeRequestLink(
       const selection = selectThreadDiffPanelSelection(
         useDiffPanelStore.getState(),
         resolvedThreadRef,
+        getClientSettings().defaultDiffScope,
       );
       void readDiffPreview({
         environmentId: resolvedThreadRef.environmentId,
@@ -233,8 +234,11 @@ export function useOpenChangeRequestLink(
             scopedThreadKey(rightPanelHostRef(clickedThreadRef)) !== hostKey ||
             useRightPanelStore.getState().getUserActionRevision(resolvedThreadRef) !==
               userActionRevision ||
-            selectThreadDiffPanelSelection(useDiffPanelStore.getState(), resolvedThreadRef) !==
-              selection
+            selectThreadDiffPanelSelection(
+              useDiffPanelStore.getState(),
+              resolvedThreadRef,
+              getClientSettings().defaultDiffScope,
+            ) !== selection
           )
             return;
           if (

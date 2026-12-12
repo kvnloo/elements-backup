@@ -23603,5 +23603,10 @@
   "1c62629150f90c20": "Alla repon som ägaren har",
   "d474542c17ada902": "Lägg till åsidosättning",
   "8077d6efcae6cf94": "Läser in ärenden",
-  "cd87cdd348f8dc82": "Kunde inte läsa in ärenden"
+  "cd87cdd348f8dc82": "Kunde inte läsa in ärenden",
+  "06a48b11c750b7b0": "Standardvy för diffar",
+  "57d8044d716d2202": "Senast använd",
+  "7bdb3af520427e1f": "Välj vad diffpanelen visar när du öppnar den.",
+  "dc9d180e96f555d9": "Återställ diffvyn till standard",
+  "10cdbdf501bf252b": "ocommittade ändringar senaste tur senast använd diff sidopanel"
 }
