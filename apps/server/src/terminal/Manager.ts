@@ -1442,10 +1442,15 @@ function neutralizeInheritedHistory(history: string, maxLines: number, maxBytes:
   ).value();
   if (!history.includes("\u001b")) return history;
   // Readline enables bracketed paste before drawing its prompt and disables it once a
-  // line is accepted. If the history ends with it still on and the cursor on that line,
-  // it ends with an idle prompt the new shell will redraw.
+  // line is accepted. A tail that is still on that line and repeats an earlier prompt
+  // verbatim is the idle prompt the new shell will redraw; anything else (a draft) stays.
   const lineEditorStart = history.lastIndexOf("\u001b[?2004h");
-  if (lineEditorStart >= 0 && !/\u001b\[\?2004l|\n/u.test(history.slice(lineEditorStart))) {
+  const idleTail = history.slice(lineEditorStart);
+  if (
+    lineEditorStart >= 0 &&
+    !/\u001b\[\?2004l|\n/u.test(idleTail) &&
+    history.indexOf(idleTail) < lineEditorStart
+  ) {
     history = history.slice(0, lineEditorStart);
   }
   // An unconditional 1049 reset restores a stale saved cursor on the main
