@@ -656,6 +656,20 @@ export function VoiceScreen() {
   const grantEnvironmentId = grantEnvironment?.entry.target.environmentId ?? null;
   const grantLabel = grantEnvironment?.entry.target.label ?? "";
 
+  async function saveDictationButton(showDictationButton: boolean) {
+    try {
+      await savePreferences({ showDictationButton });
+    } catch {
+      if (readPreferences().showDictationButton !== showDictationButton) return;
+      const retry = await confirmAlert({
+        title: m(msg("Could not save settings")),
+        message: m(msg("Show dictation button in chat")),
+        confirmTitle: m(msg("Retry")),
+      });
+      if (retry) void saveDictationButton(readPreferences().showDictationButton);
+    }
+  }
+
   return (
     <SettingsPage>
       <GroupedSection title={m(msg("Transcribe on"))}>
@@ -740,7 +754,7 @@ export function VoiceScreen() {
           title={m(msg("Show dictation button in chat"))}
           value={showDictationButton}
           disabled={!preferencesLoaded}
-          onChange={(value) => void savePreferences({ showDictationButton: value })}
+          onChange={(value) => void saveDictationButton(value)}
         />
       </GroupedSection>
 

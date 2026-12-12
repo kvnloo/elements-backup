@@ -1073,7 +1073,7 @@ export function Composer(props: {
       ? m(msg("Send feedback to decline this request"))
       : m(msg("Send a message to decline and redirect the agent"))
     : (props.placeholder ?? m(msg("Ask anything")));
-  const message = dictation.state.error ?? error ?? attachmentBlock;
+  const message = error ?? attachmentBlock;
   const compatibility = local.provider?.compatibilityAdvisory;
   const advisory =
     compatibility?.message &&
@@ -1256,7 +1256,7 @@ export function Composer(props: {
       <ModelChip threadRef={props.threadRef} compact={!expanded} />
       {expanded ? <View layout={{ flex: 1 }} /> : null}
       {/* apps/mobile hides dictation where no transcriber is available. */}
-      {phase !== "idle" || (showDictationButton && dictation.isAvailable) ? (
+      {dictating || (showDictationButton && dictation.isAvailable) ? (
         <RoundButton
           icon={phase === "recording" ? "stop.fill" : "mic"}
           onPress={phase === "recording" ? dictation.stop : dictation.start}
@@ -1407,7 +1407,14 @@ export function Composer(props: {
         />
       )}
       <ComposerFeedback composerKey={composerKey} />
-      {message === null ? null : (
+      {dictation.state.error !== null ? (
+        <ComposerNotice
+          icon="exclamationmark.circle"
+          text={dictation.state.error}
+          tone="danger"
+          onDismiss={dictation.dismissError}
+        />
+      ) : message === null ? null : (
         <Text
           fontSize={13}
           color={theme.danger}

@@ -1700,6 +1700,7 @@ export function VoiceSettingsPanel() {
         />
         <SettingsRow
           {...setting("voice-dictation-button")}
+          devicePreference
           title={gt`Show dictation button in chat`}
           control={
             <Switch

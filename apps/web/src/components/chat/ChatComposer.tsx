@@ -2424,17 +2424,19 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           onCancelDownload={() => void speechInput.setup.cancelDownload()}
           onSkipPostProcessing={() => speechInput.skipPostProcessing()}
         />
-        <ComposerSpeechControls
-          floatingStatus
-          download={speechDownload}
-          state={speechInput.state}
-          shortcutLabel={dictationShortcutLabel}
-          disabled={dictationDisabled || speechInput.busyElsewhere}
-          onStart={() => void speechInput.start()}
-          onStop={() => void speechInput.stop()}
-          onCancel={() => speechInput.cancel()}
-          onSkipPostProcessing={() => speechInput.skipPostProcessing()}
-        />
+        {showDictationButton || speechInput.state.phase !== "error" ? (
+          <ComposerSpeechControls
+            floatingStatus
+            download={speechDownload}
+            state={speechInput.state}
+            shortcutLabel={dictationShortcutLabel}
+            disabled={dictationDisabled || speechInput.busyElsewhere}
+            onStart={() => void speechInput.start()}
+            onStop={() => void speechInput.stop()}
+            onCancel={() => speechInput.cancel()}
+            onSkipPostProcessing={() => speechInput.skipPostProcessing()}
+          />
+        ) : null}
       </>
     ) : null;
 

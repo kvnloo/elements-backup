@@ -1153,10 +1153,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   size={usesLargeControls ? "large" : "regular"}
                   state={voiceInput.state}
                   statusLabel={voicePresentation.statusLabel}
-                  isAvailable={
-                    voiceInput.state.phase !== "idle" ||
-                    (showDictationButton && voiceInput.isAvailable)
-                  }
+                  isAvailable={voiceInput.isBusy || (showDictationButton && voiceInput.isAvailable)}
                   disabled={isSubmissionLocked}
                   onStart={voiceInput.start}
                   onStop={voiceInput.stop}
