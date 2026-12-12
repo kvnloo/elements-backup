@@ -3313,14 +3313,13 @@
     ["environment"],
     " dejará de usar ",
     ["path"],
-    ". El archivo permanecerá en el disco."
+    ". El archivo permanece en el disco."
   ],
   "17fa7b92208c0ff6": [
-    "Se liberarán ",
-    ["size"],
-    " en ",
     ["environment"],
-    ". Para volver a usar el modelo, tendrás que descargarlo de nuevo."
+    " liberará ",
+    ["size"],
+    " y deberá volver a descargarlo para usarlo."
   ],
   "3a77f85dc1edd82f": ["Eliminar ", ["model"]],
   "1fb72ef67210fc7b": "Introduce un nombre para esta cuenta.",
@@ -13598,7 +13597,14 @@
   "9f93cd2411723c4a": "Mantén pulsado un hilo. Elige «Más» → «Añadir al grupo» o, si ya está agrupado, «Más» → «Grupo». Las bifurcaciones y los hilos iniciados por el agente se añaden automáticamente. Los subagentes quedan aparte.",
   "3842b7c563d94e76": "Mantén pulsado un hilo. En «Más» y luego «Organizar» si aparece, elige «Añadir al grupo» o «Mover al grupo». Las bifurcaciones y los hilos iniciados por el agente se añaden automáticamente. Los subagentes quedan aparte.",
   "47cd1f3aafc890ef": [
-    ["count", "plural", { "one": [["shown"], " hilo"], "other": [["shown"], " hilos"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " hilo"],
+        "other": [["shown"], " hilos"]
+      }
+    ]
   ],
   "079c938b15263152": [
     [
@@ -14198,5 +14204,6 @@
   "a244ed9424fae977": "Restablecer acciones al deslizar",
   "2e7e31ce49484ffa": ["Abre el hilo. Desliza a la izquierda para ver ", ["actions"], "."],
   "21b356f469c39669": "No leído",
-  "32f0cde520fa2f89": "Abrir automatización"
+  "32f0cde520fa2f89": "Abrir automatización",
+  "61dcc4eb4e4ea337": "No se pudo eliminar el modelo"
 }

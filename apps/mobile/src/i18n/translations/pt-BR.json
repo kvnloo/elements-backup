@@ -3311,14 +3311,13 @@
     ["environment"],
     " deixará de usar ",
     ["path"],
-    ". O arquivo permanecerá no disco."
+    ". O arquivo continua no disco."
   ],
   "17fa7b92208c0ff6": [
-    "A exclusão liberará ",
-    ["size"],
-    " em ",
     ["environment"],
-    ". Para usar o modelo novamente, será preciso baixá-lo de novo."
+    " vai liberar ",
+    ["size"],
+    " e precisará baixá-lo novamente para usá-lo."
   ],
   "3a77f85dc1edd82f": ["Excluir ", ["model"]],
   "1fb72ef67210fc7b": "Informe um nome para esta conta.",
@@ -13590,7 +13589,14 @@
   "9f93cd2411723c4a": "Toque e segure uma thread. Escolha “Mais” → “Adicionar ao grupo” ou, se já estiver em um grupo, “Mais” → “Grupo”. Forks e threads iniciadas pelo agente entram automaticamente. Os subagentes ficam separados.",
   "3842b7c563d94e76": "Toque e segure uma thread. Em “Mais” e depois “Organizar”, se aparecer, escolha “Adicionar ao grupo” ou “Mover para o grupo”. Forks e threads iniciadas pelo agente entram automaticamente. Os subagentes ficam separados.",
   "47cd1f3aafc890ef": [
-    ["count", "plural", { "one": [["shown"], " thread"], "other": [["shown"], " threads"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " thread"],
+        "other": [["shown"], " threads"]
+      }
+    ]
   ],
   "079c938b15263152": [
     [
@@ -14182,5 +14188,6 @@
     "."
   ],
   "21b356f469c39669": "Não lida",
-  "32f0cde520fa2f89": "Abrir automação"
+  "32f0cde520fa2f89": "Abrir automação",
+  "61dcc4eb4e4ea337": "Não foi possível excluir o modelo"
 }

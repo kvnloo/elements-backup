@@ -3417,18 +3417,16 @@
     ". Jeśli jest połączony z plikiem, oryginalny plik pozostanie na dysku."
   ],
   "2d3af88fb4399ee0": [
-    "Środowisko ",
     ["environment"],
-    " przestanie używać pliku ",
+    " przestanie używać ",
     ["path"],
     ". Plik pozostanie na dysku."
   ],
   "17fa7b92208c0ff6": [
-    "W środowisku ",
     ["environment"],
-    " zwolni się ",
+    " zwolni ",
     ["size"],
-    " miejsca. Ponowne użycie modelu będzie wymagało ponownego pobrania."
+    " i konieczne będzie ponowne pobranie modelu, aby z niego korzystać."
   ],
   "3a77f85dc1edd82f": ["Usuń ", ["model"]],
   "1fb72ef67210fc7b": "Wprowadź nazwę dla tego konta.",
@@ -15301,5 +15299,6 @@
   "a244ed9424fae977": "Przywróć domyślne akcje przesunięcia",
   "2e7e31ce49484ffa": ["Otwiera wątek. Przesuń w lewo, aby zobaczyć akcje ", ["actions"], "."],
   "21b356f469c39669": "Nieczytane",
-  "32f0cde520fa2f89": "Otwórz automatyzację"
+  "32f0cde520fa2f89": "Otwórz automatyzację",
+  "61dcc4eb4e4ea337": "Nie udało się usunąć modelu"
 }

@@ -3320,7 +3320,7 @@
   "44efb3045fac788d": "Annuler le téléchargement",
   "ebaeeffa8f5c215f": "Utiliser ce modèle",
   "bb69bfede12c1c8b": "Supprimer",
-  "52326d7a70b668ee": ["Supprimer ", ["model"], " ?"],
+  "52326d7a70b668ee": ["Supprimer ", ["model"], " ?"],
   "601c3677eaed3bf5": [
     "Le modèle sera retiré de ",
     ["environment"],
@@ -3328,16 +3328,15 @@
   ],
   "2d3af88fb4399ee0": [
     ["environment"],
-    " cessera d’utiliser ",
+    " n'utilisera plus ",
     ["path"],
-    ". Le fichier restera sur le disque."
+    ". Le fichier reste sur le disque."
   ],
   "17fa7b92208c0ff6": [
-    "La suppression libérera ",
-    ["size"],
-    " sur ",
     ["environment"],
-    ". Il faudra télécharger à nouveau le modèle pour le réutiliser."
+    " libérera ",
+    ["size"],
+    " et devra le télécharger à nouveau pour l’utiliser."
   ],
   "3a77f85dc1edd82f": ["Supprimer ", ["model"]],
   "1fb72ef67210fc7b": "Saisissez un nom pour ce compte.",
@@ -13643,7 +13642,14 @@
   "9f93cd2411723c4a": "Appuyez longuement sur un fil. Choisissez « Plus » → « Ajouter au groupe » ou, s’il est déjà groupé, « Plus » → « Groupe ». Les forks et les fils lancés par l’agent rejoignent automatiquement le groupe. Les sous-agents restent à part.",
   "3842b7c563d94e76": "Appuyez longuement sur un fil. Dans « Plus » puis « Organiser » si présent, choisissez « Ajouter au groupe » ou « Déplacer vers le groupe ». Les forks et les fils lancés par l’agent rejoignent automatiquement le groupe. Les sous-agents restent à part.",
   "47cd1f3aafc890ef": [
-    ["count", "plural", { "one": [["shown"], " fil"], "other": [["shown"], " fils"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " fil"],
+        "other": [["shown"], " fils"]
+      }
+    ]
   ],
   "079c938b15263152": [
     [
@@ -14243,5 +14249,6 @@
     "."
   ],
   "21b356f469c39669": "Non lu",
-  "32f0cde520fa2f89": "Ouvrir l’automatisation"
+  "32f0cde520fa2f89": "Ouvrir l’automatisation",
+  "61dcc4eb4e4ea337": "Impossible de supprimer le modèle"
 }
