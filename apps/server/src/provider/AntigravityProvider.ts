@@ -407,26 +407,34 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
         Effect.catchTags({
           AntigravityAccountIneligible: ({ detail }) =>
             Effect.map(DateTime.now, (now) => ({
+              // Not probeFailed: that keeps earlier windows, which would hide the refusal in Limits.
               probed: makeUnavailableUsageLimits({
                 checkedAt: DateTime.formatIso(now),
-                reason: "probeFailed",
+                reason: "unsupported",
                 message: detail,
               }),
               ineligible: detail,
             })),
         }),
         Effect.flatMap(({ probed, ineligible }) =>
-          SubscriptionRef.update(metadata, (state) => ({
-            ...state,
-            ineligible,
-            draft: {
-              ...state.draft,
-              usageLimits: resolveUsageLimitsAfterProbe({
-                published: state.draft.usageLimits,
-                probed,
-              }),
-            },
-          })),
+          SubscriptionRef.update(metadata, (state) =>
+            // A read that failed for another reason, such as a timeout, does not lift a refusal.
+            ineligible === undefined &&
+            state.ineligible !== undefined &&
+            probed.unavailable?.reason === "probeFailed"
+              ? state
+              : {
+                  ...state,
+                  ineligible,
+                  draft: {
+                    ...state.draft,
+                    usageLimits: resolveUsageLimitsAfterProbe({
+                      published: state.draft.usageLimits,
+                      probed,
+                    }),
+                  },
+                },
+          ),
         ),
         // Enrichment cannot change published limits; a health check publishes them.
         Effect.andThen(
