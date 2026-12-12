@@ -44,6 +44,7 @@ import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActi
 import { SettingsDragHandle } from "./components/SettingsDragHandle";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
+import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import {
   deviceMicrophoneOrder,
   localVoiceTranscriberAtom,
@@ -236,6 +237,8 @@ export function SettingsVoiceRouteScreen() {
   const m = useMessages();
   const navigation = useNavigation();
   const transcriber = useAtomValue(localVoiceTranscriberAtom);
+  const preferences = useAtomValue(mobilePreferencesAtom);
+  const savePreferences = useAtomCommand(saveMobilePreferences);
   const { grant, environments, isReady, grantEnvironment } = useGrantEnvironment();
   // An environment whose cloud sheet is open; it may not hold the grant yet.
   const [cloudSheet, setCloudSheet] = useState<EnvironmentId | null>(null);
@@ -331,6 +334,16 @@ export function SettingsVoiceRouteScreen() {
             onClose={() => setCloudSheet(null)}
           />
         ) : null}
+        <SettingsSection>
+          <SettingsSwitchRow
+            label={gt`Show dictation button in chat`}
+            value={
+              !AsyncResult.isSuccess(preferences) || preferences.value.showDictationButton !== false
+            }
+            disabled={!AsyncResult.isSuccess(preferences) || preferences.waiting}
+            onValueChange={(showDictationButton) => void savePreferences({ showDictationButton })}
+          />
+        </SettingsSection>
         {permission === "ask" || permission === "denied" ? (
           <SettingsSection
             title={gt`Microphone access`}

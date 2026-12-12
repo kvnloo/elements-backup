@@ -20885,6 +20885,7 @@
     " não consegue transcrever áudio localmente. Escolha outro destino."
   ],
   "74f386d545336418": "Onde sua fala é convertida em texto.",
+  "c86017d513ec6b37": "Mostrar botão de ditado no chat",
   "2852779774344558": "Ambiente escolhido (indisponível)",
   "53e6bb4bce806746": "ambiente indisponível",
   "5e9c9a38a3605adb": "Verificando quais idiomas o modelo suporta…",
@@ -21168,6 +21169,7 @@
   "6c09c8eca7fa5da8": "Hosts de dispositivos Simlock (alfa)",
   "f64cfb78d6194173": "beta alpha simlock callstack simulador emulador ios android pool lease gateway",
   "53893f6abff70b43": "beta rápido worktree checkout clonar apfs copy-on-write cache macos velocidade",
+  "79d7d231ad8ad822": "ocultar microfone ditado editor",
   "7980d0b2268783f3": "enviar áudio do microfone ditado destino fala voz stt transcrição ambiente máquina consentimento privacidade nuvem OpenAI Grok OpenRouter",
   "3645943f4c91d7ff": "microfone entrada áudio dispositivo ordem prioridade preferido",
   "a2fbf8687257120c": "fala voz teclado atalho manter pressionado alternar automático",

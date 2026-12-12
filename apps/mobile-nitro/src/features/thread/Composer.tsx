@@ -614,7 +614,8 @@ export function Composer(props: {
   // The handed-off text stays visible; this keeps it from being sent again or edited into the
   // stored draft, which the opened thread's composer reads.
   const [handingOff, setHandingOff] = useState(false);
-  const { followUpBehavior, composerEnterBehavior } = useAtomValue(preferencesAtom);
+  const { followUpBehavior, composerEnterBehavior, showDictationButton } =
+    useAtomValue(preferencesAtom);
   // The draft's fitted text height, whether it has its own row above the controls (apps/mobile's
   // expanded editor), and the width it had inline, so a draft that fits there collapses again.
   const [textSize, setTextSize] = useState({
@@ -1255,7 +1256,7 @@ export function Composer(props: {
       <ModelChip threadRef={props.threadRef} compact={!expanded} />
       {expanded ? <View layout={{ flex: 1 }} /> : null}
       {/* apps/mobile hides dictation where no transcriber is available. */}
-      {dictation.isAvailable || dictating ? (
+      {phase !== "idle" || (showDictationButton && dictation.isAvailable) ? (
         <RoundButton
           icon={phase === "recording" ? "stop.fill" : "mic"}
           onPress={phase === "recording" ? dictation.stop : dictation.start}

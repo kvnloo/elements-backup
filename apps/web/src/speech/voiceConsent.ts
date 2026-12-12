@@ -10,6 +10,8 @@ import {
   writeLocalStorageValue,
 } from "../hooks/useLocalStorage";
 
+export const SHOW_DICTATION_BUTTON_KEY = "t3code:show-dictation-button:v1";
+
 // Separate keys: a stale window saving ordinary preferences must not restore either grant.
 const AUDIO_KEY = "t3code:voice-audio-grant:v1";
 const CLEANUP_KEY = "t3code:voice-cleanup-grant:v1";

@@ -175,6 +175,8 @@ import {
 } from "../../lib/attachmentUploadQueue";
 import { attachmentUploadBlockReason } from "../../lib/attachmentUploadState";
 import { useDictationShortcut } from "../../speech/useDictationShortcut";
+import { useLocalStorage } from "../../hooks/useLocalStorage";
+import { SHOW_DICTATION_BUTTON_KEY } from "../../speech/voiceConsent";
 import { useDictationSubmissionShortcut } from "../../speech/useDictationSubmissionShortcut";
 import {
   useEnvironmentSpeechInput,
@@ -2405,10 +2407,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       />
     </div>
   ) : null;
+  const [showDictationButton] = useLocalStorage(SHOW_DICTATION_BUTTON_KEY, true, Schema.Boolean);
   const speechDownload = speechInput.state.phase === "idle" ? (speechInput.download ?? null) : null;
   const speechControls =
     // Another draft's recording dims this mic in place, so the footer keeps its width.
-    speechInput.available || speechDownload || speechInput.busyElsewhere ? (
+    speechInput.state.phase !== "idle" ||
+    speechDownload ||
+    (showDictationButton && (speechInput.available || speechInput.busyElsewhere)) ? (
       <>
         <ComposerSpeechNotice
           state={speechInput.state}

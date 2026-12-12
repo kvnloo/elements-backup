@@ -669,6 +669,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("beta fast worktree checkout clone apfs copy-on-write cache macos speed")],
   },
   {
+    id: "voice-dictation-button",
+    title: msg("Show dictation button in chat"),
+    to: "/settings/voice",
+    searchTerms: [msg("hide microphone mic composer")],
+  },
+  {
     id: "voice-transcription-destination",
     title: msg("Transcribe with"),
     to: "/settings/voice",

@@ -42,7 +42,12 @@ import { useLocale, useMessages } from "../../i18n/messages.ts";
 import { t3Platform } from "../../platform/native.ts";
 import type { SettingsRoutes } from "../../routes.ts";
 import { environmentPresentations } from "../../state/environments.ts";
-import { preferencesAtom, readPreferences, savePreferences } from "../../state/preferences.ts";
+import {
+  preferencesAtom,
+  preferencesLoadedAtom,
+  readPreferences,
+  savePreferences,
+} from "../../state/preferences.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { useEnvironmentScope } from "../../state/server.ts";
 import {
@@ -76,7 +81,15 @@ import {
   rememberMicrophones,
 } from "../voice/microphonePriority.ts";
 import { deviceMicrophoneOrder, useLocalSpeechAvailable } from "../voice/voiceSession.ts";
-import { ActionRow, ChoiceRow, ConfirmRow, Note, SettingsPage, TextBlock } from "./controls.tsx";
+import {
+  ActionRow,
+  ChoiceRow,
+  ConfirmRow,
+  Note,
+  SettingsPage,
+  TextBlock,
+  ToggleRow,
+} from "./controls.tsx";
 
 const isDownloading = (model: EnvironmentSpeechModel) =>
   model.state === "downloading" || model.state === "verifying";
@@ -633,6 +646,8 @@ function useGrantEnvironment() {
 
 export function VoiceScreen() {
   const m = useMessages();
+  const showDictationButton = useAtomValue(preferencesAtom, (prefs) => prefs.showDictationButton);
+  const preferencesLoaded = useAtomValue(preferencesLoadedAtom);
   const navigation = useNavigation<StackNavigationProp<SettingsRoutes>>();
   const { presentations, grant, grantEnvironment } = useGrantEnvironment();
   const [permission, setPermission] = useState(readMicPermission);
@@ -719,6 +734,15 @@ export function VoiceScreen() {
           />
         </GroupedSection>
       )}
+
+      <GroupedSection>
+        <ToggleRow
+          title={m(msg("Show dictation button in chat"))}
+          value={showDictationButton}
+          disabled={!preferencesLoaded}
+          onChange={(value) => void savePreferences({ showDictationButton: value })}
+        />
+      </GroupedSection>
 
       {permission === "undetermined" || permission === "denied" ? (
         <GroupedSection
