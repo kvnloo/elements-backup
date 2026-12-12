@@ -1680,6 +1680,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
                   <ThreadStatusPills
                     threadRef={threadRef}
                     queuedCount={runControls.queuedCount}
+                    agentsInHeader={hasSubagents}
                     onOpenAgents={
                       canUseInspectorColumn ? () => toggleInspectorMode("agents") : undefined
                     }

@@ -569,20 +569,17 @@ export function ThreadInlineWorkflowCards(props: { readonly threadRef: ScopedThr
   );
 }
 
-/**
- * apps/mobile's floating status pills above the composer: this turn's agents ("2/3", opening the
- * agents screen) beside the queue.
- */
 export function ThreadStatusPills(props: {
   readonly threadRef: ScopedThreadRef;
   readonly queuedCount: number;
+  readonly agentsInHeader: boolean;
   readonly onOpenAgents?: (() => void) | undefined;
 }) {
   const theme = useTheme();
   const m = useMessages();
   const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
   const turn = useAtomValue(environmentThreadDetails.turnSubagentsAtom(props.threadRef));
-  const agents = resolveSubagentPillSegment(turn, m);
+  const agents = props.agentsInHeader ? null : resolveSubagentPillSegment(turn, m);
   if (agents === null) return <QueuedPill target={props.threadRef} count={props.queuedCount} />;
   return (
     <View layout={{ flexDirection: "row", justifyContent: "center", gap: 8 }}>
