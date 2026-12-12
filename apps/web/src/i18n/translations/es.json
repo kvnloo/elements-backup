@@ -12835,5 +12835,10 @@
   "8dd67277f2d1cd24": "La aprobación de nuevos dispositivos está desactivada, así que un dispositivo revocado con sesión iniciada en tu cuenta de T3 Connect puede volver a conectarse por sí solo.",
   "2a2edb6abfed5ac8": "Conecta este entorno para gestionar quién puede acceder a él.",
   "084c575a3deafc62": "Esta conexión no tiene permiso para gestionar el acceso.",
-  "05eafb32f5469017": "Se revocó el acceso de todos los demás dispositivos"
+  "05eafb32f5469017": "Se revocó el acceso de todos los demás dispositivos",
+  "06a48b11c750b7b0": "Vista de diferencias predeterminada",
+  "57d8044d716d2202": "Última usada",
+  "7bdb3af520427e1f": "Elige qué muestra el panel de diferencias al abrirlo.",
+  "dc9d180e96f555d9": "Restablecer la vista de diferencias predeterminada",
+  "10cdbdf501bf252b": "sin confirmar cambios último turno última usada diferencias barra lateral"
 }

@@ -13089,5 +13089,10 @@
   "8dd67277f2d1cd24": "Die Genehmigung neuer Geräte ist aus, daher kann sich ein widerrufenes Gerät, das bei deinem T3-Connect-Konto angemeldet ist, von selbst wieder verbinden.",
   "2a2edb6abfed5ac8": "Verbinde diese Umgebung, um zu verwalten, wer darauf zugreifen kann.",
   "084c575a3deafc62": "Diese Verbindung hat keine Berechtigung, den Zugriff zu verwalten.",
-  "05eafb32f5469017": "Zugriff für alle anderen Geräte widerrufen"
+  "05eafb32f5469017": "Zugriff für alle anderen Geräte widerrufen",
+  "06a48b11c750b7b0": "Standardansicht für Diffs",
+  "57d8044d716d2202": "Zuletzt verwendet",
+  "7bdb3af520427e1f": "Wähle, was beim Öffnen des Diff-Bereichs angezeigt wird.",
+  "dc9d180e96f555d9": "Diff-Ansicht auf Standard zurücksetzen",
+  "10cdbdf501bf252b": "nicht eingecheckt Änderungen letzter Turn zuletzt verwendet Diff Seitenleiste"
 }

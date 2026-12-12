@@ -12575,5 +12575,10 @@
   "8dd67277f2d1cd24": "Godkännande för nya enheter är avstängt, så en återkallad enhet som är inloggad på ditt T3 Connect-konto kan ansluta igen på egen hand.",
   "2a2edb6abfed5ac8": "Anslut miljön för att hantera vem som har åtkomst till den.",
   "084c575a3deafc62": "Den här anslutningen har inte behörighet att hantera åtkomst.",
-  "05eafb32f5469017": "Återkallade åtkomsten för alla andra enheter"
+  "05eafb32f5469017": "Återkallade åtkomsten för alla andra enheter",
+  "06a48b11c750b7b0": "Standardvy för diffar",
+  "57d8044d716d2202": "Senast använd",
+  "7bdb3af520427e1f": "Välj vad diffpanelen visar när du öppnar den.",
+  "dc9d180e96f555d9": "Återställ diffvyn till standard",
+  "10cdbdf501bf252b": "ocommittade ändringar senaste tur senast använd diff sidopanel"
 }

@@ -12301,5 +12301,10 @@
   "8dd67277f2d1cd24": "Approval for new devices is off, so a revoked device signed in to your T3 Connect account can connect again on its own.",
   "2a2edb6abfed5ac8": "Connect this environment to manage who can access it.",
   "084c575a3deafc62": "This connection does not have permission to manage access.",
-  "05eafb32f5469017": "Revoked access for all other devices"
+  "05eafb32f5469017": "Revoked access for all other devices",
+  "06a48b11c750b7b0": "Default diff scope",
+  "57d8044d716d2202": "Last used",
+  "7bdb3af520427e1f": "Choose what the diff panel shows when you open it.",
+  "dc9d180e96f555d9": "Reset diff scope to default",
+  "10cdbdf501bf252b": "uncommitted changes latest turn last used diff sidebar"
 }

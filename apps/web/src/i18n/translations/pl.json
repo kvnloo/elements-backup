@@ -13622,5 +13622,10 @@
   "8dd67277f2d1cd24": "Zatwierdzanie nowych urządzeń jest wyłączone, więc odwołane urządzenie zalogowane do Twojego konta T3 Connect może połączyć się ponownie samodzielnie.",
   "2a2edb6abfed5ac8": "Połącz to środowisko, aby zarządzać tym, kto ma do niego dostęp.",
   "084c575a3deafc62": "To połączenie nie ma uprawnienia do zarządzania dostępem.",
-  "05eafb32f5469017": "Unieważniono dostęp wszystkich innych urządzeń"
+  "05eafb32f5469017": "Unieważniono dostęp wszystkich innych urządzeń",
+  "06a48b11c750b7b0": "Domyślny widok zmian",
+  "57d8044d716d2202": "Ostatnio używany",
+  "7bdb3af520427e1f": "Wybierz, co ma pokazywać panel zmian po otwarciu.",
+  "dc9d180e96f555d9": "Przywróć domyślny widok zmian",
+  "10cdbdf501bf252b": "niezatwierdzone zmiany ostatnia tura ostatnio używany różnice pasek boczny"
 }
