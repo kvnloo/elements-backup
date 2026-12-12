@@ -23521,5 +23521,10 @@
   "66825eec862c9c1c": "Schalte nur ein, was du ausprobieren möchtest. Du kannst alles hier später wieder ausschalten.",
   "454bb336dd9f898e": "Zurück",
   "0cba1f5dd57f69fe": "Verstanden",
-  "7fb7ec3e37bcad13": "Speichern fehlgeschlagen. Versuch es noch einmal."
+  "7fb7ec3e37bcad13": "Speichern fehlgeschlagen. Versuch es noch einmal.",
+  "06a48b11c750b7b0": "Standardansicht für Diffs",
+  "57d8044d716d2202": "Zuletzt verwendet",
+  "7bdb3af520427e1f": "Wähle, was beim Öffnen des Diff-Bereichs angezeigt wird.",
+  "dc9d180e96f555d9": "Diff-Ansicht auf Standard zurücksetzen",
+  "10cdbdf501bf252b": "nicht eingecheckt Änderungen letzter Turn zuletzt verwendet Diff Seitenleiste"
 }

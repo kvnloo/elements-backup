@@ -23146,5 +23146,10 @@
   "66825eec862c9c1c": "Turn on only what you want to try. You can turn any of them off here later.",
   "454bb336dd9f898e": "Go back",
   "0cba1f5dd57f69fe": "I understand",
-  "7fb7ec3e37bcad13": "Couldn't save. Try again."
+  "7fb7ec3e37bcad13": "Couldn't save. Try again.",
+  "06a48b11c750b7b0": "Default diff scope",
+  "57d8044d716d2202": "Last used",
+  "7bdb3af520427e1f": "Choose what the diff panel shows when you open it.",
+  "dc9d180e96f555d9": "Reset diff scope to default",
+  "10cdbdf501bf252b": "uncommitted changes latest turn last used diff sidebar"
 }
