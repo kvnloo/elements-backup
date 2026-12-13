@@ -32,7 +32,7 @@ export interface QuitShortcutOptions {
 
 export function makeQuitShortcutHandler(
   options: QuitShortcutOptions,
-): (event: { preventDefault: () => void }, input: QuitHoldKeyInput) => void {
+): (event: { preventDefault: () => void }, input: QuitHoldKeyInput, claimed?: boolean) => void {
   const modifierKey = options.platform === "darwin" ? "meta" : "control";
   let watchdog: NodeJS.Timeout | undefined;
   let holding = false;
@@ -88,7 +88,7 @@ export function makeQuitShortcutHandler(
     watchdog = setTimeout(quitNow, quietPeriodMs);
   };
 
-  return (event, input) => {
+  return (event, input, claimed = false) => {
     const key = input.key.toLowerCase();
     if (input.type === "keyUp") {
       if (key === "q") {
@@ -118,7 +118,7 @@ export function makeQuitShortcutHandler(
       return;
     }
 
-    if (!modifierDown || input.alt || input.shift || key !== "q") {
+    if (claimed || !modifierDown || input.alt || input.shift || key !== "q") {
       if (key === modifierKey && !input.alt && !input.shift) return;
 
       // release() also runs on fresh keydown after a missing macOS keyUp.
