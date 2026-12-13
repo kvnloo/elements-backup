@@ -3,7 +3,8 @@ import {
   type ProviderApprovalOption,
   type RuntimeRequestId,
 } from "@t3tools/contracts";
-import { useGT, useMessages } from "gt-react";
+import { approvalOptionLabel } from "@t3tools/client-runtime/state/thread-requests";
+import { msg, useGT, useMessages } from "gt-react";
 import { memo } from "react";
 import { EllipsisIcon, TriangleAlertIcon } from "lucide-react";
 import { Button } from "../ui/button";
@@ -11,10 +12,6 @@ import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { composerFloatingLayerProps } from "./composerEventScope";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import type { Unresolved } from "~/i18n/messages";
-import {
-  APPROVAL_DECISION_LABELS,
-  localizeApprovalOptions,
-} from "./ComposerPendingApprovalActions.logic";
 
 interface ComposerPendingApprovalActionsProps {
   requestId: RuntimeRequestId;
@@ -29,10 +26,19 @@ interface ComposerPendingApprovalActionsProps {
 }
 
 const DEFAULT_APPROVAL_OPTIONS = [
-  { decision: "cancel", label: APPROVAL_DECISION_LABELS.cancel },
-  { decision: "decline", label: APPROVAL_DECISION_LABELS.decline },
-  { decision: "acceptForSession", label: APPROVAL_DECISION_LABELS.acceptForSession },
-  { decision: "accept", label: APPROVAL_DECISION_LABELS.accept },
+  {
+    decision: "cancel",
+    label: msg({ context: "verb, response to an approval request" })`Cancel`,
+  },
+  {
+    decision: "decline",
+    label: msg({ context: "verb, response to an approval request" })`Decline`,
+  },
+  { decision: "acceptForSession", label: msg("Always allow this session") },
+  {
+    decision: "accept",
+    label: msg({ context: "verb, response to an approval request" })`Approve`,
+  },
 ] satisfies ReadonlyArray<Unresolved<ProviderApprovalOption>>;
 
 export const ComposerPendingApprovalActions = memo(function ComposerPendingApprovalActions({
@@ -45,9 +51,11 @@ export const ComposerPendingApprovalActions = memo(function ComposerPendingAppro
 }: ComposerPendingApprovalActionsProps) {
   const gt = useGT();
   const m = useMessages();
-  // Provider options carry server-authored English labels; resolve each decision's label so
-  // they localize like the built-in defaults do (see #54853).
-  const options = localizeApprovalOptions(providerOptions ?? DEFAULT_APPROVAL_OPTIONS, m);
+  const options: ReadonlyArray<ProviderApprovalOption> =
+    providerOptions?.map((option) => ({
+      ...option,
+      label: approvalOptionLabel(option.label, m),
+    })) ?? DEFAULT_APPROVAL_OPTIONS.map((option) => ({ ...option, label: m(option.label) }));
   const primaryOptions = options.filter(
     (option) => option.decision === "decline" || option.decision === "accept",
   );
