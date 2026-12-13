@@ -1852,6 +1852,7 @@ export function VoiceSettingsPanel() {
             </SettingsRow>
             <SettingsRow
               {...setting("voice-prewarm-microphone")}
+              devicePreference
               title={gt`Warm up microphone on hover`}
               description={gt`Buffers audio on hover so you can speak right away.`}
               control={
