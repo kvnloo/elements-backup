@@ -45,7 +45,9 @@ export function PullRequestMergeMessageScreen({
   const refreshActivity = useAtomRefresh(composerPullRequests.activity(target));
   const [draft, setDraft] = useState<PullRequestMergeMessage | null>(null);
   const [openedAt] = useState(Date.now);
-  const refreshOnOpen = useEffectEvent(() => query.refresh());
+  const refreshOnOpen = useEffectEvent(() => {
+    if (!query.isPending && (query.successResult?.timestamp ?? 0) < openedAt) query.refresh();
+  });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- each opening asks the host again, even while another editor holds an older answer
   useEffect(() => refreshOnOpen(), []);
   if (draft === null && query.successResult !== null && query.successResult.timestamp >= openedAt)
