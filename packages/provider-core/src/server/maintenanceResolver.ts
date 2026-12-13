@@ -1723,6 +1723,7 @@ export const enrichProviderSnapshotWithVersionAdvisory = Effect.fn(
     options?.enableProviderUpdateChecks !== false &&
     snapshot.enabled &&
     snapshot.installed &&
+    snapshot.auth.status === "authenticated" &&
     Boolean(currentVersion);
   if (!shouldResolveLatestVersion) {
     return {
