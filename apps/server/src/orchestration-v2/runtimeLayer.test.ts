@@ -5604,7 +5604,7 @@ describe("subagent lifecycle cascade", () => {
     });
     const base = yield* store.getThread(parent);
     const set = Effect.fn("test.seed")(function* (id: ThreadId, p: Partial<typeof base>) {
-      const thread = yield* store.getThread(id).pipe(Effect.orElseSucceed(() => base));
+      const thread = (yield* store.findThread(id)) ?? base;
       const event = { id: EventId.make(`seed:${id}`), threadId: id, occurredAt: now };
       yield* store.apply({ ...event, type: "thread.created", payload: { ...thread, id, ...p } });
     });
@@ -5866,15 +5866,23 @@ describe("subagent lifecycle cascade", () => {
         });
       const first = ThreadId.make("before-delete");
       const last = ThreadId.make("after-delete");
-      yield* offer(first);
-      yield* offer(first);
       const executor = yield* ThreadCommandExecutor.ThreadCommandExecutor;
       const { withLock } = executor;
       const discovered = yield* Deferred.make<void>();
       const release = yield* Deferred.make<void>();
       const waiting = yield* Deferred.make<void>();
       let offering = false;
+      let createdBeforeUnlock: boolean | undefined;
       const lock: typeof withLock = (id, effect) => {
+        if (id === parent && createdBeforeUnlock === undefined)
+          return withLock(
+            id,
+            Effect.tap(effect, () =>
+              Effect.gen(function* () {
+                createdBeforeUnlock = (yield* store.findThread(first).pipe(Effect.orDie)) !== null;
+              }),
+            ),
+          );
         if (id === app)
           return Deferred.succeed(discovered, undefined).pipe(
             Effect.andThen(Deferred.await(release)),
@@ -5885,6 +5893,9 @@ describe("subagent lifecycle cascade", () => {
         return withLock(id, effect);
       };
       using _lock = vi.spyOn(executor, "withLock").mockImplementation(lock);
+      yield* offer(first);
+      assert.isTrue(createdBeforeUnlock, "the native child must commit before the parent unlocks");
+      yield* offer(first);
       const deletion = yield* Effect.forkChild(f.run("delete"));
       yield* Deferred.await(discovered);
       offering = true;
