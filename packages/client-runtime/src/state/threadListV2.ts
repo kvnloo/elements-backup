@@ -642,6 +642,7 @@ export interface ThreadListV2PendingListItem<
   readonly key: string;
   readonly pendingTask: P;
   readonly showPendingDivider: boolean;
+  readonly showPendingEndDivider: boolean;
   readonly showTrailingDivider: boolean;
 }
 
@@ -807,6 +808,7 @@ export function threadListV2ListItemsAreEqual<P extends ThreadListPendingTask>(
         previous.key === item.key &&
         previous.pendingTask === item.pendingTask &&
         previous.showPendingDivider === item.showPendingDivider &&
+        previous.showPendingEndDivider === item.showPendingEndDivider &&
         previous.showTrailingDivider === item.showTrailingDivider
       );
     case "v2-project-folder":
@@ -917,6 +919,7 @@ export function buildThreadListV2ListItems<P extends ThreadListPendingTask>(inpu
     key: `v2-${pendingTask.key}`,
     pendingTask,
     showPendingDivider: index === 0,
+    showPendingEndDivider: false,
     showTrailingDivider: false,
   }));
   const workingCount = input.workingCount ?? 0;
@@ -970,6 +973,13 @@ export function buildThreadListV2ListItems<P extends ThreadListPendingTask>(inpu
     const next = result[index + 1];
     const showTrailingDivider =
       next?.type === "v2-thread" || (next?.type === "v2-pending" && !next.showPendingDivider);
+    if (entry.type === "v2-pending") {
+      const showPendingEndDivider = next !== undefined && next.type !== "v2-pending";
+      return showTrailingDivider === entry.showTrailingDivider &&
+        showPendingEndDivider === entry.showPendingEndDivider
+        ? entry
+        : { ...entry, showTrailingDivider, showPendingEndDivider };
+    }
     return showTrailingDivider === entry.showTrailingDivider
       ? entry
       : { ...entry, showTrailingDivider };
