@@ -1,3 +1,4 @@
+import { ar } from "./ar";
 import { de } from "./de";
 import { en, type Messages } from "./en";
 import { es } from "./es";
@@ -21,6 +22,7 @@ const MESSAGES: Record<Locale, Messages> = {
   ko,
   pl,
   ru,
+  ar,
 };
 
 export const messagesFor = (locale: Locale): Messages => MESSAGES[locale];
