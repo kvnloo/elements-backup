@@ -329,18 +329,13 @@ describe("RunExecutionService provider event routing", () => {
     assert.isFalse(accepts(childCreated(member, descendant, root), identity, afterForeign));
 
     // This run's coordinator enrolls the member under exactly that coordinator.
-    const [workflowAccepted, afterWorkflow] = route(
-      subagentUpdated(
-        subagent({
-          threadId: root,
-          runId: identity.runId,
-          childThreadId: early,
-          members: [member],
-        }),
-      ),
-      identity,
-      ended,
-    );
+    const coordinator = subagent({
+      threadId: root,
+      runId: identity.runId,
+      childThreadId: early,
+      members: [member, descendant],
+    });
+    const [workflowAccepted, afterWorkflow] = route(subagentUpdated(coordinator), identity, ended);
     assert.isTrue(workflowAccepted);
     assert.isFalse(accepts(childCreated(member, root, root), identity, afterWorkflow));
     const [memberAccepted, afterMember] = route(
@@ -350,6 +345,18 @@ describe("RunExecutionService provider event routing", () => {
     );
     assert.isTrue(memberAccepted);
     assert.isTrue(afterMember.ownedThreadIds.has(member));
+    const refused = refuseChild(afterMember, { id: member, activeProviderThreadId: null });
+    const completion = routeProviderEvent(
+      subagentUpdated({ ...coordinator, status: "completed" }),
+      identity,
+      refused,
+    );
+    assert.isTrue(completion.accepted);
+    assert.ok(completion.event.type === "subagent.updated");
+    assert.deepEqual(
+      completion.event.subagent.workflow?.agents.map((agent) => agent.childThreadId),
+      [undefined, descendant],
+    );
 
     // Other late threads under the coordinator or an unowned parent stay out.
     assert.isFalse(

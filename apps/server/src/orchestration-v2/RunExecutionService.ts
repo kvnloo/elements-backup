@@ -508,12 +508,23 @@ function withoutRefusedChild(
         : null;
     }
     case "subagent.updated": {
-      const { subagent } = event;
+      let { subagent } = event;
       if (threads.has(subagent.threadId)) return null;
       if (subagent.childThreadId !== null && threads.has(subagent.childThreadId)) {
-        return { ...event, subagent: { ...subagent, childThreadId: null, providerThreadId: null } };
+        subagent = { ...subagent, childThreadId: null, providerThreadId: null };
       }
-      return event;
+      const { workflow } = subagent;
+      if (
+        workflow?.agents.some((agent) => agent.childThreadId && threads.has(agent.childThreadId))
+      ) {
+        const agents = workflow.agents.map((agent) => {
+          if (!agent.childThreadId || !threads.has(agent.childThreadId)) return agent;
+          const { childThreadId: _, ...unlinked } = agent;
+          return unlinked;
+        });
+        subagent = { ...subagent, workflow: { ...workflow, agents } };
+      }
+      return subagent === event.subagent ? event : { ...event, subagent };
     }
     case "message.updated":
       return threads.has(event.message.threadId) ? null : event;
