@@ -42,7 +42,7 @@ describe("Codex orchestration context", () => {
     NodeAssert.ok(orchestration.includes("delegate_task({ task, role })"));
     NodeAssert.ok(orchestration.includes("Prefer `role` over an explicit `target`"));
     NodeAssert.ok(orchestration.includes("Never use built-in/native subagent tools"));
-    NodeAssert.ok(orchestration.includes("`t3_theme_read`"));
+    NodeAssert.ok(Object.values(context).some((entry) => entry.value.includes("`t3_theme_read`")));
     for (const [key, entry] of Object.entries(context)) {
       NodeAssert.ok(
         Buffer.byteLength(entry.value, "utf8") <= CODEX_ADDITIONAL_CONTEXT_VALUE_MAX_BYTES,

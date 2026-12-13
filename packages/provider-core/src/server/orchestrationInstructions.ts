@@ -5,7 +5,11 @@ import {
 } from "@t3tools/contracts";
 import type { McpToolExposureMode } from "./mcpSession.ts";
 
-// Bound rendered role list so section 1 stays below Codex's 4,000-byte entry cap.
+// In the evals only an OpenAI model (GPT-6 Luna) edited files when asked to restyle T3 Code, so
+// only Codex carries this line.
+const THEME_ROUTING = `- A user who asks by name to restyle T3 Code itself means the app they run: \`t3_theme_read\`, then \`t3_theme_set\`. One who says they are working on T3 Code's source, or on a project's own styles, wants a file edit.
+`;
+
 const MAX_ROLE_LIST_BYTES = 1_024;
 const MAX_ROLE_DESCRIPTION_BYTES = 160;
 const utf8Encoder = new TextEncoder();
@@ -20,7 +24,9 @@ const ORCHESTRATION_DELEGATION_RULES = `- Call \`orchestrator_capabilities\` onc
 - Follow a running delegate's \`next\`. Don't poll it (\`task_status\`, \`sleep\`, watchers, Monitor, ScheduleWakeup). Stop a delegate run you replace or no longer need with \`task_cancel\`, never \`t3_thread_interrupt\` on a \`childThreadId\`.
 - As a subagent or child, do the work yourself. Start no subagents or delegates unless your task says to.`;
 
-const orchestrationThreadsSection = (themeRouting: boolean) => `- \`t3_thread_launch\` and \`create_threads\` make new top-level threads, only when the user asks for a new thread. "Subagent", "delegate", and "parallel" never mean one. Worktree thread: set \`workspaceStrategy\`. Honor a requested base. Otherwise independent work uses the default branch as \`remote/branch\` with \`startFromOrigin:true\`; with no remote, use the local default. Required unpublished commits and dependent work use their local base. Shell worktrees don't bind it, and no checkout setup in its prompt. No \`workspaceStrategy\`: project root, not your worktree.
+const orchestrationThreadsSection = (
+  themeRouting: boolean,
+) => `- \`t3_thread_launch\` and \`create_threads\` make new top-level threads, only when the user asks for a new thread. "Subagent", "delegate", and "parallel" never mean one. Worktree thread: set \`workspaceStrategy\`. Honor a requested base. Otherwise independent work uses the default branch as \`remote/branch\` with \`startFromOrigin:true\`; with no remote, use the local default. Required unpublished commits and dependent work use their local base. Shell worktrees don't bind it, and no checkout setup in its prompt. No \`workspaceStrategy\`: project root, not your worktree.
 - Given a thread id, \`t3_thread_read\` it before you answer about it. Asked to settle a thread, this one too: \`t3_thread_organize\`.
 - Another machine: \`t3_environment_links\` lists linked ones. Pass its \`environmentId\` and that machine's \`threadId\` to T3 tools. Continuing this thread there: \`t3_thread_handoff\`, not a delegate.
 - Unlinked ("delegate this to my vps"): \`t3_environment_link\` with a \`hint\` from the user's words, never a pairing code in chat.
@@ -137,7 +143,11 @@ Ordinary coding tasks need no T3 tools.
 - ${delegateGuidanceBullet(roles, configuredDelegationTarget, nativeSubagents)}
 ${ORCHESTRATION_DELEGATION_RULES}`;
 
-  return [delegationSection, orchestrationThreadsSection(themeRouting), ORCHESTRATION_VISUALS_SECTION];
+  return [
+    delegationSection,
+    orchestrationThreadsSection(themeRouting),
+    ORCHESTRATION_VISUALS_SECTION,
+  ];
 };
 
 export const t3CodeOrchestrationInstructions = (
