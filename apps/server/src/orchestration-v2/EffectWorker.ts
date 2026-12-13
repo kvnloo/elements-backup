@@ -1023,6 +1023,12 @@ export const layerWithOptions = (
           }
           if (Exit.isSuccess(exit)) {
             return yield* Effect.gen(function* () {
+              if (
+                effect.request.type === "subagent-threads.cascade" &&
+                (yield* settledElsewhere(effect.id))
+              ) {
+                return true;
+              }
               const completed = yield* outbox.succeed({ effectId: effect.id, workerId });
               if (!completed) {
                 if (yield* settledElsewhere(effect.id)) return true;

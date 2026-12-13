@@ -5647,7 +5647,7 @@ describe("subagent lifecycle cascade", () => {
       outbox.get("effect:archive:parent:subagent-threads.cascade"),
       Option.getOrThrow,
     );
-    const drain = (yield* EffectWorker.OrchestrationEffectWorkerV2).drain();
+    const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
     const sideChat = Effect.fn("test.seedSideChat")(function* (source: ThreadId, id: ThreadId) {
       yield* set(id, {
         lineage: {
@@ -5745,7 +5745,8 @@ describe("subagent lifecycle cascade", () => {
       archived,
       outbox,
       cascade,
-      drain,
+      drain: worker.drain(),
+      runOnce: worker.runOnce(),
       markUsed,
       renameAndKeep,
       sideChatWithChild,
@@ -5973,6 +5974,14 @@ describe("subagent lifecycle cascade", () => {
         });
       using _lock = vi.spyOn(executor, "withLock").mockImplementation(lock);
       using _deletion = vi.spyOn(executor, "withDeletionLock").mockImplementation(deletion);
+      const store = yield* ProjectionStore.ProjectionStoreV2;
+      const { listNestedThreadIds } = store;
+      using _discovery = vi.spyOn(store, "listNestedThreadIds").mockImplementation((id) =>
+        Effect.suspend(() => {
+          assert.isTrue(held.has(id), `discovery requires the lock on ${id}`);
+          return listNestedThreadIds(id);
+        }),
+      );
       yield* f.run("delete");
       assert.includeMembers(
         [...acquired],
@@ -6111,6 +6120,11 @@ describe("subagent lifecycle cascade", () => {
         assert.equal(Option.getOrThrow(yield* receipt("archive:parent")).status, "accepted");
         assert.equal(yield* f.archived(parent, app, native, side, child), "10111");
         yield* f.drain;
+        const cleanup = Option.getOrThrow(
+          yield* f.outbox.get("effect:archive:parent:terminal.cleanup"),
+        );
+        assert.equal(cleanup.status, "succeeded");
+        assert.equal((yield* f.cascade).status, "pending");
         for (const delay of [100, 200, 400, 800]) {
           yield* TestClock.adjust(delay);
           yield* f.drain;
@@ -6227,6 +6241,7 @@ describe("subagent lifecycle cascade", () => {
     Effect.gen(function* () {
       const f = yield* fixture;
       yield* f.commit("archive");
+      yield* f.runOnce;
       const claimed = Option.getOrThrow(yield* f.outbox.claimNext({ workerId: "delayed" }));
       assert.equal(claimed.request.type, "subagent-threads.cascade");
       yield* f.outbox.retry({
@@ -6289,8 +6304,17 @@ describe("subagent lifecycle cascade", () => {
       for (const id of [parent, native, grandchild]) yield* f.set(id, limit);
       const { side, child } = yield* f.sideChatWithChild();
       const allowed = ThreadId.make("allowed");
+      const owned = ThreadId.make("allowed-child");
       yield* f.sideChat(parent, allowed);
       yield* f.set(allowed, limit);
+      yield* f.set(owned, {
+        ...limit,
+        lineage: {
+          rootThreadId: parent,
+          parentThreadId: allowed,
+          relationshipToParent: "subagent",
+        },
+      });
       yield* f.run("archive").pipe(Effect.provideService(DispatchModeLimit, limit));
       yield* f.set(app, limit);
       yield* f.drain;
@@ -6299,7 +6323,15 @@ describe("subagent lifecycle cascade", () => {
       yield* f.set(allowed, { interactionMode: "default" });
       yield* f.run("unarchive").pipe(Effect.provideService(DispatchModeLimit, limit));
       yield* f.drain;
-      assert.equal(yield* f.archived(parent, side, child, allowed), "0001");
+      assert.equal(yield* f.archived(parent, side, child, allowed, owned), "00011");
+      yield* f.run("archive", side);
+      yield* TestClock.adjust(1);
+      yield* f.run("archive", parent, "archive-again");
+      yield* f.drain;
+      assert.equal(yield* f.archived(parent, side, child, allowed, owned), "11111");
+      yield* f.run("unarchive", parent, "restore-again");
+      yield* f.drain;
+      assert.equal(yield* f.archived(parent, side, child, allowed, owned), "01100");
       yield* f.run("delete").pipe(Effect.provideService(DispatchModeLimit, limit));
       assert.equal(
         yield* f.state("deletedAt", parent, native, app, grandchild, side, child),
@@ -6339,6 +6371,7 @@ describe("subagent lifecycle cascade", () => {
       const { sequence: cutoff } = yield* f
         .commit("archive")
         .pipe(Effect.provideService(DispatchModeLimit, limit));
+      yield* f.runOnce;
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const archiveId = CommandId.make("archive:parent");
       yield* orchestrator

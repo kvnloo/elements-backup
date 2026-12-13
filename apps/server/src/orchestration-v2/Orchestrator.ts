@@ -6367,16 +6367,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       ]);
     }
 
-    if (command.type === "thread.archive" || command.type === "thread.unarchive") {
-      const cascade = yield* subagentCascadeEffects(
-        command,
-        command.type,
-        thread.projectId,
-        sideChat,
-      ).pipe(mapDispatchError(command));
-      yield* Ref.update(effects, (existing) => [...existing, ...cascade]);
-    }
-
     if (command.type === "thread.metadata.update" && command.regenerateTitle === true) {
       yield* Ref.update(effects, (existing) => [
         ...existing,
@@ -6599,6 +6589,17 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           request: { type: "terminal.cleanup" },
         } satisfies PendingOrchestrationEffectV2,
       ]);
+    }
+
+    // A retry blocks later effects on the same thread, including archive teardown.
+    if (command.type === "thread.archive" || command.type === "thread.unarchive") {
+      const cascade = yield* subagentCascadeEffects(
+        command,
+        command.type,
+        thread.projectId,
+        sideChat,
+      ).pipe(mapDispatchError(command));
+      yield* Ref.update(effects, (existing) => [...existing, ...cascade]);
     }
   });
 
@@ -18123,22 +18124,24 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               if (supersedesCascade(latest, cascade.source.cutoff)) continue;
             }
           } else {
-            // Unarchive restores the side chats this parent's archive took, not ones archived
-            // before it or archived again on their own after it.
-            if (
-              sideChatArchivedAt === null ||
-              parentArchivedAt === null ||
-              DateTime.toEpochMillis(sideChatArchivedAt) < DateTime.toEpochMillis(parentArchivedAt)
-            )
-              continue;
+            if (sideChatArchivedAt === null || parentArchivedAt === null) continue;
             const latest = yield* commandReceipts
               .getLatestLifecycle(threadId, ["thread.archive", "thread.unarchive"])
               .pipe(mapDispatchError(command));
             if (parentArchive !== null && latest?.commandType === "thread.archive") {
-              if (
+              const current =
                 latest.resultSequence === parentArchive.resultSequence &&
-                latest.commandId === sideChatLifecycleCommandId(parentArchive.commandId, threadId)
-              ) {
+                latest.commandId === sideChatLifecycleCommandId(parentArchive.commandId, threadId);
+              // A limited restore can skip this chat, leaving an earlier archive by the same parent.
+              const source = latest.archiveSourceCommandId;
+              const earlier =
+                latest.resultSequence < parentArchive.resultSequence &&
+                source !== undefined &&
+                latest.commandId === sideChatLifecycleCommandId(source, threadId) &&
+                (yield* archivedByCascade(commandReceipts, latest, threadId, [], parent.id).pipe(
+                  mapDispatchError(command),
+                ));
+              if (current || earlier) {
                 archiveCommandId = latest.commandId;
               } else if (
                 // Older servers recorded only the parent receipt. A prior direct receipt can
@@ -18151,6 +18154,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                 continue;
               }
             }
+            if (
+              archiveCommandId === undefined &&
+              DateTime.toEpochMillis(sideChatArchivedAt) < DateTime.toEpochMillis(parentArchivedAt)
+            )
+              continue;
           }
           const sideChatCommand = {
             ...command,
