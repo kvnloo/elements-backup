@@ -17,15 +17,30 @@ class PcmCaptureProcessor extends AudioWorkletProcessor {
   private levelEnergy = 0;
   private level = 0;
   private readonly meterOnly: boolean;
+  private preRoll: Float32Array | undefined;
+  private preRollSamples = 0;
 
-  constructor(options?: { readonly processorOptions?: { readonly meterOnly?: boolean } }) {
+  constructor(options?: {
+    readonly processorOptions?: { readonly meterOnly?: boolean; readonly prewarm?: boolean };
+  }) {
     super();
     this.meterOnly = options?.processorOptions?.meterOnly === true;
+    if (options?.processorOptions?.prewarm && !this.meterOnly)
+      this.preRoll = new Float32Array(16_000 * 0.3);
     this.port.onmessage = ({ data }) => {
-      if (data === "start") this.recording = true;
+      if (data === "start") {
+        this.recording = true;
+        if (this.preRoll) {
+          const next = this.preRollSamples % this.preRoll.length;
+          if (this.preRollSamples >= this.preRoll.length) this.append(this.preRoll.subarray(next));
+          this.append(this.preRoll.subarray(0, next));
+          this.preRoll = undefined;
+        }
+      }
       if (data === "stop") {
+        if (this.recording && !this.meterOnly && !this.flushed) this.append(this.resampler.flush());
+        this.preRoll = undefined;
         this.recording = false;
-        if (!this.meterOnly && !this.flushed) this.append(this.resampler.flush());
         this.flushed = true;
         if (this.length) this.publish();
         // oxlint-disable-next-line unicorn/require-post-message-target-origin -- AudioWorklet MessagePorts do not accept a target origin
@@ -48,12 +63,17 @@ class PcmCaptureProcessor extends AudioWorkletProcessor {
   }
 
   process(inputs: Float32Array[][]): boolean {
-    if (!this.recording) return true;
+    if (!this.recording && !this.preRoll) return true;
     const channels = inputs[0];
     if (!channels?.[0]) return true;
     const mono = new Float32Array(channels[0].length);
     for (const channel of channels)
       for (let i = 0; i < mono.length; i++) mono[i]! += channel[i]! / channels.length;
+    if (this.preRoll) {
+      for (const sample of this.resampler.push(mono))
+        this.preRoll[this.preRollSamples++ % this.preRoll.length] = sample;
+      return true;
+    }
     // Metering must not wait for the transcription chunks.
     for (const sample of mono) {
       this.levelEnergy += sample * sample;
