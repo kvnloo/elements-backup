@@ -251,6 +251,8 @@ function planRead(
       activity ||
       checksDue ||
       last.status !== fingerprint.status ||
+      (fingerprint.checksTruncated === true &&
+        group.targets.some(({ watch }) => watch.failedJobIds !== undefined)) ||
       (last.inFlight && fingerprint.coversDetail !== true),
     activity,
   };
@@ -267,6 +269,7 @@ function watchesEqual(left: ThreadPullRequestWatch, right: ThreadPullRequestWatc
     left.startedAt === right.startedAt &&
     left.headSha === right.headSha &&
     left.failedChecks.join("\n") === right.failedChecks.join("\n") &&
+    (left.failedJobIds ?? []).join("\n") === (right.failedJobIds ?? []).join("\n") &&
     left.passed === right.passed &&
     left.passedChecks.join("\n") === right.passedChecks.join("\n") &&
     (left.owedChecks ?? []).join("\n") === (right.owedChecks ?? []).join("\n") &&

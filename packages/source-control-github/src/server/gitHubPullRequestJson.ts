@@ -1083,6 +1083,7 @@ export function toPullRequestSummary(
 export interface GitHubPullRequestWatchFingerprint {
   readonly status: string;
   readonly remarks: string;
+  readonly checksTruncated: boolean;
 }
 
 type EditedConnection = WatchedPullRequest["comments"] | WatchedPullRequest["reviews"];
@@ -1107,12 +1108,17 @@ export function toPullRequestWatchFingerprint(
 ): GitHubPullRequestWatchFingerprint {
   const contexts = pr.commits.nodes?.[0]?.commit.statusCheckRollup?.contexts;
   return {
+    checksTruncated: contexts?.pageInfo.hasNextPage === true,
     status: [
       pr.state,
       pr.mergeable,
       pr.headRefOid,
       stateCounts(contexts?.checkRunCountsByState ?? null),
       stateCounts(contexts?.statusContextCountsByState ?? null),
+      nodesOf(contexts)
+        .flatMap((node) => (node.__typename === "CheckRun" ? [node.id] : []))
+        .toSorted()
+        .join(","),
       pr.mergeQueueRemovals?.filteredCount ?? 0,
     ].join(" "),
     remarks: [
