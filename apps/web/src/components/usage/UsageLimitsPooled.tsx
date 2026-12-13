@@ -619,18 +619,44 @@ function PoolBar({
               index={position + 1}
               showAccountName={pool.columns.length > 1}
             />
-          ) : pool.kind === "monthly" && member.account.limits.zeroSpendCap ? (
-            <div
-              key={member.account.key}
-              style={{ gridColumn: position + 1, gridRow: 1 }}
-              className="flex h-5 min-w-0 items-center justify-center gap-1.5 overflow-hidden rounded-md border border-dashed border-border text-3xs whitespace-nowrap text-muted-foreground @2xl/pool:h-8 @2xl/pool:justify-start @2xl/pool:px-2 @2xl/pool:text-xs"
-            >
-              <AccountName
-                account={member.account}
-                className="hidden min-w-0 truncate @2xl/pool:inline-flex"
-              />
-              {gt`$0 cap`}
-            </div>
+          ) : pool.kind === "session" ||
+            (pool.kind === "monthly" && member.account.limits.zeroSpendCap) ? (
+            <Fragment key={member.account.key}>
+              <div
+                style={{ gridColumn: position + 1, gridRow: 1 }}
+                className="flex h-5 min-w-0 items-center justify-center gap-1.5 overflow-hidden rounded-md border border-dashed border-border text-3xs whitespace-nowrap text-muted-foreground @2xl/pool:h-8 @2xl/pool:justify-start @2xl/pool:px-2 @2xl/pool:text-xs"
+              >
+                <AccountName
+                  account={member.account}
+                  className="hidden min-w-0 truncate @2xl/pool:inline-flex"
+                />
+                {pool.kind === "session" ? (
+                  <>
+                    <span aria-hidden className="@2xl/pool:hidden">
+                      {position + 1}
+                    </span>
+                    <span className="hidden shrink-0 @2xl/pool:inline">{gt`Not reported`}</span>
+                  </>
+                ) : (
+                  gt`$0 cap`
+                )}
+              </div>
+              {pool.kind === "session" ? (
+                <div
+                  style={{ gridColumn: "1 / -1", gridRow: position + 2 }}
+                  className="flex h-7 min-w-0 items-center gap-1.5 px-2 text-xs text-muted-foreground @2xl/pool:hidden"
+                >
+                  <span className="inline-flex size-4 shrink-0 items-center justify-center rounded-sm border border-dashed text-3xs">
+                    {position + 1}
+                  </span>
+                  <AccountName
+                    account={member.account}
+                    className="min-w-0 truncate font-medium text-foreground"
+                  />
+                  <span className="shrink-0">{gt`Not reported`}</span>
+                </div>
+              ) : null}
+            </Fragment>
           ) : null,
         )}
       </div>

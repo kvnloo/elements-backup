@@ -306,6 +306,36 @@ function PoolWindowRow({
       onLayout={(event) => setBarWidth(event.nativeEvent.layout.width)}
     >
       {pool.columns.map((member, index) => {
+        if (!member.window && pool.kind === "session") {
+          return (
+            <View
+              key={member.account.key}
+              accessible={inlineLabels}
+              className="min-w-0 flex-1 items-center justify-center rounded-md border border-dashed border-border"
+            >
+              {inlineLabels ? (
+                <>
+                  <Text
+                    numberOfLines={1}
+                    className="max-w-full text-xs font-t3-medium text-foreground"
+                  >
+                    {accountName(member.account, m)}
+                  </Text>
+                  <Text numberOfLines={1} className="max-w-full text-xs text-foreground-muted">
+                    {gt`Not reported`}
+                  </Text>
+                </>
+              ) : (
+                <Text
+                  aria-hidden
+                  className="text-xs font-t3-medium tabular-nums text-foreground-muted"
+                >
+                  {index + 1}
+                </Text>
+              )}
+            </View>
+          );
+        }
         if (!member.window)
           return (
             <View
@@ -413,6 +443,24 @@ function PoolWindowRow({
   const legend = (
     <View>
       {pool.columns.map(({ account, window }, index) => {
+        if (!window && pool.kind === "session") {
+          return (
+            <View key={account.key} accessible className="min-h-[44px] flex-row items-center gap-2">
+              <View className="size-5 items-center justify-center rounded-md border border-dashed border-border">
+                <Text className="text-xs font-t3-medium tabular-nums text-foreground-muted">
+                  {index + 1}
+                </Text>
+              </View>
+              <Text
+                numberOfLines={1}
+                className="min-w-0 flex-1 text-sm font-t3-medium text-foreground"
+              >
+                {accountName(account, m)}
+              </Text>
+              <Text className="text-sm text-foreground-muted">{gt`Not reported`}</Text>
+            </View>
+          );
+        }
         if (!window) return null;
         const segmentColor = normalizeProviderAccentColor(account.accentColor) ?? color;
         const remaining = remainingPercent(window);
