@@ -14399,5 +14399,16 @@
     "Mantén pulsado un espacio vacío de la pantalla de inicio, toca Widgets y añade Custom Widget de T3 Code. Después elige «",
     ["title"],
     "»."
-  ]
+  ],
+  "dbbcf7a83420a072": "La fusión automática escribe este mensaje cuando pasen las comprobaciones.",
+  "7a3e5ffca654808d": "La fusión escribe este mensaje en lugar del predeterminado del host.",
+  "adfaeb2835e59f90": "Llegaron commits nuevos desde que abriste esta página. Actualiza para revisarlos.",
+  "53cd2cfbc47f3754": "Cargando el mensaje predeterminado…",
+  "fe61fc4ebc5c45c6": "Título",
+  "5cb570b80eb2de14": "Descripción extendida",
+  "e2308f51e089a1a7": "Opcional",
+  "e4e3ee55c2f9a5f9": "Editar mensaje de commit…",
+  "e90e33bd3672ccf6": "Título del commit",
+  "087be4f220cd9c0d": "Activando…",
+  "6918728f87efdcf5": "Fusionando…"
 }
