@@ -1337,6 +1337,7 @@ it.effect("reopens a pruned delegation receipt without public projections", () =
     yield* Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const receipts = yield* CommandReceiptStore.CommandReceiptStoreV2;
+      const sessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
       const serviceLayer = ThreadManagementService.layer.pipe(
         Layer.provide(
           Layer.succeed(Orchestrator.OrchestratorV2, {
@@ -1344,7 +1345,7 @@ it.effect("reopens a pruned delegation receipt without public projections", () =
             getThreadRecords: () => Effect.die("Public projection unavailable"),
           }),
         ),
-        Layer.provide(Layer.mock(ProviderSessionManager.ProviderSessionManagerV2)({})),
+        Layer.provide(Layer.succeed(ProviderSessionManager.ProviderSessionManagerV2, sessions)),
         Layer.provide(ServerSettings.layerTest()),
         Layer.provide(Layer.succeed(CommandReceiptStore.CommandReceiptStoreV2, receipts)),
       );
