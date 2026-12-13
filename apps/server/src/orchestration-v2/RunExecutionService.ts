@@ -478,11 +478,22 @@ function withoutRefusedChild(
   switch (event.type) {
     case "app_thread.created":
       return threads.has(event.appThread.id) ? null : event;
-    case "provider_thread.updated":
-      return providers.has(event.providerThread.id) ||
-        (event.providerThread.appThreadId !== null && threads.has(event.providerThread.appThreadId))
-        ? null
-        : event;
+    case "provider_thread.updated": {
+      const { providerThread } = event;
+      if (
+        providers.has(providerThread.id) ||
+        (providerThread.appThreadId !== null && threads.has(providerThread.appThreadId))
+      )
+        return null;
+      if (!providerThread.pendingBackgroundTasks?.length) return event;
+      const pendingBackgroundTasks = providerThread.pendingBackgroundTasks.map((task) => {
+        if (task.kind !== "subagent" || !task.childThreadId || !threads.has(task.childThreadId))
+          return task;
+        const { childThreadId: _, ...unlinked } = task;
+        return unlinked;
+      });
+      return { ...event, providerThread: { ...providerThread, pendingBackgroundTasks } };
+    }
     case "provider_turn.updated":
       return providers.has(event.providerTurn.providerThreadId) ||
         (event.threadId !== undefined && threads.has(event.threadId))
