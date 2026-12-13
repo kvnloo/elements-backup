@@ -85,6 +85,19 @@ const CurrentProviderBatch = Context.Reference<ProviderBatchPublication | undefi
   "t3/orchestration-v2/EventSink/CurrentProviderBatch",
   { defaultValue: () => undefined },
 );
+export function matchesThreadReceipt(
+  receipt: CommandReceiptStore.AnyCommandReceiptV2,
+  threadId: ThreadId,
+  commandType: string,
+) {
+  return (
+    "threadId" in receipt &&
+    receipt.threadId === threadId &&
+    receipt.commandType === commandType &&
+    receipt.status === "accepted"
+  );
+}
+
 // Projecting `provider-thread.updated` also rewrites its app thread's row.
 const projectedThreadIds = (events: ReadonlyArray<OrchestrationV2DomainEvent>) =>
   events.flatMap((event) =>

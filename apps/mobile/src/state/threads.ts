@@ -46,6 +46,7 @@ export const threadEnvironment = createThreadEnvironmentAtoms(
   environmentShell.commandHistoryAtom,
   ({ environmentId, message, retry }) =>
     Dialog.confirm({
+      queue: true,
       title: m(msg("Threads")),
       message,
       confirmText: m(msg("Retry")),

@@ -66,6 +66,10 @@ import * as TurnItemPositionStore from "./TurnItemPositionStore.ts";
 import { userFacingDatabaseErrorMessage } from "./UserFacingErrors.ts";
 
 export interface ProviderEventRoutingState {
+  readonly refused?: {
+    readonly threads: ReadonlySet<ThreadId>;
+    readonly providers: ReadonlySet<ProviderThreadId>;
+  };
   readonly ownedThreadIds: ReadonlySet<ThreadId>;
   // After root settlement, new children belong to the live run unless their coordinator still holds this run open.
   readonly rootTurnEnded: boolean;
@@ -453,11 +457,66 @@ export function makeProviderSnapshotFilter(
   };
 }
 
+export function refuseChild(
+  state: ProviderEventRoutingState,
+  child: { readonly id: ThreadId; readonly activeProviderThreadId: ProviderThreadId | null },
+) {
+  const ownedThreadIds = new Set(state.ownedThreadIds);
+  ownedThreadIds.delete(child.id);
+  const threads = new Set(state.refused?.threads).add(child.id);
+  const providers = new Set(state.refused?.providers);
+  if (child.activeProviderThreadId !== null) providers.add(child.activeProviderThreadId);
+  return { ...state, ownedThreadIds, refused: { threads, providers } };
+}
+
+// Run-owned snapshots and resumed subagents can bypass ordinary child ownership checks.
+function targetsRefusedChild(
+  event: ProviderAdapter.ProviderAdapterV2Event,
+  { threads, providers }: NonNullable<ProviderEventRoutingState["refused"]>,
+) {
+  switch (event.type) {
+    case "app_thread.created":
+      return threads.has(event.appThread.id);
+    case "provider_thread.updated":
+      return (
+        providers.has(event.providerThread.id) ||
+        (event.providerThread.appThreadId !== null && threads.has(event.providerThread.appThreadId))
+      );
+    case "provider_turn.updated":
+      return (
+        providers.has(event.providerTurn.providerThreadId) ||
+        (event.threadId !== undefined && threads.has(event.threadId))
+      );
+    case "node.updated":
+      return (
+        threads.has(event.node.threadId) ||
+        (event.node.providerThreadId !== null && providers.has(event.node.providerThreadId))
+      );
+    case "subagent.updated":
+      return (
+        threads.has(event.subagent.threadId) ||
+        (event.subagent.childThreadId !== null && threads.has(event.subagent.childThreadId))
+      );
+    case "message.updated":
+      return threads.has(event.message.threadId);
+    case "turn_item.updated":
+      return (
+        threads.has(event.turnItem.threadId) ||
+        (event.turnItem.providerThreadId != null && providers.has(event.turnItem.providerThreadId))
+      );
+    case "plan.updated":
+      return threads.has(event.plan.threadId);
+    default:
+      return "threadId" in event && event.threadId !== undefined && threads.has(event.threadId);
+  }
+}
+
 export function routeProviderEvent(
   event: ProviderAdapter.ProviderAdapterV2Event,
   input: ProviderEventRouteIdentity,
   state: ProviderEventRoutingState,
 ): readonly [boolean, ProviderEventRoutingState] {
+  if (state.refused && targetsRefusedChild(event, state.refused)) return [false, state];
   const ownsThread = (threadId: ThreadId): boolean => state.ownedThreadIds.has(threadId);
   const ownsChildThread = (threadId: ThreadId): boolean =>
     threadId !== input.threadId && ownsThread(threadId);
@@ -1925,6 +1984,13 @@ export const layer: Layer.Layer<
             runId: input.run.id,
             nodeId: input.rootNode.id,
             event: deliveredEvent,
+            ...(event.type === "app_thread.created"
+              ? {
+                  onChildRefused: Ref.update(eventRouting, (state) =>
+                    refuseChild(state, event.appThread),
+                  ),
+                }
+              : {}),
             ...(isRootProviderThreadUpdate
               ? rootTerminalAlreadySeen
                 ? {

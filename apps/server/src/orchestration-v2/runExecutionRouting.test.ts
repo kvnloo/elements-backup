@@ -25,6 +25,7 @@ import {
   type ProviderEventRouteIdentity,
   type ProviderEventRoutingState,
   routeProviderEvent,
+  refuseChild,
   selectInheritedBackgroundTurnItems,
 } from "./RunExecutionService.ts";
 
@@ -359,6 +360,53 @@ describe("RunExecutionService provider event routing", () => {
     );
     assert.isFalse(strayAccepted);
     assert.isFalse(afterStray.ownedThreadIds.has(strayDescendant));
+  });
+
+  it("blocks run-owned writes and re-adoption after a refused child offer", () => {
+    const identity = identityFor("deleted-parent");
+    const child = ThreadId.make("refused");
+    const sibling = ThreadId.make("sibling");
+    const providerThreadId = ProviderThreadId.make("provider:refused");
+    const initial = makeProviderEventRoutingState({
+      identity,
+      providerTurnId: null,
+      relatedThreadIds: [sibling],
+    });
+    const [, offered] = route(
+      childCreated(child, identity.threadId, identity.threadId),
+      identity,
+      initial,
+    );
+    const refused = refuseChild(offered, { id: child, activeProviderThreadId: providerThreadId });
+    const [accepted, after] = route(
+      subagentUpdated(
+        subagent({
+          threadId: identity.threadId,
+          runId: identity.runId,
+          childThreadId: child,
+          providerThreadId,
+        }),
+      ),
+      identity,
+      refused,
+    );
+    assert.isFalse(accepted);
+    assert.isFalse(accepts(assistantMessage(child, identity.runId), identity, after));
+    assert.isFalse(accepts(assistantMessage(child, null), identity, after));
+    assert.isFalse(
+      accepts(
+        providerTurn({
+          id: ProviderTurnId.make("refused-turn"),
+          providerThreadId,
+          runAttemptId: null,
+          status: "running",
+          threadId: child,
+        }),
+        identity,
+        after,
+      ),
+    );
+    assert.isTrue(accepts(assistantMessage(sibling, null), identity, after));
   });
 
   it("moves a child thread to the run that shows its subagent now", () => {

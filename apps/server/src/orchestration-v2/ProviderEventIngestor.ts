@@ -205,6 +205,7 @@ export interface ProviderEventIngestInput {
   readonly rawEventId?: RawEventId;
   readonly event: ProviderAdapter.ProviderAdapterV2Event;
   readonly analyticsContext?: ProviderTurnAnalyticsContext;
+  readonly onChildRefused?: Effect.Effect<void>;
 }
 
 export interface ProviderEventIngestorV2Shape {
@@ -603,7 +604,10 @@ export const layer: Layer.Layer<
               ) {
                 // A queued creation can acquire the parent's lock after deletion commits.
                 const parent = yield* projections.findThread(offered.lineage.parentThreadId);
-                if (!parent || parent.deletedAt !== null) return [];
+                if (!parent || parent.deletedAt !== null) {
+                  if (input.onChildRefused) yield* input.onChildRefused;
+                  return [];
+                }
               }
               if (
                 existing !== null &&

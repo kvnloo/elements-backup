@@ -39,23 +39,42 @@ export const olderSettledThreads = createOlderSettledThreadAtoms(
   connectionAtomRuntime,
   environmentShell.stateAtom,
 );
+const pendingCascades = new Map<string, { id: string; retry: () => Promise<void> }>();
+function dismissCascade(environmentId: EnvironmentId, threadId: ThreadId) {
+  const key = JSON.stringify([environmentId, threadId]);
+  const notice = pendingCascades.get(key);
+  if (!notice) return;
+  pendingCascades.delete(key);
+  toastManager.close(notice.id);
+}
+
 export const threadEnvironment = createThreadEnvironmentAtoms(
   connectionAtomRuntime,
   threadFamilies.snapshotAtom,
   environmentShell.statusAtom,
   environmentShell.commandHistoryAtom,
-  ({ environmentId, message, retry }) => {
+  ({ environmentId, threadId, message, isRetry, retry }) => {
+    const key = JSON.stringify([environmentId, threadId]);
+    // The retry closure belongs to one command. Undo can commit while its retry is in flight.
+    if (isRetry && pendingCascades.get(key)?.retry !== retry) return;
+    dismissCascade(environmentId, threadId);
+    const forget = () => {
+      if (pendingCascades.get(key)?.id === id) pendingCascades.delete(key);
+    };
     const id = toastManager.add(
       stackedThreadToast({
         type: "warning",
         title: m(msg("Subagents")),
         description: message,
         timeout: 0,
+        data: { onClose: forget },
         actionProps: {
           children: m(msg("Retry")),
           onClick: async () => {
+            if (pendingCascades.get(key)?.id !== id) return;
             toastManager.close(id);
             await retry();
+            forget();
             appAtomRegistry.refresh(
               orchestrationEnvironment.archivedShellSnapshot({ environmentId, input: {} }),
             );
@@ -63,7 +82,9 @@ export const threadEnvironment = createThreadEnvironmentAtoms(
         },
       }),
     );
+    pendingCascades.set(key, { id, retry });
   },
+  dismissCascade,
 );
 const environmentThreads = createEnvironmentThreadStateAtoms(connectionAtomRuntime);
 export const environmentThreadStateAtom = environmentThreads.stateAtom;

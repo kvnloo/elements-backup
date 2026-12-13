@@ -5850,15 +5850,20 @@ describe("subagent lifecycle cascade", () => {
       const store = yield* ProjectionStore.ProjectionStoreV2;
       const ingestor = yield* ProviderEventIngestor.ProviderEventIngestorV2;
       const template = yield* store.getThread(native);
+      const refused: ThreadId[] = [];
       const offer = (id: ThreadId) =>
         ingestor.ingestNormalized({
           threadId: parent,
           providerInstanceId: modelSelection.instanceId,
           providerSessionId: ProviderSessionId.make("provider"),
           event: { type: "app_thread.created", driver, appThread: { ...template, id } },
+          onChildRefused: Effect.sync(() => {
+            refused.push(id);
+          }),
         });
       const first = ThreadId.make("before-delete");
       const last = ThreadId.make("after-delete");
+      yield* offer(first);
       yield* offer(first);
       const executor = yield* ThreadCommandExecutor.ThreadCommandExecutor;
       const { withLock } = executor;
@@ -5889,6 +5894,7 @@ describe("subagent lifecycle cascade", () => {
       yield* Deferred.succeed(release, undefined);
       yield* Fiber.join(deletion);
       yield* Fiber.join(offered);
+      assert.deepEqual(refused, [last]);
       assert.isNotNull((yield* store.getThread(first)).deletedAt);
       assert.isNull(yield* store.findThread(last));
     }).pipe(
@@ -5920,8 +5926,8 @@ describe("subagent lifecycle cascade", () => {
       const executor = yield* ThreadCommandExecutor.ThreadCommandExecutor;
       const { withLock, withDeletionLock } = executor;
       const held = new Set<ThreadId>();
-      const acquired = new Set<ThreadId>();
       const late = ThreadId.make("late");
+      const expected = [parent, app, native, grandchild, side, sideChild, late];
       const moved = ThreadId.make("moved");
       const nested = ThreadId.make("nested");
       yield* f.set(moved, {
@@ -5947,7 +5953,6 @@ describe("subagent lifecycle cascade", () => {
                 Effect.sync(() => {
                   assert.isTrue(deleting, "a cascade thread lock requires the deletion lock");
                   held.add(id);
-                  acquired.add(id);
                 }),
                 () => effect,
                 () => Effect.sync(() => held.delete(id)),
@@ -5982,11 +5987,25 @@ describe("subagent lifecycle cascade", () => {
           return listNestedThreadIds(id);
         }),
       );
-      yield* f.run("delete");
-      assert.includeMembers(
-        [...acquired],
-        [parent, app, native, grandchild, side, sideChild, late],
+      const sink = yield* EventSink.EventSinkV2;
+      const { commitCommand } = sink;
+      let committed = false;
+      const checkLocks = () => {
+        assert.isTrue(deleting);
+        assert.includeMembers([...held], expected);
+      };
+      using _commit = vi.spyOn(sink, "commitCommand").mockImplementation((input) =>
+        Effect.gen(function* () {
+          if (input.commandType !== "thread.delete") return yield* commitCommand(input);
+          checkLocks();
+          const result = yield* commitCommand(input);
+          checkLocks();
+          committed = result.committed;
+          return result;
+        }),
       );
+      yield* f.run("delete");
+      assert.isTrue(committed);
       yield* f.drain;
       assert.equal(yield* f.state("deletedAt", late, moved, nested), "100");
       assert.equal(

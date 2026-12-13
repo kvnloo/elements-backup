@@ -224,7 +224,10 @@ import { dedupeSnapshotBodies } from "@t3tools/shared/orchestrationV2DedupedBodi
 import * as ProjectStore from "./orchestration-v2/ProjectStore.ts";
 import * as ThreadSearch from "./orchestration-v2/ThreadSearch.ts";
 import * as OrchestrationEventStore from "./persistence/OrchestrationEventStore.ts";
-import { userFacingDispatchErrorMessage } from "./orchestration-v2/UserFacingErrors.ts";
+import {
+  userFacingDatabaseErrorMessage,
+  userFacingDispatchErrorMessage,
+} from "./orchestration-v2/UserFacingErrors.ts";
 import * as ProviderRegistry from "./provider/ProviderRegistry.ts";
 import * as SecretCheck from "./secrets/SecretCheck.ts";
 import * as AcpRegistrySessions from "./provider/AcpRegistrySessions.ts";
@@ -2758,7 +2761,7 @@ export const layerWsRpc = (
                     if (cause._tag === "EnvironmentAuthorizationError") return cause;
                     const pending = cause._tag === "OrchestratorCascadePendingError";
                     const detail = pending
-                      ? [cause.message, userFacingDispatchErrorMessage(cause.cause)]
+                      ? [cause.message, userFacingDatabaseErrorMessage(cause.cause)]
                           .filter(Boolean)
                           .join(" ")
                       : userFacingDispatchErrorMessage(cause);
@@ -2768,7 +2771,7 @@ export const layerWsRpc = (
                       commandType: command.type,
                       message: detail ?? "Failed to dispatch orchestration V2 command",
                       ...(detail === undefined ? {} : { detail }),
-                      cause,
+                      ...(pending ? {} : { cause }),
                     });
                   }),
                 ),

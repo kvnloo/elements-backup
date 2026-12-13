@@ -13,4 +13,9 @@ export default Effect.gen(function* () {
       project_id, created_at, thread_id
     )
   `;
+  yield* sql`
+    CREATE INDEX orchestration_v2_effect_outbox_failed_cascade_idx
+    ON orchestration_v2_effect_outbox (effect_type)
+    WHERE status = 'failed' AND effect_type = 'subagent-threads.cascade'
+  `;
 });

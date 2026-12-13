@@ -142,6 +142,8 @@ function applySnooze(
 
 type PendingCascade = {
   environmentId: EnvironmentId;
+  threadId: ThreadId;
+  isRetry: boolean;
   message: string;
   retry: () => Promise<void>;
 };
@@ -181,6 +183,7 @@ export function createThreadEnvironmentAtoms<R, E>(
     environmentId: EnvironmentId,
   ) => Atom.Atom<EnvironmentShellState["commandHistory"]>,
   onPendingCascade?: (notice: PendingCascade) => void,
+  onArchiveCommitted?: (environmentId: EnvironmentId, threadId: ThreadId) => void,
 ) {
   const scheduler = createAtomCommandScheduler();
   const concurrency = {
@@ -636,6 +639,9 @@ export function createThreadEnvironmentAtoms<R, E>(
       label: command.label,
       run: (registry, target: ArchiveTarget) =>
         command.run(registry, target).pipe(
+          Effect.tap(() =>
+            Effect.sync(() => onArchiveCommitted?.(target.environmentId, target.input.threadId)),
+          ),
           Effect.catch((error) => {
             const notify = target.onPendingCascade ?? onPendingCascade;
             if (!notify || !isDispatchError(error) || !error.pendingCascade)
@@ -655,12 +661,20 @@ export function createThreadEnvironmentAtoms<R, E>(
                 const failure = squashAtomCommandFailure(result);
                 notify({
                   environmentId,
+                  threadId: target.input.threadId,
+                  isRetry: true,
                   message: failure instanceof Error ? failure.message : error.message,
                   retry,
                 });
               }
             };
-            notify({ environmentId, message: error.message, retry });
+            notify({
+              environmentId,
+              threadId: target.input.threadId,
+              isRetry: false,
+              message: error.message,
+              retry,
+            });
             return Effect.succeed(error.pendingCascade);
           }),
         ),
