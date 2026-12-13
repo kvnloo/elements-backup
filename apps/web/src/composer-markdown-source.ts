@@ -493,6 +493,13 @@ type MarkdownSourceState = {
 
 const markdownSourceKey = new PluginKey<MarkdownSourceState>("composer-markdown-source");
 
+/** The edit before Markdown markers were revealed or hidden, including edits replayed after undo. */
+export function originalComposerEdit(tr: Transaction): Transaction | null {
+  if (tr.getMeta(markdownSourceKey)) return null;
+  const edit = (tr.getMeta(replayKey) as Transaction | undefined) ?? tr;
+  return edit.docChanged ? edit : null;
+}
+
 function markdownSourcePlugin(type: MarkType): Plugin<MarkdownSourceState> {
   let view: EditorView | null = null;
   // Rewriting under a held mouse reflows the text, and the browser's next
@@ -588,6 +595,7 @@ function markdownSourcePlugin(type: MarkType): Plugin<MarkdownSourceState> {
         const tr = state.tr;
         collapseMarkdownSource(tr);
         if (!tr.docChanged) return null;
+        tr.setMeta(markdownSourceKey, []);
         if (source?.detached || undoDepth(state) === 0) tr.setMeta("addToHistory", false);
         return tr;
       }
@@ -627,9 +635,10 @@ const MarkdownSourceHistoryExtension = Extension.create({
         (undoing ? undo : redo)(editor.state, next);
       }
       const source = markdownSourceKey.getState(editor.state);
-      const tr = editor.view.composing
-        ? null
-        : normalizeDetached(editor.state, source?.revealed ?? []);
+      const tr =
+        editor.view.composing || readComposerVimMode(editor.state) !== "insert"
+          ? null
+          : normalizeDetached(editor.state, source?.revealed ?? []);
       if (tr) next(tr);
       return;
     }

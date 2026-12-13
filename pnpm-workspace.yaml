@@ -330,6 +330,8 @@ patchedDependencies:
   # knip --cache reuses a config file's result while the config is unchanged, even after a file it
   # imports changes, so warm runs report stale setup files. Config files are loaded on every run.
   knip@6.53.0: patches/knip@6.53.0.patch
+  # Vim core assumes plain text registers and a single live editor. The composer keeps rich
+  # content on registers and resets pending commands and clipboard reads across drafts.
   "@replit/codemirror-vim-core@0.1.0": patches/@replit__codemirror-vim-core@0.1.0.patch
 
 # Unmet peers fail resolution, so a pin outside a dependency's peer range is
