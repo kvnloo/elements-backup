@@ -11363,6 +11363,8 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               }
               const refreshed: OrchestrationV2ProviderThread = {
                 ...previous,
+                // The settled turn's snapshot is still cached as active; no turn runs now.
+                ...(previous.status === "active" ? { status: "idle" as const } : {}),
                 pendingBackgroundTasks,
                 updatedAt: yield* DateTime.now,
               };

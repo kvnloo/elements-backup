@@ -5724,9 +5724,12 @@ describe("AntigravityAdapterV2 mid-turn restart recovery", () => {
       const thread = released.at(-1);
       assert.deepEqual(
         thread?.type === "provider_thread.updated"
-          ? thread.providerThread.pendingBackgroundTasks
+          ? {
+              status: thread.providerThread.status,
+              pendingBackgroundTasks: thread.providerThread.pendingBackgroundTasks,
+            }
           : undefined,
-        [],
+        { status: "idle", pendingBackgroundTasks: [] },
       );
       assert.isFalse(
         released.some(
