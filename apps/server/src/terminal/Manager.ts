@@ -1441,17 +1441,20 @@ function neutralizeInheritedHistory(history: string, maxLines: number, maxBytes:
     Math.max(0, maxBytes - resetBytes),
   ).value();
   if (!history.includes("\u001b")) return history;
-  // Readline enables bracketed paste before drawing its prompt and disables it once a
-  // line is accepted. A tail that is still on that line and repeats an earlier prompt
-  // verbatim is the idle prompt the new shell will redraw; anything else (a draft) stays.
-  const lineEditorStart = history.lastIndexOf("\u001b[?2004h");
-  const idleTail = history.slice(lineEditorStart);
-  if (
-    lineEditorStart >= 0 &&
-    !/\u001b\[\?2004l|\n/u.test(idleTail) &&
-    history.indexOf(idleTail) < lineEditorStart
-  ) {
-    history = history.slice(0, lineEditorStart);
+  // OSC 133 identifies prompt text. Keep the tail unless the final markers prove
+  // the shell is idle; substring matches can mistake a draft for an old command prefix.
+  const shellMarkers = Array.from(
+    history.matchAll(/\u001b\]133;([ABCD])(?:;[^\u0007\u001b]*)?(?:\u0007|\u001b\\)/gu),
+    (match) => ({
+      kind: match[1],
+      start: match.index ?? 0,
+      end: (match.index ?? 0) + match[0].length,
+    }),
+  );
+  const promptEnd = shellMarkers.at(-1);
+  const promptStart = shellMarkers.at(-2);
+  if (promptEnd?.kind === "B" && promptStart?.kind === "A") {
+    history = history.slice(0, promptStart.start) + history.slice(promptEnd.end);
   }
   // An unconditional 1049 reset restores a stale saved cursor on the main
   // screen. The exit must match the inherited screen's cursor-save behavior.

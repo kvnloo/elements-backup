@@ -1854,10 +1854,11 @@ it.layer(
         const prompt =
           "\u001b[?2004h\u001b]0;user@host: ~\u0007\u001b[01;32muser@host\u001b[00m:\u001b[01;34m~\u001b[00m$ ";
         const idle = `${prompt}echo HELLO\r\n\u001b[?2004l\rHELLO\r\n`;
+        const idlePrompt = `\u001b]133;A\u0007${prompt}\u001b]133;B\u0007`;
         const running = `${prompt}echo working; read answer\r\n\u001b[?2004l\rworking\r\n`;
 
         yield* manager.open(openInput());
-        ptyAdapter.processes[0]!.emitData(`${idle}${prompt}`);
+        ptyAdapter.processes[0]!.emitData(`${idle}${idlePrompt}`);
         yield* manager.close({ threadId: "thread-1" });
         expect((yield* manager.open(openInput())).history.startsWith(`${idle}\u001b[?1049h`)).toBe(
           true,
@@ -1870,6 +1871,23 @@ it.layer(
         ptyAdapter.processes[2]!.emitData(`${prompt}echo recover-me`);
         yield* manager.close({ threadId: "thread-1" });
         expect((yield* manager.open(openInput())).history).toContain(`${prompt}echo recover-me`);
+
+        const earlierCommand = "\u001b[?2004hls -la\r\n\u001b[?2004l\routput\r\n";
+        const prefixDraft = "\u001b[?2004hls";
+        ptyAdapter.processes[3]!.emitData(`${earlierCommand}${prefixDraft}`);
+        yield* manager.close({ threadId: "thread-1" });
+        expect((yield* manager.open(openInput())).history).toContain(
+          `${earlierCommand}${prefixDraft}\u001b[?1049h`,
+        );
+
+        const shellIntegrationOutput =
+          "\u001b]133;C\u0007ls -la\r\n" +
+          "\u001b]133;D;0\u0007output-before\r\n" +
+          "\u001b]133;A\u0007user@host$ \u001b]133;B\u0007" +
+          "\u001b]133;C\u0007run-task\r\nACTIVE_COMMAND_OUTPUT\r\n";
+        ptyAdapter.processes[4]!.emitData(shellIntegrationOutput);
+        yield* manager.close({ threadId: "thread-1" });
+        expect((yield* manager.open(openInput())).history).toContain("ACTIVE_COMMAND_OUTPUT");
       }),
   );
 
