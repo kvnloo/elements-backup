@@ -341,7 +341,6 @@ const runSshCommandInScope = Effect.fn("ssh/command.runSshCommand.inScope")(func
     const diagnosticStdout = redactSshErrorOutput(stdout, input.keepErrorOutputTail);
     yield* Effect.logWarning("ssh.command.failed", {
       ...sshTargetLogFields(target),
-      command: ["ssh", ...args],
       exitCode,
       stdoutLength: stdout.length,
       stderrLength: stderr.length,
@@ -396,8 +395,6 @@ export const runSshCommand = Effect.fn("ssh/command.runSshCommand")(function* (
           yield* Effect.logWarning("ssh.command.timedOut", {
             ...sshTargetLogFields(target),
             timeoutMs: input.timeoutMs ?? DEFAULT_SSH_COMMAND_TIMEOUT_MS,
-            remoteCommandArgs: input.remoteCommandArgs ?? [],
-            preHostArgs: input.preHostArgs ?? [],
             hasStdin: input.stdin !== undefined,
             stdoutLength: output.stdout.length,
             stderrLength: stderr.length,

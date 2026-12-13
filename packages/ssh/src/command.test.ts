@@ -15,6 +15,12 @@ import { parseSshResolveOutput, remoteStateKey, runSshCommand } from "./command.
 import { SshCommandError } from "./errors.ts";
 
 const encoder = new TextEncoder();
+const identityFile = "private-identity-file";
+const remoteCommand = "private-remote-command";
+const privateArgs = {
+  preHostArgs: ["-i", identityFile],
+  remoteCommandArgs: [remoteCommand],
+};
 
 function captureWarnings() {
   const warnings: Array<unknown> = [];
@@ -143,7 +149,7 @@ describe("ssh command", () => {
             username: "julius",
             port: 2222,
           },
-          { remoteCommandArgs: ["sh", "-s"] },
+          privateArgs,
         ),
       );
 
@@ -152,7 +158,7 @@ describe("ssh command", () => {
         assert.instanceOf(result.failure, SshCommandError);
         assert.equal(result.failure.message, '{"credential":"[redacted]"}');
         assert.equal(result.failure.stdout, '{"credential":"[redacted]"}\n');
-        warnings.assertPrivate("ssh.command.failed", "credential");
+        warnings.assertPrivate("ssh.command.failed", "credential", identityFile, remoteCommand);
       }
     }).pipe(Effect.provide(layerProcess));
   });
@@ -188,7 +194,7 @@ describe("ssh command", () => {
     return Effect.gen(function* () {
       const fiber = yield* runSshCommand(
         { alias: "devbox", hostname: "devbox", username: null, port: null },
-        { remoteCommandArgs: ["sh", "-s"], timeoutMs: 1_000, keepErrorOutputTail: true },
+        { ...privateArgs, timeoutMs: 1_000, keepErrorOutputTail: true },
       ).pipe(Effect.flip, Effect.forkChild);
       yield* TestClock.adjust("1 second");
       const failure = yield* Fiber.join(fiber);
@@ -201,6 +207,8 @@ describe("ssh command", () => {
         "ssh.command.timedOut",
         "extracting",
         "waiting for archive extraction",
+        identityFile,
+        remoteCommand,
       );
     }).pipe(
       Effect.provide(
