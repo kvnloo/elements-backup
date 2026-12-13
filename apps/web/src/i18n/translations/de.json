@@ -28411,7 +28411,7 @@
     "“ gespeichert."
   ],
   "6fd077884cbcd0d8": "Kennung, die an delegate_task({ role }) übergeben wird. Kleinbuchstaben, Ziffern, Bindestriche oder Unterstriche.",
-  "f347776bc4696d97": "z. B. Auth-Grenzen, Eingabevalidierung und Secrets prüfen",
+  "84ec475cc2f531a5": "Wann soll der Orchestrator diese Rolle verwenden?",
   "2eb18dd9c28b517b": "Anbieter und Modell der Rolle",
   "6778a5861f0956d6": "Vom Standard erben",
   "685e383838896b4e": "Kein Modell ausgewählt",
@@ -28441,13 +28441,13 @@
       "role"
     ]
   ],
-  "9ac862793b98977d": "Kurze Beschreibung für den Orchestrator bei der Rollenauswahl.",
   "185a87da20764d14": [
     "Prompt für ",
     [
       "role"
     ]
   ],
+  "ac2b82e968bbf0e9": "Änderungen gelten für neue Threads.",
   "6a8eb002d70c2a5f": "Standardmodell",
   "58163ea7b5b2f605": "Anbieter und Modell für delegierte Aufgaben, wenn eine Rolle kein eigenes festlegt.",
   "5e62a2307e1a185c": "Anbieter und Modell für delegierte Aufgaben, wenn eine Rolle kein eigenes festlegt. Projekte können dies überschreiben.",

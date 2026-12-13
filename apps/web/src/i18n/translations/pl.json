@@ -34451,7 +34451,7 @@
     "”."
   ],
   "6fd077884cbcd0d8": "Identyfikator przekazywany do delegate_task({ role }). Małe litery, cyfry, myślniki lub podkreślenia.",
-  "f347776bc4696d97": "np. audyt granic uwierzytelniania, walidacji danych wejściowych i sekretów",
+  "84ec475cc2f531a5": "Kiedy orkiestrator powinien użyć tej roli?",
   "2eb18dd9c28b517b": "Dostawca i model roli",
   "6778a5861f0956d6": "Dziedzicz z domyślnego",
   "685e383838896b4e": "Nie wybrano modelu",
@@ -34481,13 +34481,13 @@
       "role"
     ]
   ],
-  "9ac862793b98977d": "Krótki opis wyświetlany orkiestratorowi przy wyborze roli.",
   "185a87da20764d14": [
     "Prompt roli ",
     [
       "role"
     ]
   ],
+  "ac2b82e968bbf0e9": "Zmiany dotyczą nowych wątków.",
   "6a8eb002d70c2a5f": "Domyślny model",
   "58163ea7b5b2f605": "Dostawca i model używane dla delegowanych zadań, gdy rola nie ustawia własnych.",
   "5e62a2307e1a185c": "Dostawca i model używane dla delegowanych zadań, gdy rola nie ustawia własnych. Projekty mogą to nadpisać.",

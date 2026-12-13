@@ -28375,7 +28375,7 @@
     "\"."
   ],
   "6fd077884cbcd0d8": "Identifierare som skickas till delegate_task({ role }). Små bokstäver, siffror, bindestreck eller understreck.",
-  "f347776bc4696d97": "t.ex. granska autentiseringsgränser, indatavalidering och hemligheter",
+  "84ec475cc2f531a5": "När ska orkestratorn använda den här rollen?",
   "2eb18dd9c28b517b": "Rollens leverantör och modell",
   "6778a5861f0956d6": "Ärv från standard",
   "685e383838896b4e": "Ingen modell vald",
@@ -28405,13 +28405,13 @@
       "role"
     ]
   ],
-  "9ac862793b98977d": "Kort beskrivning som visas för orkestratorn vid val av roll.",
   "185a87da20764d14": [
     "Prompt för ",
     [
       "role"
     ]
   ],
+  "ac2b82e968bbf0e9": "Ändringar gäller nya trådar.",
   "6a8eb002d70c2a5f": "Standardmodell",
   "58163ea7b5b2f605": "Leverantör och modell för delegerade uppgifter när en roll inte anger egna.",
   "5e62a2307e1a185c": "Leverantör och modell för delegerade uppgifter när en roll inte anger egna. Projekt kan åsidosätta detta.",
