@@ -5655,6 +5655,93 @@ describe("AntigravityAdapterV2 mid-turn restart recovery", () => {
       }).pipe(Effect.provide(layerSession)),
   );
 
+  // agy keeps a command's stdin open, so a detached command that reads it never ends. Its wait
+  // must not hold the thread (and a delegated task) forever; progress keeps the wait alive.
+  it.effect("stops awaiting a detached command that stays silent for the post-settle hold", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const profile = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-agy-silent-" });
+      const conversations = path.join(profile, "antigravity-acp", "conversations");
+      yield* fileSystem.makeDirectory(conversations, { recursive: true });
+      const databasePath = path.join(conversations, "mock-session-1.db");
+      const { session, command, usage, send, startTurn, until, throughTerminal, cancels, events } =
+        yield* openSessionWithRunningCommand(
+          { WaitMsBeforeAsync: 10000 },
+          undefined,
+          { agentVersion: "1.5.29", holdsFirstPrompt: true },
+          { profileDirectory: profile, skipInitialUsage: true },
+        );
+      const awaitedCommand = {
+        taskId: command.toolCallId,
+        kind: "command",
+        description: command.title,
+        awaited: true,
+      } as const;
+      const progress = (output: string) =>
+        send({
+          sessionUpdate: "tool_call_update",
+          ...command,
+          status: "in_progress",
+          rawOutput: { output },
+        });
+      const releasesCommand = (event: ProviderAdapter.ProviderAdapterV2Event) =>
+        event.type === "provider_thread.updated" &&
+        !(event.providerThread.pendingBackgroundTasks ?? []).some(
+          (task) => task.taskId === command.toolCallId,
+        );
+
+      yield* startTurn(1, false);
+      yield* until(
+        (event) =>
+          event.type === "turn_item.updated" && event.turnItem.type === "assistant_message",
+      );
+      writePlannerStep(databasePath, 0, { status: 3 });
+      yield* send(usage);
+      yield* TestClock.adjust("5 seconds");
+      yield* progress("step 10/100");
+      yield* TestClock.adjust("6 seconds");
+      const turn1Events = yield* throughTerminal;
+      const threadAtTurn1End = turn1Events.findLast(
+        (event) => event.type === "provider_thread.updated",
+      );
+      assert.deepEqual(
+        threadAtTurn1End?.type === "provider_thread.updated"
+          ? threadAtTurn1End.providerThread.pendingBackgroundTasks
+          : undefined,
+        [awaitedCommand],
+      );
+
+      // Output 20 minutes in restarts the silence, so 40 minutes after the detach it still waits.
+      yield* TestClock.adjust("20 minutes");
+      yield* progress("step 50/100");
+      yield* TestClock.adjust("20 minutes");
+      assert.isFalse((yield* Queue.clear(events)).some(releasesCommand));
+
+      // 30 minutes without output: the thread stops waiting, the command is left running.
+      yield* TestClock.adjust("11 minutes");
+      const released = yield* until(releasesCommand);
+      const thread = released.at(-1);
+      assert.deepEqual(
+        thread?.type === "provider_thread.updated"
+          ? thread.providerThread.pendingBackgroundTasks
+          : undefined,
+        [],
+      );
+      assert.isFalse(
+        released.some(
+          (event) =>
+            event.type === "turn_item.updated" &&
+            event.turnItem.nativeItemRef?.nativeId === command.toolCallId &&
+            event.turnItem.status !== "running",
+        ),
+        "the command keeps running; only the wait on it ends",
+      );
+      assert.equal(cancels(), 0);
+      assert.isTrue(yield* session.hasPendingBackgroundWork!);
+    }).pipe(Effect.provide(layerSession)),
+  );
+
   // Guard: do not detach a running command when the native log still records pending tool calls.
   it.effect("keeps an open prompt running when PLANNER_RESPONSE still has pending tool calls", () =>
     Effect.gen(function* () {
