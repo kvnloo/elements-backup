@@ -12838,5 +12838,8 @@
   "c92bbabf1eecd3d7": "Demandes d’accès à T3 Connect",
   "af82430ae1f4707a": "Afficher une notification lorsqu’une machine demande à rejoindre T3 Connect. Fermer la notification ou refuser la demande suspend les notifications pendant 24 heures.",
   "01a419e11bbdf6df": "Ajouter une machine",
-  "db97f5806fa2df30": "Nom déclaré"
+  "db97f5806fa2df30": "Nom déclaré",
+  "47e42d183b693f86": "Autoriser une fois",
+  "53ba69bbc26f9ad6": "Autoriser pour ce fil",
+  "bb83060b761c8f25": "Toujours autoriser"
 }

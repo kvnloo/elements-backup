@@ -7603,5 +7603,11 @@
   "55253b2649fa3c7a": "La connexion T3 Connect de cet appareil ne s’est pas chargée",
   "c2ab471c74abf17c": "Rechargez ou redémarrez T3 Code sur cet appareil.",
   "9e2a4250338e7b0b": "Si elle ne se charge toujours pas, reconnectez-vous à T3 Connect dans les Paramètres.",
-  "69b9a667f6add019": ["Référence dans ", ["source"]]
+  "69b9a667f6add019": ["Référence dans ", ["source"]],
+  "c4a614427d045f96": "Annuler",
+  "bf587ec07350b1ba": "Toujours autoriser pour cette session",
+  "b4707ca271ed6492": "Refuser",
+  "53ba69bbc26f9ad6": "Autoriser pour ce fil",
+  "a33947f17a81a235": "Approuver",
+  "bb83060b761c8f25": "Toujours autoriser"
 }

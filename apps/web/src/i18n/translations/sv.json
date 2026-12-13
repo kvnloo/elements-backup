@@ -12509,5 +12509,8 @@
   "c92bbabf1eecd3d7": "Förfrågningar om att gå med i T3 Connect",
   "af82430ae1f4707a": "Visa en avisering när en maskin vill ansluta. Om du stänger aviseringen eller avslår förfrågan tystas nya aviseringar i 24 timmar.",
   "01a419e11bbdf6df": "Lägg till maskin",
-  "db97f5806fa2df30": "Rapporterat namn"
+  "db97f5806fa2df30": "Rapporterat namn",
+  "47e42d183b693f86": "Tillåt en gång",
+  "53ba69bbc26f9ad6": "Tillåt i den här tråden",
+  "bb83060b761c8f25": "Tillåt alltid"
 }

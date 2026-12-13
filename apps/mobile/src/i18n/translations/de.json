@@ -7743,5 +7743,11 @@
   "55253b2649fa3c7a": "Die T3-Connect-Anmeldung dieses Geräts wurde nicht geladen",
   "c2ab471c74abf17c": "Lade T3 Code auf diesem Gerät neu oder starte es neu.",
   "9e2a4250338e7b0b": "Wenn sie dann immer noch nicht lädt, melde dich in den Einstellungen erneut bei T3 Connect an.",
-  "69b9a667f6add019": ["Referenz in ", ["source"]]
+  "69b9a667f6add019": ["Referenz in ", ["source"]],
+  "c4a614427d045f96": "Abbrechen",
+  "bf587ec07350b1ba": "In dieser Sitzung immer erlauben",
+  "b4707ca271ed6492": "Ablehnen",
+  "53ba69bbc26f9ad6": "Für diesen Thread erlauben",
+  "a33947f17a81a235": "Genehmigen",
+  "bb83060b761c8f25": "Immer erlauben"
 }
