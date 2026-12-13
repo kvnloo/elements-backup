@@ -23461,5 +23461,13 @@
   "a1cf50ddc345b7f3": "Pesquisar threads arquivadas",
   "7396d44bd1e6a2d7": "Limpar pesquisa",
   "17465962a6b31078": "Nenhuma thread arquivada correspondente",
-  "bf48d23c0e9359d6": "Tente outro título, projeto ou ambiente."
+  "bf48d23c0e9359d6": "Tente outro título, projeto ou ambiente.",
+  "eaee84d879ad3123": "Editar mensagem do commit…",
+  "2e463c1f880b8d56": "Mensagem do commit",
+  "628db5ee2c9d1bcf": "O merge automático grava esta mensagem quando as verificações passarem.",
+  "31afeb65bfe3c1e7": "O merge grava esta mensagem no lugar da padrão do host.",
+  "ad53132a711e68f4": "Carregando a mensagem padrão…",
+  "eb5f7449624b4e5e": "Novos commits chegaram desde que você abriu esta página. Atualize para revisá-los.",
+  "2a40bf07ff456445": "Título",
+  "f4af8a836f23d4ff": "Descrição estendida"
 }

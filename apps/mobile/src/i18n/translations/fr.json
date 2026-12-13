@@ -14240,5 +14240,16 @@
     ["actions"],
     "."
   ],
-  "21b356f469c39669": "Non lu"
+  "21b356f469c39669": "Non lu",
+  "dbbcf7a83420a072": "La fusion automatique écrit ce message quand les vérifications réussissent.",
+  "7a3e5ffca654808d": "La fusion écrit ce message à la place de celui de l'hôte par défaut.",
+  "adfaeb2835e59f90": "De nouveaux commits sont arrivés depuis l'ouverture de cette page. Actualisez pour les examiner.",
+  "53cd2cfbc47f3754": "Chargement du message par défaut…",
+  "fe61fc4ebc5c45c6": "Titre",
+  "5cb570b80eb2de14": "Description détaillée",
+  "e2308f51e089a1a7": "Facultatif",
+  "e4e3ee55c2f9a5f9": "Modifier le message de commit…",
+  "e90e33bd3672ccf6": "Titre du commit",
+  "087be4f220cd9c0d": "Activation…",
+  "6918728f87efdcf5": "Fusion…"
 }

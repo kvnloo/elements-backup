@@ -23152,5 +23152,13 @@
   "a1cf50ddc345b7f3": "Search archived threads",
   "7396d44bd1e6a2d7": "Clear search",
   "17465962a6b31078": "No matching archived threads",
-  "bf48d23c0e9359d6": "Try another title, project, or environment."
+  "bf48d23c0e9359d6": "Try another title, project, or environment.",
+  "eaee84d879ad3123": "Edit commit message…",
+  "2e463c1f880b8d56": "Commit message",
+  "628db5ee2c9d1bcf": "Auto-merge writes this message when the checks pass.",
+  "31afeb65bfe3c1e7": "The merge writes this message in place of the host's default.",
+  "ad53132a711e68f4": "Loading the default message…",
+  "eb5f7449624b4e5e": "New commits arrived since you opened this page. Refresh to review them.",
+  "2a40bf07ff456445": "Title",
+  "f4af8a836f23d4ff": "Extended description"
 }
