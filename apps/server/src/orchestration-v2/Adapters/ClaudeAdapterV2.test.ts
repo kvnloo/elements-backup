@@ -886,8 +886,8 @@ describe("ClaudeAdapterV2 approval presentation", () => {
       reason: "Dangerous rm on a path built from a variable",
       fullAccessOverride: "provider_check",
       options: [
-        { decision: "decline", label: "Decline" },
-        { decision: "accept", label: "Approve" },
+        { decision: "decline", label: "Decline", serverLabel: true },
+        { decision: "accept", label: "Approve", serverLabel: true },
       ],
     });
   });
@@ -6999,10 +6999,10 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           prompt: "Deploy web to production?",
           appName: "Deploy",
           options: [
-            { decision: "cancel", label: "Cancel" },
-            { decision: "decline", label: "Decline" },
-            { decision: "acceptForSession", label: "Always allow this session" },
-            { decision: "accept", label: "Approve" },
+            { decision: "cancel", label: "Cancel", serverLabel: true },
+            { decision: "decline", label: "Decline", serverLabel: true },
+            { decision: "acceptForSession", label: "Always allow this session", serverLabel: true },
+            { decision: "accept", label: "Approve", serverLabel: true },
           ],
         });
         assert.isUndefined(answer.pollUnsafe());
@@ -7093,9 +7093,9 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         const firstCard = card();
         assert.deepInclude(firstCard?.type === "turn_item.updated" ? firstCard.turnItem : {}, {
           options: [
-            { decision: "cancel", label: "Cancel" },
-            { decision: "decline", label: "Decline" },
-            { decision: "accept", label: "Approve" },
+            { decision: "cancel", label: "Cancel", serverLabel: true },
+            { decision: "decline", label: "Decline", serverLabel: true },
+            { decision: "accept", label: "Approve", serverLabel: true },
           ],
         });
         // A client that answers for the session anyway approves this one request.

@@ -73,6 +73,9 @@ export const ProviderApprovalOption = Schema.Struct({
   decision: ProviderApprovalDecision,
   label: TrimmedNonEmptyString,
   warning: Schema.optional(TrimmedNonEmptyString),
+  /** The label is the server's own UI string, which clients may localize. A label of an
+   * agent or form (whose text may match a server label by coincidence) stays verbatim. */
+  serverLabel: Schema.optional(Schema.Boolean),
 });
 export type ProviderApprovalOption = typeof ProviderApprovalOption.Type;
 
