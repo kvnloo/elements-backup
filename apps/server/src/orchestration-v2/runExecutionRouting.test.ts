@@ -48,7 +48,10 @@ const route = (
   event: Event,
   identity: ProviderEventRouteIdentity,
   state: ProviderEventRoutingState,
-) => routeProviderEvent(event, identity, state);
+) => {
+  const { accepted, routing } = routeProviderEvent(event, identity, state);
+  return [accepted, routing] as const;
+};
 const accepts = (
   event: Event,
   identity: ProviderEventRouteIdentity,
@@ -209,7 +212,7 @@ const itemBase = (input: {
 });
 const subagentItem = (
   input: Parameters<typeof itemBase>[0] & { readonly childThreadId?: ThreadId },
-): OrchestrationV2TurnItem => ({
+): Extract<OrchestrationV2TurnItem, { type: "subagent" }> => ({
   ...itemBase(input),
   type: "subagent",
   subagentId: NodeId.make(`node:${input.id}`),
@@ -363,34 +366,60 @@ describe("RunExecutionService provider event routing", () => {
   });
 
   it("blocks run-owned writes and re-adoption after a refused child offer", () => {
-    const identity = identityFor("deleted-parent");
+    const identity = identityFor("live-root");
+    const parent = ThreadId.make("deleted-parent");
     const child = ThreadId.make("refused");
     const sibling = ThreadId.make("sibling");
     const providerThreadId = ProviderThreadId.make("provider:refused");
     const initial = makeProviderEventRoutingState({
       identity,
       providerTurnId: null,
-      relatedThreadIds: [sibling],
+      relatedThreadIds: [parent, sibling],
     });
-    const [, offered] = route(
-      childCreated(child, identity.threadId, identity.threadId),
+    const task = {
+      ...subagent({
+        threadId: parent,
+        runId: identity.runId,
+        childThreadId: child,
+        providerThreadId,
+      }),
+      runId: null,
+    };
+    const [started, running] = route(
+      subagentUpdated({ ...task, childThreadId: null, providerThreadId: null }),
       identity,
       initial,
     );
+    assert.isTrue(started);
+    const [, offered] = route(childCreated(child, parent, identity.threadId), identity, running);
     const refused = refuseChild(offered, { id: child, activeProviderThreadId: providerThreadId });
-    const [accepted, after] = route(
-      subagentUpdated(
-        subagent({
-          threadId: identity.threadId,
-          runId: identity.runId,
-          childThreadId: child,
-          providerThreadId,
-        }),
-      ),
-      identity,
-      refused,
+    const terminal = { ...task, status: "completed" as const };
+    const {
+      accepted,
+      event,
+      routing: after,
+    } = routeProviderEvent(subagentUpdated(terminal), identity, refused);
+    assert.isTrue(accepted);
+    assert.deepEqual(
+      event,
+      subagentUpdated({ ...terminal, childThreadId: null, providerThreadId: null }),
     );
-    assert.isFalse(accepted);
+    const item = subagentItem({
+      id: TurnItemId.make("task"),
+      threadId: parent,
+      runId: identity.runId,
+      childThreadId: child,
+      status: "completed",
+    });
+    const finished = routeProviderEvent(itemUpdated(item), identity, after);
+    assert.isTrue(finished.accepted);
+    assert.deepEqual(finished.event, itemUpdated({ ...item, childThreadId: null }));
+    const resumed = routeProviderEvent(
+      subagentUpdated({ ...task, threadId: identity.threadId, runId: identity.runId }),
+      identity,
+      after,
+    );
+    assert.isFalse(resumed.routing.ownedThreadIds.has(child));
     assert.isFalse(accepts(assistantMessage(child, identity.runId), identity, after));
     assert.isFalse(accepts(assistantMessage(child, null), identity, after));
     assert.isFalse(

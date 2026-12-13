@@ -61,27 +61,34 @@ export const threadEnvironment = createThreadEnvironmentAtoms(
     const forget = () => {
       if (pendingCascades.get(key)?.id === id) pendingCascades.delete(key);
     };
-    const id = toastManager.add(
-      stackedThreadToast({
+    let retrying = false;
+    const id = toastManager.add({
+      ...stackedThreadToast({
         type: "warning",
         title: m(msg("Subagents")),
         description: message,
         timeout: 0,
-        data: { onClose: forget },
         actionProps: {
           children: m(msg("Retry")),
           onClick: async () => {
-            if (pendingCascades.get(key)?.id !== id) return;
+            if (retrying || pendingCascades.get(key)?.id !== id) return;
+            retrying = true;
             toastManager.close(id);
-            await retry();
-            forget();
+            try {
+              await retry();
+            } finally {
+              forget();
+            }
             appAtomRegistry.refresh(
               orchestrationEnvironment.archivedShellSnapshot({ environmentId, input: {} }),
             );
           },
         },
       }),
-    );
+      onClose: () => {
+        if (!retrying) forget();
+      },
+    });
     pendingCascades.set(key, { id, retry });
   },
   dismissCascade,

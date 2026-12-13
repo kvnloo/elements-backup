@@ -469,54 +469,81 @@ export function refuseChild(
   return { ...state, ownedThreadIds, refused: { threads, providers } };
 }
 
-// Run-owned snapshots and resumed subagents can bypass ordinary child ownership checks.
-function targetsRefusedChild(
+// A provider can announce a task on its parent before attaching a child. The parent
+// still needs its terminal snapshots, but the refused child must never gain ownership.
+function withoutRefusedChild(
   event: ProviderAdapter.ProviderAdapterV2Event,
   { threads, providers }: NonNullable<ProviderEventRoutingState["refused"]>,
-) {
+): ProviderAdapter.ProviderAdapterV2Event | null {
   switch (event.type) {
     case "app_thread.created":
-      return threads.has(event.appThread.id);
+      return threads.has(event.appThread.id) ? null : event;
     case "provider_thread.updated":
-      return (
-        providers.has(event.providerThread.id) ||
+      return providers.has(event.providerThread.id) ||
         (event.providerThread.appThreadId !== null && threads.has(event.providerThread.appThreadId))
-      );
+        ? null
+        : event;
     case "provider_turn.updated":
-      return (
-        providers.has(event.providerTurn.providerThreadId) ||
+      return providers.has(event.providerTurn.providerThreadId) ||
         (event.threadId !== undefined && threads.has(event.threadId))
-      );
-    case "node.updated":
-      return (
-        threads.has(event.node.threadId) ||
-        (event.node.providerThreadId !== null && providers.has(event.node.providerThreadId))
-      );
-    case "subagent.updated":
-      return (
-        threads.has(event.subagent.threadId) ||
-        (event.subagent.childThreadId !== null && threads.has(event.subagent.childThreadId))
-      );
+        ? null
+        : event;
+    case "node.updated": {
+      const { node } = event;
+      if (threads.has(node.threadId)) return null;
+      if (node.providerThreadId === null || !providers.has(node.providerThreadId)) return event;
+      return node.kind === "subagent"
+        ? { ...event, node: { ...node, providerThreadId: null } }
+        : null;
+    }
+    case "subagent.updated": {
+      const { subagent } = event;
+      if (threads.has(subagent.threadId)) return null;
+      if (subagent.childThreadId !== null && threads.has(subagent.childThreadId)) {
+        return { ...event, subagent: { ...subagent, childThreadId: null, providerThreadId: null } };
+      }
+      return event;
+    }
     case "message.updated":
-      return threads.has(event.message.threadId);
-    case "turn_item.updated":
-      return (
-        threads.has(event.turnItem.threadId) ||
-        (event.turnItem.providerThreadId != null && providers.has(event.turnItem.providerThreadId))
-      );
+      return threads.has(event.message.threadId) ? null : event;
+    case "turn_item.updated": {
+      const { turnItem } = event;
+      if (
+        threads.has(turnItem.threadId) ||
+        (turnItem.providerThreadId != null && providers.has(turnItem.providerThreadId))
+      )
+        return null;
+      return turnItem.type === "subagent" &&
+        turnItem.childThreadId !== null &&
+        threads.has(turnItem.childThreadId)
+        ? { ...event, turnItem: { ...turnItem, childThreadId: null } }
+        : event;
+    }
     case "plan.updated":
-      return threads.has(event.plan.threadId);
+      return threads.has(event.plan.threadId) ? null : event;
     default:
-      return "threadId" in event && event.threadId !== undefined && threads.has(event.threadId);
+      return "threadId" in event && event.threadId !== undefined && threads.has(event.threadId)
+        ? null
+        : event;
   }
 }
 
 export function routeProviderEvent(
+  offered: ProviderAdapter.ProviderAdapterV2Event,
+  input: ProviderEventRouteIdentity,
+  state: ProviderEventRoutingState,
+) {
+  const event = state.refused ? withoutRefusedChild(offered, state.refused) : offered;
+  if (!event) return { accepted: false, routing: state, event: offered };
+  const [accepted, routing] = routeOwnedProviderEvent(event, input, state);
+  return { accepted, routing, event };
+}
+
+function routeOwnedProviderEvent(
   event: ProviderAdapter.ProviderAdapterV2Event,
   input: ProviderEventRouteIdentity,
   state: ProviderEventRoutingState,
 ): readonly [boolean, ProviderEventRoutingState] {
-  if (state.refused && targetsRefusedChild(event, state.refused)) return [false, state];
   const ownsThread = (threadId: ThreadId): boolean => state.ownedThreadIds.has(threadId);
   const ownsChildThread = (threadId: ThreadId): boolean =>
     threadId !== input.threadId && ownsThread(threadId);
@@ -1865,10 +1892,11 @@ export const layer: Layer.Layer<
         const endPreviewActivity = yield* previewAgentActivity.begin(input.run.threadId);
         // Per-event routing and lifecycle bookkeeping share the run's tracing boundary.
         const routeEvent = Effect.fnUntraced(function* (
-          event: ProviderAdapter.ProviderAdapterV2Event,
+          offered: ProviderAdapter.ProviderAdapterV2Event,
         ) {
           const previous = yield* Ref.get(eventRouting);
-          const [accepted, routing] = routeProviderEvent(event, routeIdentity, previous);
+          const result = routeProviderEvent(offered, routeIdentity, previous);
+          const { event, routing } = result;
           yield* Ref.set(eventRouting, routing);
           if (
             event.type === "subagent.updated" &&
@@ -1941,7 +1969,7 @@ export const layer: Layer.Layer<
               (current) => new Set([...current].filter((id) => !detached.itemIds.has(id))),
             );
           }
-          return { event, accepted };
+          return result;
         });
         // Per-event ingestion avoids adding a span for every provider snapshot.
         const ingestDelivered = Effect.fnUntraced(function* (
@@ -2062,7 +2090,7 @@ export const layer: Layer.Layer<
             // Settling the root run closed its messages; only children may still stream.
             if (rootSettled && streamedThreadId(event) === input.run.threadId) continue;
             // The held text's child may have been handed to another run since it arrived.
-            if (!routeProviderEvent(event, routeIdentity, yield* Ref.get(eventRouting))[0])
+            if (!routeProviderEvent(event, routeIdentity, yield* Ref.get(eventRouting)).accepted)
               continue;
             // A failed write fails ingestion like any provider write.
             yield* ingestDelivered(event, event);
