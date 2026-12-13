@@ -163,6 +163,7 @@ class ThreadNotFoundError extends Schema.TaggedError<ThreadNotFoundError>()("Thr
 
 class ThreadExportError extends Schema.TaggedError<ThreadExportError>()("ThreadExportError", {
   detail: Schema.String,
+  cause: Schema.optional(Schema.Defect()),
 }) {
   override readonly [Runtime.errorReported] = false;
   override get message(): string {
@@ -1018,9 +1019,10 @@ const decodeThreadId = (value: string) =>
 const decodeExportFormat = (value: string) =>
   decodeExportFormatValue(value.trim()).pipe(
     Effect.mapError(
-      () =>
+      (cause) =>
         new ThreadUsageError({
           detail: `Invalid export format '${value}'. Expected 'md' or 'json'.`,
+          cause,
         }),
     ),
   );
@@ -1397,9 +1399,10 @@ const threadExportCommand = Command.make("export", {
       const fileSystem = yield* FileSystem.FileSystem;
       const hasDatabase = yield* fileSystem.exists(config.dbPath).pipe(
         Effect.mapError(
-          () =>
+          (cause) =>
             new ThreadExportError({
               detail: `Could not access the T3 Code database at ${config.dbPath}.`,
+              cause,
             }),
         ),
       );
@@ -1431,10 +1434,11 @@ const threadExportCommand = Command.make("export", {
         Effect.catchTags({
           ProjectionStoreThreadNotFoundError: () =>
             Effect.fail(new ThreadNotFoundError({ threadId })),
-          ProjectionStoreReadError: () =>
+          ProjectionStoreReadError: (cause) =>
             Effect.fail(
               new ThreadExportError({
                 detail: `Failed to read thread '${threadId}' from the T3 Code database.`,
+                cause,
               }),
             ),
         }),
@@ -1447,12 +1451,13 @@ const threadExportCommand = Command.make("export", {
         ),
         Effect.catchIf(
           (error) => !isThreadCliError(error),
-          (error) =>
+          (cause) =>
             Effect.fail(
               new ThreadExportError({
-                detail: isServerOwnsDatabaseError(error)
-                  ? error.message
+                detail: isServerOwnsDatabaseError(cause)
+                  ? cause.message
                   : `Failed to export thread '${threadId}'.`,
+                cause,
               }),
             ),
         ),
@@ -1478,9 +1483,10 @@ const threadExportCommand = Command.make("export", {
         yield* fileSystem.makeDirectory(path.dirname(resolvedOut), { recursive: true }).pipe(
           Effect.andThen(fileSystem.writeFileString(resolvedOut, exported.content)),
           Effect.mapError(
-            () =>
+            (cause) =>
               new ThreadExportError({
                 detail: `Failed to write thread export to ${resolvedOut}.`,
+                cause,
               }),
           ),
         );
