@@ -343,8 +343,8 @@ const runSshCommandInScope = Effect.fn("ssh/command.runSshCommand.inScope")(func
       ...sshTargetLogFields(target),
       command: ["ssh", ...args],
       exitCode,
-      stdout: diagnosticStdout,
-      stderr,
+      stdoutLength: stdout.length,
+      stderrLength: stderr.length,
     });
     return yield* new SshCommandError({
       command: ["ssh", ...args],
@@ -399,8 +399,8 @@ export const runSshCommand = Effect.fn("ssh/command.runSshCommand")(function* (
             remoteCommandArgs: input.remoteCommandArgs ?? [],
             preHostArgs: input.preHostArgs ?? [],
             hasStdin: input.stdin !== undefined,
-            stdout: diagnosticStdout,
-            stderr,
+            stdoutLength: output.stdout.length,
+            stderrLength: stderr.length,
           });
           return yield* new SshCommandError({
             command: ["ssh"],
