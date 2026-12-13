@@ -23783,5 +23783,13 @@
   "1c62629150f90c20": "Todos os repositórios deste proprietário",
   "d474542c17ada902": "Adicionar substituição",
   "8077d6efcae6cf94": "Carregando issues",
-  "cd87cdd348f8dc82": "Não foi possível carregar as issues"
+  "cd87cdd348f8dc82": "Não foi possível carregar as issues",
+  "eaee84d879ad3123": "Editar mensagem do commit…",
+  "2e463c1f880b8d56": "Mensagem do commit",
+  "628db5ee2c9d1bcf": "O merge automático grava esta mensagem quando as verificações passarem.",
+  "31afeb65bfe3c1e7": "O merge grava esta mensagem no lugar da padrão do host.",
+  "ad53132a711e68f4": "Carregando a mensagem padrão…",
+  "eb5f7449624b4e5e": "Novos commits chegaram desde que você abriu esta página. Atualize para revisá-los.",
+  "2a40bf07ff456445": "Título",
+  "f4af8a836f23d4ff": "Descrição estendida"
 }

@@ -23774,5 +23774,13 @@
   "1c62629150f90c20": "Todos los repositorios de este propietario",
   "d474542c17ada902": "Añadir anulación",
   "8077d6efcae6cf94": "Cargando issues",
-  "cd87cdd348f8dc82": "No se pudieron cargar las issues"
+  "cd87cdd348f8dc82": "No se pudieron cargar las issues",
+  "eaee84d879ad3123": "Editar mensaje de commit…",
+  "2e463c1f880b8d56": "Mensaje de commit",
+  "628db5ee2c9d1bcf": "La fusión automática escribe este mensaje cuando pasen las comprobaciones.",
+  "31afeb65bfe3c1e7": "La fusión escribe este mensaje en lugar del predeterminado del host.",
+  "ad53132a711e68f4": "Cargando el mensaje predeterminado…",
+  "eb5f7449624b4e5e": "Llegaron commits nuevos desde que abriste esta página. Actualiza para revisarlos.",
+  "2a40bf07ff456445": "Título",
+  "f4af8a836f23d4ff": "Descripción extendida"
 }

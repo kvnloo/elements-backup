@@ -23607,5 +23607,13 @@
   "1c62629150f90c20": "Alla repon som ägaren har",
   "d474542c17ada902": "Lägg till åsidosättning",
   "8077d6efcae6cf94": "Läser in ärenden",
-  "cd87cdd348f8dc82": "Kunde inte läsa in ärenden"
+  "cd87cdd348f8dc82": "Kunde inte läsa in ärenden",
+  "eaee84d879ad3123": "Redigera commit-meddelande…",
+  "2e463c1f880b8d56": "Commit-meddelande",
+  "628db5ee2c9d1bcf": "Automatisk sammanslagning skriver det här meddelandet när kontrollerna går igenom.",
+  "31afeb65bfe3c1e7": "Sammanslagningen skriver det här meddelandet i stället för värdens standardmeddelande.",
+  "ad53132a711e68f4": "Läser in standardmeddelandet…",
+  "eb5f7449624b4e5e": "Nya commits har tillkommit sedan du öppnade sidan. Uppdatera för att granska dem.",
+  "2a40bf07ff456445": "Rubrik",
+  "f4af8a836f23d4ff": "Utökad beskrivning"
 }
