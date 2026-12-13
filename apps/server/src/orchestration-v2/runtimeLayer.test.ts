@@ -6156,28 +6156,23 @@ describe("subagent lifecycle cascade", () => {
           yield* f.commit("unarchive");
           assert.equal((yield* f.outbox.reconcileAfterProcessLoss).requeued, 0);
           assert.equal((yield* f.cascade).status, "cancelled");
-          const claim = f.outbox.claimNext({ workerId: "restored" });
-          const next = [Option.getOrThrow(yield* claim), Option.getOrThrow(yield* claim)];
-          assert.sameMembers(
-            next.map((job) => job.threadId),
-            [side, parent],
-          );
-          return;
-        }
-        const healthy = yield* receipt("archive:parent:subagent:native");
-        if (recovery === "restart") {
-          assert.equal((yield* f.outbox.reconcileAfterProcessLoss).requeued, 1);
           yield* f.drain;
         } else {
-          assert.isTrue((yield* f.run("archive")).replayed);
-          assert.equal((yield* f.outbox.reconcileAfterProcessLoss).requeued, 0);
+          const healthy = yield* receipt("archive:parent:subagent:native");
+          if (recovery === "restart") {
+            assert.equal((yield* f.outbox.reconcileAfterProcessLoss).requeued, 1);
+            yield* f.drain;
+          } else {
+            assert.isTrue((yield* f.run("archive")).replayed);
+            assert.equal((yield* f.outbox.reconcileAfterProcessLoss).requeued, 0);
+          }
+          assert.equal((yield* f.cascade).status, "succeeded");
+          assert.equal(Option.getOrThrow(yield* childReceipt).status, "accepted");
+          assert.equal(yield* f.archived(parent, app, grandchild, native, side, child), "111111");
+          assert.deepEqual(yield* receipt("archive:parent:subagent:native"), healthy);
+          yield* f.commit("unarchive");
+          assert.isTrue((yield* f.run("unarchive")).replayed);
         }
-        assert.equal((yield* f.cascade).status, "succeeded");
-        assert.equal(Option.getOrThrow(yield* childReceipt).status, "accepted");
-        assert.equal(yield* f.archived(parent, app, grandchild, native, side, child), "111111");
-        assert.deepEqual(yield* receipt("archive:parent:subagent:native"), healthy);
-        yield* f.commit("unarchive");
-        assert.isTrue((yield* f.run("unarchive")).replayed);
         assert.equal(yield* f.archived(parent, app, grandchild, native, side, child), "000000");
       }).pipe(Effect.provide(layerTest)),
   );
