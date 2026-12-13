@@ -5703,16 +5703,18 @@ describe("subagent lifecycle cascade", () => {
           updatedAt: now,
         },
       });
-    const renameAndKeep = Effect.fn("test.renameAndKeep")(function* (
-      threadId: ThreadId,
-      lifecycle: string,
-    ) {
-      yield* threads.dispatch({
+    const rename = (threadId: ThreadId, lifecycle: string) =>
+      threads.dispatch({
         type: "thread.metadata.update",
         commandId: CommandId.make(`rename:${lifecycle}:${threadId}`),
         threadId,
         title: `Renamed after ${lifecycle}`,
       });
+    const renameAndKeep = Effect.fn("test.renameAndKeep")(function* (
+      threadId: ThreadId,
+      lifecycle: string,
+    ) {
+      yield* rename(threadId, lifecycle);
       const kept = yield* threads.dispatch({
         type: "thread.delete",
         commandId: CommandId.make(`unused-only:${lifecycle}:${threadId}`),
@@ -5748,6 +5750,7 @@ describe("subagent lifecycle cascade", () => {
       drain: worker.drain(),
       runOnce: worker.runOnce(),
       markUsed,
+      rename,
       renameAndKeep,
       sideChatWithChild,
     };
@@ -6151,6 +6154,12 @@ describe("subagent lifecycle cascade", () => {
         assert.equal((yield* f.cascade).status, "failed");
         const childReceipt = receipt("archive:parent:subagent:app");
         assert.isTrue(Option.isNone(yield* childReceipt));
+        const healthy = yield* receipt("archive:parent:subagent:native");
+        if (recovery === "restart") {
+          assert.equal((yield* f.outbox.reconcileAfterProcessLoss).requeued, 1);
+          yield* f.drain;
+          assert.equal((yield* f.cascade).status, "pending");
+        }
         yield* setTask("completed");
         if (recovery === "restore") {
           yield* f.commit("unarchive");
@@ -6158,9 +6167,8 @@ describe("subagent lifecycle cascade", () => {
           assert.equal((yield* f.cascade).status, "cancelled");
           yield* f.drain;
         } else {
-          const healthy = yield* receipt("archive:parent:subagent:native");
           if (recovery === "restart") {
-            assert.equal((yield* f.outbox.reconcileAfterProcessLoss).requeued, 1);
+            yield* TestClock.adjust(100);
             yield* f.drain;
           } else {
             assert.isTrue((yield* f.run("archive")).replayed);
@@ -6216,13 +6224,22 @@ describe("subagent lifecycle cascade", () => {
       yield* f.run("unarchive", grandchild);
       yield* f.run("archive");
       yield* f.drain;
-      assert.equal(yield* f.archived(parent, app, grandchild, native, side, child), "111111");
+      const threads = [parent, app, grandchild, native, side, child];
+      assert.equal(yield* f.archived(...threads, childless), "1111111");
+      // Pruning keeps the newest event in each stream.
+      for (const id of threads) yield* f.rename(id, "after-archive");
       yield* f.markUsed(childless);
       yield* f.renameAndKeep(childless, "after-archive");
+      const sql = yield* SqlClient.SqlClient;
+      const archiveStreams = sql<{ stream_id: string }>`
+        SELECT DISTINCT stream_id FROM orchestration_events WHERE event_type = 'thread.archived'
+      `.pipe(Effect.map((rows) => rows.map((row) => row.stream_id)));
+      assert.sameMembers(yield* archiveStreams, [...threads, childless]);
       const maintenance = yield* ProjectionMaintenance.ProjectionMaintenanceV2;
       yield* maintenance.pruneEventStore();
       yield* TestClock.adjust("8 days");
-      assert.isAbove((yield* maintenance.pruneEventStore()).deletedEventCount, 0);
+      yield* maintenance.pruneEventStore();
+      assert.isEmpty(yield* archiveStreams);
       assert.isAbove(yield* f.outbox.pruneSettled, 0);
       // Rearchive before either the direct or embedded restore reaches its children.
       yield* f.commit("unarchive");
@@ -6246,7 +6263,7 @@ describe("subagent lifecycle cascade", () => {
       Effect.provide(
         Layer.merge(
           layerTest,
-          ProjectionMaintenance.layer.pipe(Layer.provide(SqlitePersistence.layerMemory)),
+          ProjectionMaintenance.layer.pipe(Layer.provideMerge(SqlitePersistence.layerMemory)),
         ),
       ),
     ),
