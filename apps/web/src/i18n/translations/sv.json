@@ -23281,7 +23281,7 @@
   "4dfea773d58f15a8": ["Indata: ", ["tokens"]],
   "a9de1f058a7e1f55": ["Utdata: ", ["tokens"]],
   "eaf3beb8101eccd9": "Inget valt",
-  "5d989d5cbbe9df61": "Closing the window hides T3 Code to the system tray and keeps agents running. Quit from the tray menu.",
-  "bdec1421e8e57926": "Close to tray",
-  "bb997e2df7d25714": "minimize hide system tray notification area background close button exit quit windows linux"
+  "3a8b8dd72caa4be6": "När skrivbordet stödjer det döljs T3 Code i systemfältet när fönstret stängs och agenterna fortsätter köra. Utan ett fält avslutar stängning fortfarande appen. Avsluta appen från fältmenyn.",
+  "bdec1421e8e57926": "Stäng till fältet",
+  "bb997e2df7d25714": "minimera dölj systemfält aviseringsområde bakgrund stäng avsluta windows linux"
 }

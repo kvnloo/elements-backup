@@ -21856,7 +21856,7 @@
   "4dfea773d58f15a8": ["输入：", ["tokens"]],
   "a9de1f058a7e1f55": ["输出：", ["tokens"]],
   "eaf3beb8101eccd9": "未选择任何选项",
-  "5d989d5cbbe9df61": "Closing the window hides T3 Code to the system tray and keeps agents running. Quit from the tray menu.",
-  "bdec1421e8e57926": "Close to tray",
-  "bb997e2df7d25714": "minimize hide system tray notification area background close button exit quit windows linux"
+  "3a8b8dd72caa4be6": "当桌面环境支持时，关闭窗口会将 T3 Code 隐藏到系统托盘，智能体继续运行。没有托盘时，关闭仍会退出应用。可从托盘菜单退出。",
+  "bdec1421e8e57926": "关闭到托盘",
+  "bb997e2df7d25714": "最小化 隐藏 系统托盘 通知区域 后台 关闭 退出 windows linux"
 }

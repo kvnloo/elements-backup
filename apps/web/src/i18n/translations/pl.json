@@ -25090,7 +25090,7 @@
   "4dfea773d58f15a8": ["Wejście: ", ["tokens"]],
   "a9de1f058a7e1f55": ["Wyjście: ", ["tokens"]],
   "eaf3beb8101eccd9": "Nic nie wybrano",
-  "5d989d5cbbe9df61": "Closing the window hides T3 Code to the system tray and keeps agents running. Quit from the tray menu.",
-  "bdec1421e8e57926": "Close to tray",
-  "bb997e2df7d25714": "minimize hide system tray notification area background close button exit quit windows linux"
+  "3a8b8dd72caa4be6": "Gdy środowisko pulpitu to obsługuje, zamknięcie okna ukrywa T3 Code w zasobniku systemowym, a agenci dalej działają. Bez zasobnika zamknięcie nadal kończy aplikację. Zakończ aplikację z menu zasobnika.",
+  "bdec1421e8e57926": "Zamknij do zasobnika",
+  "bb997e2df7d25714": "minimalizuj ukryj zasobnik systemowy obszar powiadomień tło zamknij wyjdź windows linux"
 }

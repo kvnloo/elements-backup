@@ -23140,7 +23140,7 @@
   "4dfea773d58f15a8": ["Input: ", ["tokens"]],
   "a9de1f058a7e1f55": ["Output: ", ["tokens"]],
   "eaf3beb8101eccd9": "None selected",
-  "5d989d5cbbe9df61": "Closing the window hides T3 Code to the system tray and keeps agents running. Quit from the tray menu.",
+  "3a8b8dd72caa4be6": "When the desktop supports it, closing the window hides T3 Code to the system tray and keeps agents running. Without a tray, close still quits the app. Quit from the tray menu.",
   "bdec1421e8e57926": "Close to tray",
   "bb997e2df7d25714": "minimize hide system tray notification area background close button exit quit windows linux"
 }

@@ -23440,7 +23440,7 @@
   "4dfea773d58f15a8": ["Entrada: ", ["tokens"]],
   "a9de1f058a7e1f55": ["Salida: ", ["tokens"]],
   "eaf3beb8101eccd9": "Ninguna opción seleccionada",
-  "5d989d5cbbe9df61": "Closing the window hides T3 Code to the system tray and keeps agents running. Quit from the tray menu.",
-  "bdec1421e8e57926": "Close to tray",
-  "bb997e2df7d25714": "minimize hide system tray notification area background close button exit quit windows linux"
+  "3a8b8dd72caa4be6": "Si el escritorio lo admite, al cerrar la ventana T3 Code se oculta en la bandeja del sistema y los agentes siguen ejecutándose. Sin bandeja, cerrar sigue saliendo de la app. Sal de la app desde el menú de la bandeja.",
+  "bdec1421e8e57926": "Cerrar en la bandeja",
+  "bb997e2df7d25714": "minimizar ocultar bandeja del sistema área de notificación fondo cerrar salir windows linux"
 }

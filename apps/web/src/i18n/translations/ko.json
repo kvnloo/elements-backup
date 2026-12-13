@@ -22233,7 +22233,7 @@
   "4dfea773d58f15a8": ["입력: ", ["tokens"]],
   "a9de1f058a7e1f55": ["출력: ", ["tokens"]],
   "eaf3beb8101eccd9": "선택한 항목 없음",
-  "5d989d5cbbe9df61": "Closing the window hides T3 Code to the system tray and keeps agents running. Quit from the tray menu.",
-  "bdec1421e8e57926": "Close to tray",
-  "bb997e2df7d25714": "minimize hide system tray notification area background close button exit quit windows linux"
+  "3a8b8dd72caa4be6": "데스크톱이 지원하면 창을 닫을 때 T3 Code가 시스템 트레이로 숨겨지고 에이전트는 계속 실행됩니다. 트레이가 없으면 닫기는 여전히 앱을 종료합니다. 트레이 메뉴에서 종료하세요.",
+  "bdec1421e8e57926": "트레이로 닫기",
+  "bb997e2df7d25714": "최소화 숨기기 시스템 트레이 알림 영역 백그라운드 닫기 종료 windows linux"
 }
