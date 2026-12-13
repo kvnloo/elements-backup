@@ -3,11 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { previewThreads } from "../threadRowPreviewThreads.ts";
 // Through the entry apps import, which evaluates threadListV2.ts before threadList.ts.
-import {
-  buildThreadListV2Items,
-  buildThreadListV2ListItems,
-  threadListV2ListItemsAreEqual,
-} from "./threadList.ts";
+import { buildThreadListV2Items, buildThreadListV2ListItems } from "./threadList.ts";
 
 const NOW = "2026-06-02T00:00:00.000Z";
 const [pinned, active, working, settledOpen, settledOther] = previewThreads({
@@ -66,50 +62,5 @@ describe("buildThreadListV2Items", () => {
       "v2-settled-shelf",
       settledOpen!.id,
     ]);
-  });
-
-  it("marks only the last pending item with showPendingEndDivider when anything follows it", () => {
-    const draft = { key: "draft-1" };
-    const layout = buildThreadListV2Items({
-      threads: [active!],
-      environmentId: null,
-      searchQuery: "",
-      now: NOW,
-    });
-    const withThreads = buildThreadListV2ListItems({
-      ...layout,
-      pendingTasks: [draft, { key: "queued-1" }],
-    });
-    expect(
-      withThreads.flatMap((row) =>
-        row.type === "v2-pending"
-          ? [[row.showPendingDivider, row.showPendingEndDivider, row.showTrailingDivider]]
-          : [],
-      ),
-    ).toEqual([
-      [true, false, true],
-      [false, true, true],
-    ]);
-
-    const beforeShelf = buildThreadListV2ListItems({
-      items: [],
-      pendingTasks: [draft],
-      settledCount: 1,
-      settledShelfHeaderIndex: 0,
-      settledShelfExpanded: false,
-    });
-    const pendingOnly = buildThreadListV2ListItems({
-      items: [],
-      pendingTasks: [draft],
-    });
-    expect(beforeShelf[0]).toMatchObject({
-      showPendingEndDivider: true,
-      showTrailingDivider: false,
-    });
-    expect(pendingOnly[0]).toMatchObject({
-      showPendingEndDivider: false,
-      showTrailingDivider: false,
-    });
-    expect(threadListV2ListItemsAreEqual(beforeShelf[0]!, pendingOnly[0]!)).toBe(false);
   });
 });

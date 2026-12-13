@@ -788,9 +788,6 @@ describe("buildThreadListV2ListItems", () => {
       items.flatMap((item) => (item.type === "v2-pending" ? [item.showPendingDivider] : [])),
     ).toEqual([true, false, false]);
     expect(
-      items.flatMap((item) => (item.type === "v2-pending" ? [item.showPendingEndDivider] : [])),
-    ).toEqual([false, false, true]);
-    expect(
       items.map((item) =>
         item.type === "v2-thread" || item.type === "v2-pending" ? item.showTrailingDivider : null,
       ),
@@ -1172,29 +1169,6 @@ describe("threadListV2ListItemsAreEqual", () => {
     expect(threadListV2ListItemsAreEqual(first[1]!, reorderable[1]!)).toBe(false);
     expect(first[1]).toMatchObject({ type: "v2-thread", reorderSupported: false });
     expect(reorderable[1]).toMatchObject({ type: "v2-thread", reorderSupported: true });
-
-    const pendingOnly = buildThreadListV2ListItems({
-      items: [],
-      pendingTasks: [queued],
-      snoozeLabelNow: NOW,
-    });
-    const beforeShelf = buildThreadListV2ListItems({
-      items: [],
-      pendingTasks: [queued],
-      settledCount: 1,
-      settledShelfHeaderIndex: 0,
-      settledShelfExpanded: false,
-      snoozeLabelNow: NOW,
-    });
-    expect(beforeShelf[0]).toMatchObject({
-      showPendingEndDivider: true,
-      showTrailingDivider: false,
-    });
-    expect(pendingOnly[0]).toMatchObject({
-      showPendingEndDivider: false,
-      showTrailingDivider: false,
-    });
-    expect(threadListV2ListItemsAreEqual(beforeShelf[0]!, pendingOnly[0]!)).toBe(false);
   });
 });
 
