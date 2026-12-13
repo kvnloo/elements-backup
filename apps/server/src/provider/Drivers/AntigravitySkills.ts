@@ -247,13 +247,14 @@ const readAntigravityPluginsFromConfig = Effect.fn("readAntigravityPluginsFromCo
   const resolvedConfigDir = path.resolve(configDirectory);
   const pluginsDirectory = path.join(resolvedConfigDir, "plugins");
   const configPath = path.join(resolvedConfigDir, "config.json");
-  const plugins = new Map<string, AntigravityPluginEntry>(options?.inherited);
+  const inherited = new Map(options?.inherited);
+  const plugins = new Map<string, AntigravityPluginEntry>();
   let preferences: ReadonlyMap<string, boolean> | undefined;
-  if (plugins.size > 0) {
+  if (inherited.size > 0) {
     preferences = yield* readAntigravityPluginPreferences(configPath);
     // The profile linker carries a user's enabled override for a plugin that ships disabled.
-    for (const name of plugins.keys()) {
-      if (preferences.get(name) === false) plugins.delete(name);
+    for (const name of inherited.keys()) {
+      if (preferences.get(name) === false) inherited.delete(name);
     }
   }
   const names = options?.replacesLegacyLink
@@ -269,8 +270,8 @@ const readAntigravityPluginsFromConfig = Effect.fn("readAntigravityPluginsFromCo
       continue;
     }
     // Like the profile linker, a profile entry shadows a user plugin whose name differs in case.
-    for (const inherited of plugins.keys()) {
-      if (normalizeName(inherited) === normalizeName(name)) plugins.delete(inherited);
+    for (const key of inherited.keys()) {
+      if (normalizeName(key) === normalizeName(name)) inherited.delete(key);
     }
     const info = yield* readIfPresent(fileSystem.stat(directory), directory);
     if (info?.type !== "Directory") continue;
@@ -286,7 +287,7 @@ const readAntigravityPluginsFromConfig = Effect.fn("readAntigravityPluginsFromCo
       skillPaths: manifest.skillPaths,
     });
   }
-  return plugins;
+  return new Map([...inherited, ...plugins]);
 });
 
 /** Enabled plugins in the user's ~/.gemini, by name, that a profile links and agy then loads. */
