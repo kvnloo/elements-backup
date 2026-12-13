@@ -24037,5 +24037,13 @@
   "c92bbabf1eecd3d7": "Demandes d’accès à T3 Connect",
   "af82430ae1f4707a": "Afficher une notification lorsqu’une machine demande à rejoindre T3 Connect. Fermer la notification ou refuser la demande suspend les notifications pendant 24 heures.",
   "01a419e11bbdf6df": "Ajouter une machine",
-  "db97f5806fa2df30": "Nom déclaré"
+  "db97f5806fa2df30": "Nom déclaré",
+  "eaee84d879ad3123": "Modifier le message de commit…",
+  "2e463c1f880b8d56": "Message de commit",
+  "628db5ee2c9d1bcf": "La fusion automatique écrit ce message quand les vérifications réussissent.",
+  "31afeb65bfe3c1e7": "La fusion écrit ce message à la place de celui de l'hôte par défaut.",
+  "ad53132a711e68f4": "Chargement du message par défaut…",
+  "eb5f7449624b4e5e": "De nouveaux commits sont arrivés depuis l'ouverture de cette page. Actualisez pour les examiner.",
+  "2a40bf07ff456445": "Titre",
+  "f4af8a836f23d4ff": "Description détaillée"
 }

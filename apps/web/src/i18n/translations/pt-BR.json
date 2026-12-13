@@ -23938,5 +23938,13 @@
   "c92bbabf1eecd3d7": "Solicitações de entrada no T3 Connect",
   "af82430ae1f4707a": "Mostrar uma notificação quando uma máquina solicitar acesso. Dispensar a notificação ou rejeitar a solicitação silencia novas notificações por 24 horas.",
   "01a419e11bbdf6df": "Adicionar máquina",
-  "db97f5806fa2df30": "Nome informado"
+  "db97f5806fa2df30": "Nome informado",
+  "eaee84d879ad3123": "Editar mensagem do commit…",
+  "2e463c1f880b8d56": "Mensagem do commit",
+  "628db5ee2c9d1bcf": "O merge automático grava esta mensagem quando as verificações passarem.",
+  "31afeb65bfe3c1e7": "O merge grava esta mensagem no lugar da padrão do host.",
+  "ad53132a711e68f4": "Carregando a mensagem padrão…",
+  "eb5f7449624b4e5e": "Novos commits chegaram desde que você abriu esta página. Atualize para revisá-los.",
+  "2a40bf07ff456445": "Título",
+  "f4af8a836f23d4ff": "Descrição estendida"
 }

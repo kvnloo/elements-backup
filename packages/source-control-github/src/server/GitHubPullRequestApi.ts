@@ -34,6 +34,9 @@ import {
   PullRequestMergeMethod,
   TrimmedNonEmptyString,
   type PullRequestAction,
+  type PullRequestCommitMessage,
+  type PullRequestMergeMessage,
+  type PullRequestMessageMergeMethod,
   type PullRequestStackHead,
   type PullRequestActor,
   type PullRequestReferenceCandidate,
@@ -353,9 +356,19 @@ class GitHubMergeMethodUnavailableError extends Schema.TaggedError<GitHubMergeMe
   }
 }
 
+class GitHubMergeQueueMessageError extends Schema.TaggedError<GitHubMergeQueueMessageError>()(
+  "GitHubMergeQueueMessageError",
+  { number: Schema.Int },
+) {
+  override get message(): string {
+    return `Pull request #${this.number} merges through a merge queue, which writes its own commit message.`;
+  }
+}
+
 export type GitHubPullRequestApiError =
   | GitHubBranchDeletionRefusedError
   | GitHubMergeMethodUnavailableError
+  | GitHubMergeQueueMessageError
   | GitHubStackActionError
   | GitHubStackBranchedError
   | GitHubStackTooTallError
@@ -928,9 +941,18 @@ export class GitHubPullRequestApi extends Context.Service<
       readonly expectedStackHeads?: ReadonlyArray<PullRequestStackHead>;
       readonly expectedHeadSha?: string;
       readonly removeAgentCreditsOnMerge?: boolean;
+      readonly commitMessage?: PullRequestCommitMessage;
       readonly mergeMethod?: PullRequestMergeMethod;
       readonly updateMethod?: PullRequestUpdateMethod;
     }) => Effect.Effect<ProviderChangeRequestSummary | void, GitHubPullRequestApiError>;
+
+    readonly getPullRequestMergeMessage: (input: {
+      readonly cwd: string;
+      readonly repository: string;
+      readonly host: string;
+      readonly number: number;
+      readonly mergeMethod: PullRequestMessageMergeMethod;
+    }) => Effect.Effect<PullRequestMergeMessage, GitHubPullRequestApiError>;
 
     readonly commentOnPullRequest: (input: {
       readonly cwd: string;
@@ -3410,6 +3432,9 @@ export const make = Effect.gen(function* () {
               graphql(target),
             );
         }
+        if (state.isMergeQueueEnabled && input.commitMessage !== undefined) {
+          return yield* new GitHubMergeQueueMessageError({ number: input.number });
+        }
         const ready = IMMEDIATELY_MERGEABLE.has(state.mergeStateStatus);
         if (state.isMergeQueueEnabled && (ready || !repository.autoMergeAllowed)) {
           return yield* client
@@ -3435,9 +3460,10 @@ export const make = Effect.gen(function* () {
           capabilities,
           state.isMergeQueueEnabled ? undefined : input.mergeMethod,
         );
-        let body: string | undefined;
+        let body = input.commitMessage?.body;
         let expectedHead: string | undefined;
         if (
+          input.commitMessage === undefined &&
           !state.isMergeQueueEnabled &&
           input.removeAgentCreditsOnMerge === true &&
           method !== "rebase"
@@ -3470,6 +3496,9 @@ export const make = Effect.gen(function* () {
           ...((input.expectedHeadSha ?? expectedHead) === undefined
             ? {}
             : { expectedHeadOid: input.expectedHeadSha ?? expectedHead }),
+          ...(input.commitMessage === undefined
+            ? {}
+            : { commitHeadline: input.commitMessage.title }),
           ...(body === undefined ? {} : { commitBody: body }),
         };
         return yield* actionSummary(
@@ -3483,6 +3512,34 @@ export const make = Effect.gen(function* () {
         ).pipe(graphql(target));
       });
     }),
+
+    getPullRequestMergeMessage: Effect.fn("GitHubPullRequestApi.getPullRequestMergeMessage")(
+      function (input) {
+        const { owner, name } = parseRepositorySelector(input.repository);
+        const target = { ...input, operation: "getPullRequestMergeMessage" };
+        return client
+          .PullRequestMergeMessage({
+            owner,
+            name,
+            number: input.number,
+            method: GRAPHQL_MERGE_METHODS[input.mergeMethod],
+          })
+          .pipe(
+            graphql(target),
+            Effect.map((result) => result.repository?.pullRequest ?? null),
+            Effect.flatMap(found(target)),
+            Effect.flatMap((message) =>
+              message.isMergeQueueEnabled
+                ? Effect.fail(new GitHubMergeQueueMessageError({ number: input.number }))
+                : Effect.succeed({
+                    title: message.viewerMergeHeadlineText,
+                    body: message.viewerMergeBodyText,
+                    headSha: message.headRefOid,
+                  }),
+            ),
+          );
+      },
+    ),
 
     commentOnPullRequest: Effect.fn("GitHubPullRequestApi.commentOnPullRequest")(function (input) {
       return pullRequestNodeId({ ...input, operation: "commentOnPullRequest" }).pipe(

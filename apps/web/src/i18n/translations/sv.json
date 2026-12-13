@@ -23762,5 +23762,13 @@
   "c92bbabf1eecd3d7": "Förfrågningar om att gå med i T3 Connect",
   "af82430ae1f4707a": "Visa en avisering när en maskin vill ansluta. Om du stänger aviseringen eller avslår förfrågan tystas nya aviseringar i 24 timmar.",
   "01a419e11bbdf6df": "Lägg till maskin",
-  "db97f5806fa2df30": "Rapporterat namn"
+  "db97f5806fa2df30": "Rapporterat namn",
+  "eaee84d879ad3123": "Redigera commit-meddelande…",
+  "2e463c1f880b8d56": "Commit-meddelande",
+  "628db5ee2c9d1bcf": "Automatisk sammanslagning skriver det här meddelandet när kontrollerna går igenom.",
+  "31afeb65bfe3c1e7": "Sammanslagningen skriver det här meddelandet i stället för värdens standardmeddelande.",
+  "ad53132a711e68f4": "Läser in standardmeddelandet…",
+  "eb5f7449624b4e5e": "Nya commits har tillkommit sedan du öppnade sidan. Uppdatera för att granska dem.",
+  "2a40bf07ff456445": "Rubrik",
+  "f4af8a836f23d4ff": "Utökad beskrivning"
 }

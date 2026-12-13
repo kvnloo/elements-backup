@@ -23621,5 +23621,13 @@
   "c92bbabf1eecd3d7": "T3 Connect join requests",
   "af82430ae1f4707a": "Show a notification when a machine asks to join. Dismissing or rejecting a request silences new notifications for 24 hours.",
   "01a419e11bbdf6df": "Add machine",
-  "db97f5806fa2df30": "Reported name"
+  "db97f5806fa2df30": "Reported name",
+  "eaee84d879ad3123": "Edit commit message…",
+  "2e463c1f880b8d56": "Commit message",
+  "628db5ee2c9d1bcf": "Auto-merge writes this message when the checks pass.",
+  "31afeb65bfe3c1e7": "The merge writes this message in place of the host's default.",
+  "ad53132a711e68f4": "Loading the default message…",
+  "eb5f7449624b4e5e": "New commits arrived since you opened this page. Refresh to review them.",
+  "2a40bf07ff456445": "Title",
+  "f4af8a836f23d4ff": "Extended description"
 }

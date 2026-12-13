@@ -24000,5 +24000,13 @@
   "c92bbabf1eecd3d7": "Beitrittsanfragen für T3 Connect",
   "af82430ae1f4707a": "Benachrichtigen, wenn eine Maschine beitreten möchte. Wenn du die Benachrichtigung schließt oder die Anfrage ablehnst, erhältst du 24 Stunden lang keine neuen Benachrichtigungen.",
   "01a419e11bbdf6df": "Maschine hinzufügen",
-  "db97f5806fa2df30": "Gemeldeter Name"
+  "db97f5806fa2df30": "Gemeldeter Name",
+  "eaee84d879ad3123": "Commit-Nachricht bearbeiten…",
+  "2e463c1f880b8d56": "Commit-Nachricht",
+  "628db5ee2c9d1bcf": "Auto-Merge schreibt diese Nachricht, wenn die Checks bestehen.",
+  "31afeb65bfe3c1e7": "Der Merge schreibt diese Nachricht anstelle der Standardnachricht des Hosts.",
+  "ad53132a711e68f4": "Standardnachricht wird geladen…",
+  "eb5f7449624b4e5e": "Seit dem Öffnen dieser Seite sind neue Commits eingegangen. Aktualisiere, um sie zu prüfen.",
+  "2a40bf07ff456445": "Titel",
+  "f4af8a836f23d4ff": "Erweiterte Beschreibung"
 }

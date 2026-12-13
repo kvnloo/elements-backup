@@ -23929,5 +23929,13 @@
   "c92bbabf1eecd3d7": "Solicitudes de acceso a T3 Connect",
   "af82430ae1f4707a": "Recibe una notificación cuando una máquina solicite unirse. Si descartas la notificación o rechazas la solicitud, se silenciarán las notificaciones durante 24 horas.",
   "01a419e11bbdf6df": "Añadir máquina",
-  "db97f5806fa2df30": "Nombre declarado"
+  "db97f5806fa2df30": "Nombre declarado",
+  "eaee84d879ad3123": "Editar mensaje de commit…",
+  "2e463c1f880b8d56": "Mensaje de commit",
+  "628db5ee2c9d1bcf": "La fusión automática escribe este mensaje cuando pasen las comprobaciones.",
+  "31afeb65bfe3c1e7": "La fusión escribe este mensaje en lugar del predeterminado del host.",
+  "ad53132a711e68f4": "Cargando el mensaje predeterminado…",
+  "eb5f7449624b4e5e": "Llegaron commits nuevos desde que abriste esta página. Actualiza para revisarlos.",
+  "2a40bf07ff456445": "Título",
+  "f4af8a836f23d4ff": "Descripción extendida"
 }

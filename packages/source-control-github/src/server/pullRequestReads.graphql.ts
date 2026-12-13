@@ -1932,6 +1932,8 @@ export const PullRequestMergeMessageRepositoryPullRequestPullRequest = Schema.St
   isMergeQueueEnabled: Schema.Boolean,
   /** Identifies the oid of the head ref associated with the pull request, even if the ref has been deleted. */
   headRefOid: Shared.GitObjectID,
+  /** The merge headline text for the viewer and method. */
+  viewerMergeHeadlineText: Schema.String,
   /** The merge body text for the viewer and method. */
   viewerMergeBodyText: Schema.String
 })
@@ -1954,7 +1956,7 @@ export const PullRequestMergeMessage = GraphQL.query("PullRequestMergeMessage", 
       { name: "method", body: "PullRequestMergeMethod!" }
     ],
     selections: [
-      { name: "repository", body: ["(owner:$", "owner", " name:$", "name", "){pullRequest(number:$", "number", "){isMergeQueueEnabled headRefOid viewerMergeBodyText(mergeType:$", "method", ")}}"] }
+      { name: "repository", body: ["(owner:$", "owner", " name:$", "name", "){pullRequest(number:$", "number", "){isMergeQueueEnabled headRefOid viewerMergeHeadlineText(mergeType:$", "method", ")viewerMergeBodyText(mergeType:$", "method", ")}}"] }
     ],
     fragments: []
   },
