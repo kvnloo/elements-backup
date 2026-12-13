@@ -985,7 +985,7 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
           { name: "lint", status: "pending", description: null, url: null, required: true },
         ];
         let headSha = "aaaaaaaaaa";
-        let fingerprints = 0;
+        let status = "pending";
         const events = yield* Queue.unbounded<void>();
         const following = yield* Deferred.make<void>();
         const detailReads = yield* Queue.unbounded<void>();
@@ -1017,9 +1017,7 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
                 reviewThreads: [],
                 commits: [],
               }),
-            // A fresh fingerprint every time, so every pass reads the detail.
-            watchFingerprint: () =>
-              Effect.sync(() => ({ status: String(++fingerprints), remarks: "" })),
+            watchFingerprint: () => Effect.succeed({ status, remarks: "", checksTruncated: true }),
             invalidate: () => Effect.void,
             changes: () =>
               Effect.gen(function* () {
@@ -1066,13 +1064,20 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
         assert.deepEqual(feedStreamLanes, [true, true]);
         yield* Queue.take(detailReads);
 
-        checks = [
-          { name: "lint", status: "failure", description: null, url: null, required: true },
-        ];
+        const run = "https://github.com/pingdotgg/t3code/actions/runs/123";
+        const lint = {
+          name: "lint",
+          status: "failure" as const,
+          description: null,
+          required: true,
+        };
+        checks = [{ ...lint, url: `${run}/job/7` }];
+        status = "failed";
         yield* Queue.offer(events, undefined);
         // The clock never moves, so no sweep can be the one that reads the failure.
         yield* Queue.take(detailReads);
-        // Nothing new: this read must compare against the watch the last one recorded.
+        // Another change forces a read, but the watch already knows about the failure.
+        status = "failed and another check passed";
         yield* Queue.offer(events, undefined);
         yield* Queue.take(detailReads);
         // A sweep waits for the change read in flight.
@@ -1081,6 +1086,14 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
         const woken = yield* wakes;
         assert.lengthOf(woken, 1);
         assert.include(woken[0]!.notification?.summary ?? "", "failed");
+
+        // A failed retry outside the first page leaves the fingerprint unchanged.
+        checks = [{ ...lint, url: `${run}/job/8` }];
+        yield* TestClock.adjust("12 minutes");
+        yield* reactor.sweep;
+        yield* worker.drain();
+        assert.equal(yield* Queue.size(detailReads), 1);
+        assert.lengthOf(yield* wakes, 2);
 
         // The push triggers an immediate read, but the host still serves the previous
         // commit and now reports its checks passing.
@@ -1107,7 +1120,7 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
           (thread) => thread?.pullRequests?.[0]?.watch,
         );
         assert.isUndefined((yield* watch)?.checksPending);
-        assert.lengthOf(yield* wakes, 1);
+        assert.lengthOf(yield* wakes, 2);
 
         headSha = "bbbbbbbbbb";
         checks = [
