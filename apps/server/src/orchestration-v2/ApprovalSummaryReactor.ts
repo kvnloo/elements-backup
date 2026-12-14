@@ -52,7 +52,7 @@ const make = Effect.gen(function* () {
   type InFlightEntry = { readonly threadId: ThreadId; fiber?: Fiber.Fiber<void, never> };
   const inFlight = new Map<string, InFlightEntry>();
   const attempted = new Map<string, string>();
-  const activeRuns = yield* FiberSet.make<void, never>();
+  const runSets = new Set<FiberSet.FiberSet<void, never>>();
 
   const cancel = (key: string) => {
     const entry = inFlight.get(key);
@@ -82,7 +82,7 @@ const make = Effect.gen(function* () {
   const schedule = Effect.fn("ApprovalSummaryReactor.schedule")(function* (
     threadId: ThreadId,
     item: ApprovalRequestTurnItem,
-    scope: Scope.Scope,
+    runs: FiberSet.FiberSet<void, never>,
   ): Effect.fn.Return<void> {
     const key = `${threadId}:${item.requestId}`;
     if (
@@ -104,18 +104,18 @@ const make = Effect.gen(function* () {
       if (oldest !== undefined) attempted.delete(oldest);
     }
     attempted.set(key, contentKey);
-    // Register before the forked fiber starts so cancellation and drain always observe it.
+    // FiberSet.run with startImmediately: false forks and registers synchronously before the child can start.
     const entry: InFlightEntry = { threadId };
     inFlight.set(key, entry);
-    const fiber = yield* summarize(threadId, item, contentKey, entry, scope).pipe(
-      Effect.ensuring(
-        Effect.sync(() => {
-          if (inFlight.get(key) === entry) inFlight.delete(key);
-        }),
+    const fiber = yield* FiberSet.run(runs, { startImmediately: false })(
+      summarize(threadId, item, contentKey, entry, runs).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            if (inFlight.get(key) === entry) inFlight.delete(key);
+          }),
+        ),
       ),
-      Effect.forkIn(scope),
     );
-    FiberSet.addUnsafe(activeRuns, fiber);
     if (inFlight.get(key) === entry) {
       entry.fiber = fiber;
     } else if (fiber.pollUnsafe() === undefined) {
@@ -129,7 +129,7 @@ const make = Effect.gen(function* () {
       item: ApprovalRequestTurnItem,
       contentKey: string,
       entry: InFlightEntry,
-      scope: Scope.Scope,
+      runs: FiberSet.FiberSet<void, never>,
     ) {
       const thread = yield* projections.findThread(threadId);
       if (thread === null || thread.deletedAt !== null) return;
@@ -178,7 +178,7 @@ const make = Effect.gen(function* () {
       if (approvalContentKey(current) !== contentKey) {
         // Detach this run first so schedule's cancel(key) does not interrupt the active fiber before spawning the replacement.
         if (inFlight.get(key) === entry) inFlight.delete(key);
-        yield* schedule(threadId, current, scope);
+        yield* schedule(threadId, current, runs);
         return;
       }
 
@@ -210,7 +210,7 @@ const make = Effect.gen(function* () {
           approvalContentKey(latest) !== contentKey
         ) {
           if (inFlight.get(key) === entry) inFlight.delete(key);
-          yield* schedule(threadId, latest, scope);
+          yield* schedule(threadId, latest, runs);
         }
       }
     },
@@ -231,12 +231,18 @@ const make = Effect.gen(function* () {
   const start: ApprovalSummaryReactor["Service"]["start"] = Effect.fn(
     "ApprovalSummaryReactor.start",
   )(function* () {
-    const scope = yield* Effect.scope;
+    const runs = yield* FiberSet.make<void, never>();
+    runSets.add(runs);
+    yield* Effect.addFinalizer(() =>
+      Effect.sync(() => {
+        runSets.delete(runs);
+      }),
+    );
     yield* forkParked(
       Stream.runForEach(engine.streamDomainEvents, (event) =>
         Effect.gen(function* () {
           if (event.type === "turn-item.updated" && event.payload.type === "approval_request") {
-            yield* schedule(event.threadId, event.payload, scope);
+            yield* schedule(event.threadId, event.payload, runs);
             return;
           }
           if (event.type === "runtime-request.updated" && event.payload.status !== "pending") {
@@ -257,7 +263,9 @@ const make = Effect.gen(function* () {
 
   return ApprovalSummaryReactor.of({
     start,
-    drain: FiberSet.awaitEmpty(activeRuns),
+    drain: Effect.suspend(() =>
+      Effect.forEach(Array.from(runSets), FiberSet.awaitEmpty, { discard: true }),
+    ),
   });
 });
 
