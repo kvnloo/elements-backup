@@ -10,6 +10,7 @@ import {
   type ThreadId,
   type ThreadPullRequestLink,
 } from "@t3tools/contracts";
+import { groupReturnAt, needsGroupOrigin, shellGroupAnchors } from "@t3tools/shared/threadSort";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Clock from "effect/Clock";
@@ -120,6 +121,152 @@ export const EMPTY_SHELL_STATE: EnvironmentShellState = {
   generation: 0,
   removedAt: EMPTY_REMOVALS,
 };
+
+function reconcileGroupOrigins(
+  previous: OrchestrationV2ShellSnapshot,
+  next: OrchestrationV2ShellSnapshot,
+  deltas: readonly ShellStreamEvent[],
+  pendingLinks: Set<OrchestrationV2ThreadShell>,
+) {
+  if (previous.threads === next.threads) return next;
+  const mayChangeGroup = deltas.some(
+    (delta) =>
+      delta.kind === "thread.updated" ||
+      delta.kind === "thread.removed" ||
+      (delta.kind === "thread.patched" &&
+        (delta.location !== "active" ||
+          delta.patch.group !== undefined ||
+          delta.patch.activeOrderKey !== undefined ||
+          delta.patch.activeOrderAt !== undefined ||
+          delta.patch.unsettledAt !== undefined ||
+          delta.patch.status === "rolled_back" ||
+          delta.patch.latestRunCompletedAt !== undefined ||
+          delta.patch.latestRunRequestedAt !== undefined ||
+          delta.patch.settledOverride !== undefined)),
+  );
+  if (!mayChangeGroup) return next;
+  const omitted = previous.olderSettled?.groupIds;
+  // A membership or settlement change can move a gap between two different
+  // active rows. Only a snapshot sees the members hidden inside that gap.
+  if (omitted === null || omitted?.length) {
+    const paged = (row: OrchestrationV2ThreadShell) =>
+      row.group && (omitted === null || omitted.includes(row.group.id));
+    const remaining = new Map(previous.threads.filter(paged).map((row) => [row.id, row]));
+    for (const row of next.threads) {
+      if (!paged(row)) continue;
+      const old = remaining.get(row.id);
+      if (
+        !old ||
+        old.group?.id !== row.group?.id ||
+        old.settledOverride !== row.settledOverride ||
+        (row.settledOverride === "settled" &&
+          (old.activeOrderKey !== row.activeOrderKey ||
+            old.activeOrderAt?.epochMilliseconds !== row.activeOrderAt?.epochMilliseconds ||
+            old.unsettledAt?.epochMilliseconds !== row.unsettledAt?.epochMilliseconds))
+      )
+        return null;
+      remaining.delete(row.id);
+    }
+    if (remaining.size) return null;
+  }
+  const before = shellGroupAnchors(previous.threads);
+  const recovered = new Map<ThreadId, OrchestrationV2ThreadShell>();
+  for (const [id, { first, second, unsettled, arranged }] of shellGroupAnchors(next.threads)) {
+    if (!unsettled) continue;
+    const old = before.get(id);
+    const changed = !old?.unsettled || old.first.id !== first.id || old.second?.id !== second?.id;
+    // A paged-out member can become one of the first two when a group reopens or loses one.
+    if (
+      ((changed && (!old?.unsettled || old.second)) || (arranged && !old?.arranged)) &&
+      (omitted === null || omitted?.includes(id))
+    )
+      return null;
+    if (!second) {
+      if (first.groupOrigin) {
+        const { groupOrigin: _origin, ...single } = first;
+        recovered.set(first.id, single);
+      }
+      continue;
+    }
+    const formedAt = DateTime.toEpochMillis(second.createdAt);
+    if (first.groupOrigin?.formedAt === formedAt) {
+      const anchor = first.groupOrigin.secondThreadId;
+      if (anchor === second.id || (anchor === undefined && !changed)) continue;
+      return null;
+    }
+    // Separate creations in one millisecond can straddle a run completion.
+    if (
+      old?.second &&
+      old.second.id !== second.id &&
+      DateTime.toEpochMillis(old.second.createdAt) === formedAt
+    )
+      return null;
+    // The server includes queue changes, requests and completions in the formation millisecond.
+    // Resolve that boundary there, even when the changes arrive in separate batches.
+    const atFormation = (time: DateTime.Utc | null | undefined) =>
+      time != null && DateTime.toEpochMillis(time) === formedAt;
+    if (
+      (atFormation(first.updatedAt) && (changed || first.latestRunId !== old.first.latestRunId)) ||
+      (atFormation(first.latestRunRequestedAt) &&
+        (changed ||
+          first.latestRunId !== old.first.latestRunId ||
+          !atFormation(old.first.latestRunRequestedAt))) ||
+      (atFormation(first.latestRunCompletedAt) &&
+        (changed || !atFormation(old.first.latestRunCompletedAt)))
+    )
+      return null;
+    // A hold after formation can hide every run. A newly created second
+    // member can use the first member's shell if it hasn't changed since.
+    if (changed) {
+      if (
+        [first.updatedAt, first.latestRunRequestedAt, first.latestRunCompletedAt].some(
+          (time) => time != null && DateTime.toEpochMillis(time) > formedAt,
+        )
+      )
+        return null;
+      continue;
+    }
+    const known = old.first.groupOrigin;
+    if (known?.formedAt === formedAt) {
+      if (known.secondThreadId !== undefined && known.secondThreadId !== second.id) return null;
+      if (needsGroupOrigin(first, known)) {
+        recovered.set(first.id, { ...first, groupOrigin: known });
+      }
+      continue;
+    }
+    const requestedAt = old.first.latestRunRequestedAt
+      ? DateTime.toEpochMillis(old.first.latestRunRequestedAt)
+      : 0;
+    const completedAt = old.first.latestRunCompletedAt
+      ? DateTime.toEpochMillis(old.first.latestRunCompletedAt)
+      : 0;
+    const returnedAt = groupReturnAt(formedAt, requestedAt, completedAt);
+    if (!needsGroupOrigin(first, { formedAt, returnedAt })) continue;
+    // A new run or rollback can hide the original return even with Working off.
+    // Reuse the previous shell when it still has that run.
+    if (
+      first.status === "rolled_back" &&
+      first.latestRunRequestedAt &&
+      DateTime.toEpochMillis(first.latestRunRequestedAt) <= formedAt &&
+      (old.first.latestRunId !== first.latestRunId || !old.first.latestRunCompletedAt)
+    )
+      return null;
+    if (requestedAt > formedAt) continue;
+    recovered.set(first.id, {
+      ...first,
+      groupOrigin: { secondThreadId: second.id, formedAt, returnedAt },
+    });
+  }
+  if (!recovered.size) return next;
+  const threads = next.threads.map((row) => {
+    const replacement = recovered.get(row.id);
+    if (!replacement) return row;
+    // Only origin metadata changed. The deferred links still belong to this row.
+    if (pendingLinks.delete(row)) pendingLinks.add(replacement);
+    return replacement;
+  });
+  return { ...next, threads };
+}
 
 function shellStatusForSnapshot(
   snapshot: Option.Option<OrchestrationV2ShellSnapshot>,
@@ -319,7 +466,7 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
       : undefined;
   // Rows still waiting for their deferred pull request links, which must not be saved:
   // the cache would keep them without links until the next server refresh.
-  let pendingLinkRows: ReadonlySet<OrchestrationV2ThreadShell> = new Set();
+  let pendingLinkRows = new Set<OrchestrationV2ThreadShell>();
   const persistLatest = Effect.fn("EnvironmentShellState.persistLatest")(function* (
     flush: boolean,
   ) {
@@ -550,14 +697,18 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
     const receivedAtMs = yield* Clock.currentTimeMillis;
     const flushDeltas = () => {
       if (deltas.length > 0 && Option.isSome(next.snapshot)) {
-        const applied = applyShellStreamEventsWithStatus(next.snapshot.value, deltas);
-        if (applied.missingPatchTarget) {
+        const previous = next.snapshot.value;
+        const applied = applyShellStreamEventsWithStatus(previous, deltas);
+        const snapshot = applied.missingPatchTarget
+          ? null
+          : reconcileGroupOrigins(previous, applied.snapshot, deltas, pendingLinkRows);
+        if (!snapshot) {
           snapshotRequired = true;
           deltas = [];
           return;
         }
         const appliedSequence = applied.snapshot.snapshotSequence;
-        let sequence = next.snapshot.value.snapshotSequence;
+        let sequence = previous.snapshotSequence;
         let removedAt: Map<ThreadId, number> | undefined;
         for (const delta of deltas) {
           if (delta.sequence <= sequence || delta.sequence > appliedSequence) continue;
@@ -597,7 +748,7 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
         next = {
           ...next,
           removedAt: removedAt ?? next.removedAt,
-          snapshot: Option.some(applied.snapshot),
+          snapshot: Option.some(snapshot),
           status: waiting ? "synchronizing" : "live",
           error: Option.none(),
         };
@@ -718,13 +869,13 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
       yield* replaceActiveSubscription(null);
       nextOrigin = undefined;
       yield* Ref.set(origin, nextOrigin);
-      yield* Queue.offer(reloadRequests, undefined);
+      next = Option.getOrElse(synchronizing(next), () => next);
     } else if (receivedAuthoritativeSnapshot) {
       nextOrigin =
         identity === null ? undefined : { ...identity, snapshotAt: yield* Clock.currentTimeMillis };
       yield* Ref.set(origin, nextOrigin);
     }
-    if (next === initial) return receivedAuthoritativeSnapshot;
+    if (next === initial && !snapshotRequired) return receivedAuthoritativeSnapshot;
     if (pendingLinkIds !== undefined && Option.isSome(next.snapshot)) {
       pendingLinkRows =
         pendingLinkIds.size === 0
@@ -737,7 +888,8 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
         Option.some({ snapshot: next.snapshot.value, origin: nextOrigin }),
       );
     }
-    yield* SubscriptionRef.set(state, next);
+    if (next !== initial) yield* SubscriptionRef.set(state, next);
+    if (snapshotRequired) yield* Queue.offer(reloadRequests, undefined);
     if (next.snapshot !== initial.snapshot && Option.isSome(next.snapshot)) {
       yield* Queue.offer(persistence, next.snapshot.value);
     }
@@ -820,13 +972,11 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
   ) {
     yield* cancelActiveFill;
     if (source.loadPullRequests === undefined) return;
-    const arrivedRows = new Set(applied.threads);
     const arrivedIds = new Set(source.threads.map((thread) => thread.id));
-    pendingLinkRows = new Set(applied.threads.filter((thread) => arrivedIds.has(thread.id)));
+    const arrivedRows = new Set(applied.threads.filter((thread) => arrivedIds.has(thread.id)));
+    pendingLinkRows = arrivedRows;
     activeFill = yield* source.loadPullRequests.pipe(
-      Effect.flatMap((linksByThreadId) =>
-        writeFilledLinks(linksByThreadId, arrivedRows, arrivedIds),
-      ),
+      Effect.flatMap((linksByThreadId) => writeFilledLinks(linksByThreadId, arrivedRows)),
       Effect.forkIn(stateScope),
     );
   });
@@ -834,8 +984,8 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
     function* (
       linksByThreadId: ReadonlyMap<ThreadId, ReadonlyArray<ThreadPullRequestLink>>,
       arrivedRows: ReadonlySet<OrchestrationV2ThreadShell>,
-      arrivedIds: ReadonlySet<ThreadId>,
     ) {
+      if (pendingLinkRows !== arrivedRows) return;
       const filled = yield* SubscriptionRef.modify(
         state,
         (current): [Option.Option<OrchestrationV2ShellSnapshot>, EnvironmentShellState] => {
@@ -843,7 +993,7 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
           const snapshot = current.snapshot.value;
           let changed = false;
           const threads = snapshot.threads.map((thread) => {
-            if (!arrivedRows.has(thread) || !arrivedIds.has(thread.id)) return thread;
+            if (!arrivedRows.has(thread)) return thread;
             const links = linksByThreadId.get(thread.id);
             if (sameThreadPullRequests(thread.pullRequests, links)) return thread;
             changed = true;

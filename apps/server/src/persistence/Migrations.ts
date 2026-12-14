@@ -467,6 +467,7 @@ const migrationEntries = [
     "TimelineHistoryReadIndexes",
     () => import("./Migrations/161_TimelineHistoryReadIndexes.ts"),
   ],
+  [162, "GroupOrderHistory", () => import("./Migrations/162_GroupOrderHistory.ts")],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
@@ -475,6 +476,7 @@ export const migrationManifest = migrationEntries.map(([id, name]) => [id, name]
 // database while the rest took milliseconds. Startup screens warn before these, so tag new ones.
 const LONG_MIGRATION_IDS: ReadonlySet<number> = new Set([
   60, 62, 64, 66, 68, 69, 72, 73, 81, 82, 85, 86, 88, 92, 94, 95, 99, 130, 133, 134, 139, 149, 161,
+  162,
 ]);
 
 const makeMigrationLoader = (throughId?: number): Migrator.Loader<never> =>

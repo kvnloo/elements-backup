@@ -2751,6 +2751,19 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   latestUserMessageAt: Schema.NullOr(Schema.DateTimeUtc),
   /** Excludes wakes and agent messages that advance latestUserMessageAt through the user role. */
   latestUserAuthoredMessageAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
+  /** Keyless settled members between this row and the preceding visible group member. */
+  groupSettledSlots: Schema.optional(
+    Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1_000_000 })),
+  ),
+  /** Epoch milliseconds for a group's first thread when a newer run hides its original position. */
+  groupOrigin: Schema.optional(
+    Schema.Struct({
+      secondThreadId: Schema.optionalKey(ThreadId),
+      formedAt: Schema.Number,
+      returnedAt: Schema.Number,
+      estimated: Schema.optionalKey(Schema.Literal(true)),
+    }),
+  ),
   hasActionableProposedPlan: Schema.Boolean,
   pendingBackgroundTasks: Schema.optional(Schema.Array(OrchestrationV2PendingBackgroundTask)).pipe(
     Schema.withDecodingDefault(Effect.succeed([])),
@@ -2868,6 +2881,8 @@ export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   pinOrderKey: OrchestrationV2ThreadShell.fields.pinOrderKey,
   activeOrderKey: OrchestrationV2ThreadShell.fields.activeOrderKey,
   activeOrderAt: OrchestrationV2ThreadShell.fields.activeOrderAt,
+  groupSettledSlots: OrchestrationV2ThreadShell.fields.groupSettledSlots,
+  groupOrigin: OrchestrationV2ThreadShell.fields.groupOrigin,
   tags: OrchestrationV2ThreadShell.fields.tags,
   group: OrchestrationV2ThreadShell.fields.group,
   toolOverrides: OrchestrationV2ThreadShell.fields.toolOverrides,
@@ -2942,6 +2957,8 @@ export const OrchestrationV2OlderSettledThreads = Schema.Struct({
   before: IsoDateTime,
   asOfSequence: NonNegativeInt,
   counts: Schema.Array(OrchestrationV2OlderSettledCount),
+  /** Groups that may have omitted members. Null means the bounded list overflowed. */
+  groupIds: Schema.optionalKey(Schema.NullOr(Schema.Array(ThreadGroup.fields.id))),
 });
 export type OrchestrationV2OlderSettledThreads = typeof OrchestrationV2OlderSettledThreads.Type;
 
@@ -4089,6 +4106,22 @@ export type OrchestrationV2Command = typeof OrchestrationV2Command.Type;
 
 // Excluded from dispatchCommand so only the server can send these.
 const OrchestrationV2InternalCommand = Schema.Union([
+  Schema.Struct({
+    type: Schema.Literal("thread.group.reorder"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    groupId: ThreadGroup.fields.id,
+    orderedAt: Schema.DateTimeUtc,
+    expectedContext: Schema.Array(
+      Schema.Struct({
+        id: ThreadId,
+        activeOrderKey: Schema.NullOr(TrimmedNonEmptyString),
+        activeOrderAt: Schema.NullOr(Schema.Number),
+        unsettledAt: Schema.NullOr(Schema.Number),
+      }),
+    ),
+    positions: Schema.Array(Schema.Struct({ threadId: ThreadId, orderKey: TrimmedNonEmptyString })),
+  }),
   // The server issues this after checking the value against the run's declared schema.
   Schema.Struct({
     type: Schema.Literal("run.output.submit"),
