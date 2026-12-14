@@ -97,6 +97,7 @@ import {
   claudeMcpToolPrefix,
   MCP_APP_OUTPUT_KEY,
   mcpAppToolResourceUri,
+  mcpToolResultClosesApp,
 } from "@t3tools/shared/mcpApp";
 import { AgentScope } from "@t3tools/shared/AgentScope";
 import * as LaunchedChild from "../../process/launchedChild.ts";
@@ -10556,10 +10557,12 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             readonly output: ClaudeNativeToolOutput;
           }) {
             const { liveQuery, toolCall } = input;
+            const result = claudeMcpCallToolResult(claudeNativeToolOutputValue(input.output));
             if (
               !toolCall.toolName.startsWith("mcp__") ||
               toolCall.toolName.startsWith("mcp__t3-code__") ||
-              !claudeSupportsMcpApps(liveQuery.capabilities)
+              !claudeSupportsMcpApps(liveQuery.capabilities) ||
+              mcpToolResultClosesApp(result)
             ) {
               return undefined;
             }
