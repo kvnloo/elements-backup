@@ -104,7 +104,7 @@ const make = Effect.gen(function* () {
       if (oldest !== undefined) attempted.delete(oldest);
     }
     attempted.set(key, contentKey);
-    // Register before forking so a synchronous finish or cancellation cannot leave a stale entry.
+    // Register before the forked fiber starts so cancellation and drain always observe it.
     const entry: InFlightEntry = { threadId };
     inFlight.set(key, entry);
     const fiber = yield* summarize(threadId, item, contentKey, entry, scope).pipe(
@@ -113,7 +113,7 @@ const make = Effect.gen(function* () {
           if (inFlight.get(key) === entry) inFlight.delete(key);
         }),
       ),
-      Effect.forkIn(scope, { startImmediately: true }),
+      Effect.forkIn(scope),
     );
     FiberSet.addUnsafe(activeRuns, fiber);
     if (inFlight.get(key) === entry) {
