@@ -24,7 +24,6 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
-import * as TestClock from "effect/testing/TestClock";
 
 import * as Sqlite from "../persistence/Sqlite.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -56,7 +55,6 @@ const makeHarness = Effect.fn("makeApprovalSummaryReactorHarness")(function* (op
     input: TurnItemUnchangedInput,
     sink: EventSink.EventSinkV2["Service"],
   ) => Effect.Effect<void, EventSink.EventSinkV2Error>;
-  readonly onGetRuntimeRequest?: () => Effect.Effect<void>;
 }) {
   const domainEvents = yield* Queue.unbounded<OrchestrationV2DomainEvent>();
   const writes = yield* Queue.unbounded<{
@@ -91,17 +89,6 @@ const makeHarness = Effect.fn("makeApprovalSummaryReactorHarness")(function* (op
       }),
     })),
   ).pipe(Layer.provide(layerRealSink));
-
-  const layerWrappedProjections = Layer.effect(
-    ProjectionStore.ProjectionStoreV2,
-    Effect.map(ProjectionStore.ProjectionStoreV2, (projections) => ({
-      ...projections,
-      getRuntimeRequest: (threadId, requestId) =>
-        projections
-          .getRuntimeRequest(threadId, requestId)
-          .pipe(Effect.tap(() => options.onGetRuntimeRequest?.() ?? Effect.void)),
-    })),
-  ).pipe(Layer.provide(layerProjectionStoreBase));
 
   const orchestratorStub: Orchestrator.OrchestratorV2["Service"] = {
     resumeQueuedRuns: Effect.die("unused"),
@@ -155,7 +142,7 @@ const makeHarness = Effect.fn("makeApprovalSummaryReactorHarness")(function* (op
 
   const layerDeps = Layer.mergeAll(
     layerWrappedSink,
-    layerWrappedProjections,
+    layerProjectionStoreBase,
     layerProjectStore,
     IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layer)),
     ServerSettings.layerTest(),
@@ -335,6 +322,7 @@ describe("ApprovalSummaryReactor", () => {
         yield* Queue.offer(harness.domainEvents, seeded.itemEvent);
 
         const write = yield* Queue.take(harness.writes);
+        yield* reactor.drain;
         assert.isTrue(write.committed);
 
         const persisted = yield* projections.getTurnItem({
@@ -386,7 +374,7 @@ describe("ApprovalSummaryReactor", () => {
         yield* Queue.offer(harness.domainEvents, resolvedEvent);
 
         yield* Deferred.await(interrupted);
-        yield* TestClock.adjust(0);
+        yield* reactor.drain;
         assert.isTrue(Option.isNone(yield* Queue.poll(harness.writes)));
 
         const persisted = yield* projections.getTurnItem({
@@ -407,13 +395,10 @@ describe("ApprovalSummaryReactor", () => {
       Effect.gen(function* () {
         const started = yield* Deferred.make<void>();
         const gate = yield* Deferred.make<TextGeneration.ApprovalSummaryGenerationResult>();
-        const runtimeRequestChecked = yield* Deferred.make<void>();
 
         const harness = yield* makeHarness({
           generateApprovalSummary: () =>
             Deferred.succeed(started, undefined).pipe(Effect.andThen(Deferred.await(gate))),
-          onGetRuntimeRequest: () =>
-            Deferred.succeed(runtimeRequestChecked, undefined).pipe(Effect.asVoid),
         });
 
         yield* Effect.gen(function* () {
@@ -443,8 +428,7 @@ describe("ApprovalSummaryReactor", () => {
           });
 
           yield* Deferred.succeed(gate, { summary: "Obsolete summary" });
-          yield* Deferred.await(runtimeRequestChecked);
-          yield* TestClock.adjust(0);
+          yield* reactor.drain;
           assert.isTrue(Option.isNone(yield* Queue.poll(harness.writes)));
 
           const persisted = yield* projections.getTurnItem({
@@ -508,6 +492,7 @@ describe("ApprovalSummaryReactor", () => {
 
           yield* Deferred.await(firstInterrupted);
           const write = yield* Queue.take(harness.writes);
+          yield* reactor.drain;
           assert.isTrue(write.committed);
           assert.deepEqual(prompts, ["git status", "git push --force origin main"]);
 
@@ -577,6 +562,7 @@ describe("ApprovalSummaryReactor", () => {
           assert.isFalse(firstWrite.committed);
 
           const secondWrite = yield* Queue.take(harness.writes);
+          yield* reactor.drain;
           assert.isTrue(secondWrite.committed);
 
           const persisted = yield* projections.getTurnItem({

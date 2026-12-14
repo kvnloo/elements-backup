@@ -6,6 +6,7 @@ import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import type * as Fiber from "effect/Fiber";
+import * as FiberSet from "effect/FiberSet";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -31,7 +32,10 @@ type ApprovalRequestTurnItem = Extract<
 
 export class ApprovalSummaryReactor extends Context.Service<
   ApprovalSummaryReactor,
-  { readonly start: () => Effect.Effect<void, never, Scope.Scope> }
+  {
+    readonly start: () => Effect.Effect<void, never, Scope.Scope>;
+    readonly drain: Effect.Effect<void>;
+  }
 >()("t3/orchestration-v2/ApprovalSummaryReactor") {}
 
 const make = Effect.gen(function* () {
@@ -48,6 +52,7 @@ const make = Effect.gen(function* () {
   type InFlightEntry = { readonly threadId: ThreadId; fiber?: Fiber.Fiber<void, never> };
   const inFlight = new Map<string, InFlightEntry>();
   const attempted = new Map<string, string>();
+  const activeRuns = yield* FiberSet.make<void, never>();
 
   const cancel = (key: string) => {
     const entry = inFlight.get(key);
@@ -110,6 +115,7 @@ const make = Effect.gen(function* () {
       ),
       Effect.forkIn(scope, { startImmediately: true }),
     );
+    FiberSet.addUnsafe(activeRuns, fiber);
     if (inFlight.get(key) === entry) {
       entry.fiber = fiber;
     } else if (fiber.pollUnsafe() === undefined) {
@@ -249,7 +255,10 @@ const make = Effect.gen(function* () {
     );
   });
 
-  return ApprovalSummaryReactor.of({ start });
+  return ApprovalSummaryReactor.of({
+    start,
+    drain: FiberSet.awaitEmpty(activeRuns),
+  });
 });
 
 export const layer = Layer.effect(ApprovalSummaryReactor, make);
