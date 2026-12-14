@@ -6,10 +6,22 @@ import {
 } from "@t3tools/client-runtime/work-log/presentation";
 import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
 import { isJavaScriptReplTool } from "@t3tools/shared/toolActivity";
+import { claudeToolIcon } from "@t3tools/shared/toolActivityCopy";
 import { formatWorkspaceRelativePath } from "../../filePathDisplay";
 import type { MessageResolver } from "../../i18n/messages";
 import { type TimelineWorkEntry, type TimelineRow } from "./timelineRowContext";
 import { type WorkEntryIconName } from "./TimelineToolActivityIcon";
+
+const CLAUDE_TOOL_ICONS = {
+  agent: "bot",
+  check: "check",
+  command: "terminal",
+  eye: "eye",
+  globe: "globe",
+  message: "message-circle",
+  search: "search",
+  zap: "zap",
+} as const satisfies Record<NonNullable<ReturnType<typeof claudeToolIcon>>, WorkEntryIconName>;
 
 export function toolGroupSummaryIconName(
   kind: Extract<TimelineRow, { kind: "work-toggle" }>["summaryKind"],
@@ -187,11 +199,12 @@ export function workEntryIconName(workEntry: TimelineWorkEntry, m: M): WorkEntry
   }
   if (workEntry.itemType === "todo_list") return "list-todo";
   if (workEntry.toolSurface) return workEntry.toolSurface;
-  if (
-    workEntry.structuredPayload?.type === "dynamic_tool" &&
-    isJavaScriptReplTool(workEntry.structuredPayload.toolName)
-  )
-    return "code";
+  if (workEntry.structuredPayload?.type === "dynamic_tool") {
+    const { toolName } = workEntry.structuredPayload;
+    if (isJavaScriptReplTool(toolName)) return "code";
+    const claudeIcon = claudeToolIcon(toolName);
+    if (claudeIcon) return CLAUDE_TOOL_ICONS[claudeIcon];
+  }
   const toolPresentation = resolveWorkEntryToolPresentation(workEntry, undefined, m);
   if (toolPresentation) return toolPresentation.icon;
   const action = toolGroupAction(workEntry);
