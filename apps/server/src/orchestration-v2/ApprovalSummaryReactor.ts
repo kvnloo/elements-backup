@@ -45,11 +45,9 @@ const make = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const semaphore = yield* Semaphore.make(MAX_CONCURRENT_SUMMARIES);
 
-  const inFlight = new Map<
-    string,
-    { readonly threadId: ThreadId; fiber?: Fiber.Fiber<void, never> }
-  >();
-  const attempted = new Set<string>();
+  type InFlightEntry = { readonly threadId: ThreadId; fiber?: Fiber.Fiber<void, never> };
+  const inFlight = new Map<string, InFlightEntry>();
+  const attempted = new Map<string, string>();
 
   const cancel = (key: string) => {
     const entry = inFlight.get(key);
@@ -67,8 +65,66 @@ const make = Effect.gen(function* () {
   const hasSummarizableContent = (item: ApprovalRequestTurnItem) =>
     Boolean(item.prompt?.trim() || item.reason?.trim() || item.appName?.trim());
 
+  const approvalContentKey = (item: ApprovalRequestTurnItem) =>
+    JSON.stringify([
+      item.requestKind,
+      item.prompt ?? null,
+      item.reason ?? null,
+      item.appName ?? null,
+      item.pushHooks === undefined ? 0 : 1,
+    ]);
+
+  const schedule = Effect.fn("ApprovalSummaryReactor.schedule")(function* (
+    threadId: ThreadId,
+    item: ApprovalRequestTurnItem,
+    scope: Scope.Scope,
+  ): Effect.fn.Return<void> {
+    const key = `${threadId}:${item.requestId}`;
+    if (
+      item.status !== "waiting" ||
+      item.summary !== undefined ||
+      item.pushHooks !== undefined ||
+      !hasSummarizableContent(item)
+    ) {
+      cancel(key);
+      return;
+    }
+    const contentKey = approvalContentKey(item);
+    if (attempted.get(key) === contentKey) {
+      return;
+    }
+    cancel(key);
+    if (!attempted.has(key) && attempted.size >= MAX_ATTEMPTED_KEYS) {
+      const oldest = attempted.keys().next().value;
+      if (oldest !== undefined) attempted.delete(oldest);
+    }
+    attempted.set(key, contentKey);
+    // Register before forking so a synchronous finish or cancellation cannot leave a stale entry.
+    const entry: InFlightEntry = { threadId };
+    inFlight.set(key, entry);
+    const fiber = yield* summarize(threadId, item, contentKey, entry, scope).pipe(
+      Effect.ensuring(
+        Effect.sync(() => {
+          if (inFlight.get(key) === entry) inFlight.delete(key);
+        }),
+      ),
+      Effect.forkIn(scope, { startImmediately: true }),
+    );
+    if (inFlight.get(key) === entry) {
+      entry.fiber = fiber;
+    } else if (fiber.pollUnsafe() === undefined) {
+      fiber.interruptUnsafe();
+    }
+  });
+
   const summarize = Effect.fn("ApprovalSummaryReactor.summarize")(
-    function* (threadId: ThreadId, item: ApprovalRequestTurnItem) {
+    function* (
+      threadId: ThreadId,
+      item: ApprovalRequestTurnItem,
+      contentKey: string,
+      entry: InFlightEntry,
+      scope: Scope.Scope,
+    ) {
       const thread = yield* projections.findThread(threadId);
       if (thread === null || thread.deletedAt !== null) return;
 
@@ -106,14 +162,23 @@ const make = Effect.gen(function* () {
         current?.type !== "approval_request" ||
         current.status !== "waiting" ||
         current.summary !== undefined ||
+        current.pushHooks !== undefined ||
         (runtimeRequest !== undefined && runtimeRequest.status !== "pending")
       ) {
         return;
       }
 
+      const key = `${threadId}:${item.requestId}`;
+      if (approvalContentKey(current) !== contentKey) {
+        // Detach this run first so schedule's cancel(key) does not interrupt the active fiber before spawning the replacement.
+        if (inFlight.get(key) === entry) inFlight.delete(key);
+        yield* schedule(threadId, current, scope);
+        return;
+      }
+
       const id = yield* idAllocator.allocate.event({ threadId });
       const now = yield* DateTime.now;
-      yield* eventSink.writeIfTurnItemUnchanged({
+      const write = yield* eventSink.writeIfTurnItemUnchanged({
         expected: current,
         events: [
           {
@@ -127,6 +192,21 @@ const make = Effect.gen(function* () {
           },
         ],
       });
+      if (!write.committed) {
+        const latest = yield* projections.getTurnItem({ threadId, itemId: item.id });
+        const latestRuntimeRequest = yield* projections.getRuntimeRequest(threadId, item.requestId);
+        if (
+          latest?.type === "approval_request" &&
+          latest.status === "waiting" &&
+          latest.summary === undefined &&
+          latest.pushHooks === undefined &&
+          (latestRuntimeRequest === undefined || latestRuntimeRequest.status === "pending") &&
+          approvalContentKey(latest) !== contentKey
+        ) {
+          if (inFlight.get(key) === entry) inFlight.delete(key);
+          yield* schedule(threadId, latest, scope);
+        }
+      }
     },
     (effect, threadId, item) =>
       effect.pipe(
@@ -150,43 +230,7 @@ const make = Effect.gen(function* () {
       Stream.runForEach(engine.streamDomainEvents, (event) =>
         Effect.gen(function* () {
           if (event.type === "turn-item.updated" && event.payload.type === "approval_request") {
-            const item = event.payload;
-            const key = `${event.threadId}:${item.requestId}`;
-            if (item.status !== "waiting") {
-              cancel(key);
-              return;
-            }
-            if (
-              item.summary !== undefined ||
-              item.pushHooks !== undefined ||
-              !hasSummarizableContent(item) ||
-              attempted.has(key)
-            ) {
-              return;
-            }
-            if (attempted.size >= MAX_ATTEMPTED_KEYS) {
-              const oldest = attempted.values().next().value;
-              if (oldest !== undefined) attempted.delete(oldest);
-            }
-            attempted.add(key);
-            // Register before forking so a synchronous finish or cancellation cannot leave a stale entry.
-            const entry: { readonly threadId: ThreadId; fiber?: Fiber.Fiber<void, never> } = {
-              threadId: event.threadId,
-            };
-            inFlight.set(key, entry);
-            const fiber = yield* summarize(event.threadId, item).pipe(
-              Effect.ensuring(
-                Effect.sync(() => {
-                  if (inFlight.get(key) === entry) inFlight.delete(key);
-                }),
-              ),
-              Effect.forkIn(scope, { startImmediately: true }),
-            );
-            if (inFlight.get(key) === entry) {
-              entry.fiber = fiber;
-            } else if (fiber.pollUnsafe() === undefined) {
-              fiber.interruptUnsafe();
-            }
+            yield* schedule(event.threadId, event.payload, scope);
             return;
           }
           if (event.type === "runtime-request.updated" && event.payload.status !== "pending") {

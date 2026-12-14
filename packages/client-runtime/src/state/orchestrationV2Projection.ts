@@ -485,8 +485,13 @@ export function applyOrchestrationV2ProjectionEvent(
       if (
         payload.type === "approval_request" &&
         payload.summary === undefined &&
+        payload.pushHooks === undefined &&
         previous?.type === "approval_request" &&
-        previous.summary !== undefined
+        previous.summary !== undefined &&
+        payload.requestKind === previous.requestKind &&
+        payload.prompt === previous.prompt &&
+        payload.reason === previous.reason &&
+        payload.appName === previous.appName
       ) {
         payload = { ...payload, summary: previous.summary };
       }
