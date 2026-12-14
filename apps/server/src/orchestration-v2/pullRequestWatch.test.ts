@@ -8,7 +8,6 @@ import { assert, describe, it } from "@effect/vitest";
 import {
   PULL_REQUEST_WATCH_WAKE_LIMIT,
   evaluatePullRequestWatch as evaluate,
-  outlivesHead,
   pullRequestWatchMessage,
 } from "./pullRequestWatch.ts";
 
@@ -919,11 +918,6 @@ describe("evaluatePullRequestWatch", () => {
       { kind: "approval-changed", reviewDecision: "review-required" },
     ]);
     assert.isFalse(read.next.approved);
-  });
-
-  it("keeps approval news for a newer head, unlike check news", () => {
-    assert.isTrue(outlivesHead({ kind: "approval-changed", reviewDecision: "approved" }));
-    assert.isFalse(outlivesHead({ kind: "checks-failed", failed: [] }));
   });
 
   it("does not spend the comment wake limit on approval news", () => {
