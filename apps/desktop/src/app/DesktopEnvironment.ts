@@ -19,6 +19,7 @@ import { isNightlyDesktopVersion } from "../updates/updateChannels.ts";
 import type { OtlpProtocol } from "@t3tools/shared/observability";
 
 export interface MakeDesktopEnvironmentInput {
+  readonly windowsRelease?: string;
   readonly linuxWindowGlass?: boolean;
   readonly dirname: string;
   readonly homeDirectory: string;
@@ -191,7 +192,9 @@ const make = Effect.fn("desktop.environment.make")(function* (
     path,
     supportsWindowGlass:
       input.platform === "darwin" ||
-      (input.platform === "linux" && input.linuxWindowGlass === true),
+      (input.platform === "linux" && input.linuxWindowGlass === true) ||
+      // DWM system backdrops require Windows 11 22H2 (build 22621).
+      (input.platform === "win32" && Number(input.windowsRelease?.split(".")[2]) >= 22621),
     dirname: input.dirname,
     platform: input.platform,
     processArch: input.processArch,
