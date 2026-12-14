@@ -56,7 +56,7 @@ import { PanelTabCloseButton } from "~/components/ui/panel-tab-close-button";
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
 import { readTextFromClipboard, writeTextToClipboard } from "~/hooks/useCopyToClipboard";
 import { isElectron } from "~/env";
-import { cn, isMacPlatform } from "~/lib/utils";
+import { cn, supportsWindowGlass } from "~/lib/utils";
 import { type TerminalContextSelection } from "~/lib/terminalContext";
 import {
   GhosttyTerminalSurface,
@@ -798,7 +798,7 @@ function TerminalSessionViewport({
       const setupFont = terminalFontRef.current;
       const terminalOptions = withLiveVisibility(visibleRef, {
         theme: terminalThemeFromApp(mount),
-        useCssBackground: isElectron && isMacPlatform(navigator.platform),
+        useCssBackground: isElectron && supportsWindowGlass(navigator.platform),
         font: terminalFontOptions(setupFont.family, setupFont.size),
         onData: (data) => handleData(data),
         onBinary: (data) =>
