@@ -51,6 +51,7 @@ import { isTerminalRunStatus } from "./ThreadManagementService.ts";
 import {
   combinePullRequestWatchWakes,
   evaluatePullRequestWatch,
+  outlivesHead,
   PULL_REQUEST_WATCH_NO_CHECKS_MS,
   pullRequestWatchEndMessage,
   pullRequestWatchMessage,
@@ -793,7 +794,7 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
             headSha: report.next.headSha,
             report,
           }),
-          includesRemarks: report.changes.some((change) => change.kind === "remarks"),
+          includesRemarks: report.changes.some(outlivesHead),
         };
         // An ending watch keeps what this pass saw, so watching again starts from it.
         return hold(
