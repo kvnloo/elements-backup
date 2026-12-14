@@ -908,7 +908,7 @@ function poolKey(driver: ServerProvider["driver"], window: ServerProviderUsageWi
 
 function poolMember(account: LimitAccount, reported: ServerProviderUsageWindow, now: number) {
   const spentWeekly =
-    reported.kind === "session"
+    !account.httpQuotaKey && reported.kind === "session"
       ? account.limits.windows.find(
           (window) =>
             window.usedPercent >= 100 &&
