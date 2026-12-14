@@ -1,3 +1,4 @@
+import type { PendingSubagentRequest } from "@t3tools/shared/threadChildRequests";
 import {
   backgroundWorkHoldsCompletion,
   backgroundWorkNeedsUserAction,
@@ -249,6 +250,7 @@ export interface EnvironmentThreadShell {
   readonly pinOrderKey: string | null;
   readonly activeOrderKey: string | null;
   readonly activeOrderAt?: string | null;
+  readonly groupOrigin?: OrchestrationV2ThreadShell["groupOrigin"];
   readonly group?: OrchestrationV2ThreadShell["group"];
   readonly pullRequests: ReadonlyArray<import("@t3tools/contracts").ThreadPullRequestLink>;
   readonly linkedPullRequest?: ThreadLinkedPullRequest | null;
@@ -328,7 +330,7 @@ export function scopeProject(
   return { ...project, environmentId };
 }
 
-export type PendingSubagentRequest = "approval" | "user_input";
+export type { PendingSubagentRequest } from "@t3tools/shared/threadChildRequests";
 
 export function presentThreadShell(
   environmentId: EnvironmentId,
@@ -436,6 +438,7 @@ export function presentThreadShell(
     autoSettleDisabledAt: nullableIso(thread.autoSettleDisabledAt ?? null),
     pinOrderKey: thread.pinOrderKey ?? null,
     activeOrderKey: thread.activeOrderKey ?? null,
+    ...(thread.groupOrigin && { groupOrigin: thread.groupOrigin }),
     ...(thread.activeOrderAt === undefined
       ? {}
       : { activeOrderAt: nullableIso(thread.activeOrderAt) }),
