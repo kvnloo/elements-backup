@@ -207,7 +207,7 @@ import { DEFAULT_INTERACTION_MODE, type ChatMessage } from "../types";
 import { buildThreadRouteParams } from "../threadRoutes";
 import { isCommandPaletteOpen } from "../commandPaletteBus";
 import { useTheme } from "../hooks/useTheme";
-import { copyActiveReference } from "../lib/copyThreadReference";
+import { copyActiveReference, threadLinkCopyTarget } from "../lib/copyThreadReference";
 import { subscribeSnapShotComposerFocus } from "../lib/desktopSnapShot";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { FileMetadataThreadProvider } from "../hooks/FileMetadataThreadProvider";
@@ -2834,8 +2834,13 @@ export default function ChatView(props: ChatViewProps) {
             linkedPullRequestUrl: linkedThreadPullRequest?.url ?? null,
           },
   });
-  const copyActiveThreadReference = () => {
-    const target = readActiveThreadReferenceCopyTarget();
+  const copyActiveThreadReference = (command: "thread.copyReference" | "thread.copyLink") => {
+    const target =
+      command === "thread.copyReference"
+        ? readActiveThreadReferenceCopyTarget()
+        : activeThreadRef && isServerThread
+          ? threadLinkCopyTarget(activeThreadRef, activeThread?.title ?? "", messages)
+          : null;
     if (target === null) return;
     void copyActiveReference(target, { notifySuccess: true });
   };
@@ -3292,7 +3297,10 @@ export default function ChatView(props: ChatViewProps) {
         if (!event.repeat) closeActiveRightPanelSurfaceStable();
       },
       "thread.copyReference": ({ event }) => {
-        if (!event.repeat) copyActiveThreadReference();
+        if (!event.repeat) copyActiveThreadReference("thread.copyReference");
+      },
+      "thread.copyLink": ({ event }) => {
+        if (!event.repeat) copyActiveThreadReference("thread.copyLink");
       },
       "chat.find": () => {
         if (!isServerThread || serverConfig?.threadFind !== true || activeThreadKey === null)
@@ -3358,8 +3366,11 @@ export default function ChatView(props: ChatViewProps) {
       if (action === "rightPanel.toggle") toggleRightPanelStable();
       else if (action === "rightPanel.toggleMaximized") toggleRightPanelMaximizedStable();
       else if (action === "rightPanel.close") closeActiveRightPanelSurfaceStable();
-      else if (action === "thread.copyReference" && !isCommandPaletteOpen()) {
-        copyActiveThreadReferenceStable();
+      else if (
+        (action === "thread.copyReference" || action === "thread.copyLink") &&
+        !isCommandPaletteOpen()
+      ) {
+        copyActiveThreadReferenceStable(action);
       }
     });
   }, [

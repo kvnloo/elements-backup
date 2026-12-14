@@ -42,6 +42,7 @@ const SIDE_CHAT_PANE_COMMANDS: ReadonlySet<KeybindingCommand> = new Set([
 const SIDE_CHAT_OWN_COMMANDS: ReadonlySet<KeybindingCommand> = new Set([
   "chat.find",
   "thread.copyReference",
+  "thread.copyLink",
   "thread.steerQueuedMessage",
   "thread.editQueuedMessage",
 ]);
