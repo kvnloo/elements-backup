@@ -15198,7 +15198,8 @@
   "32f0cde520fa2f89": "Otwórz automatyzację",
   "0bf62ec4a057e34d": "Nie udało się zalogować",
   "15d45dd7233c7259": ["Zaloguj się przez ", ["provider"]],
-  "fd27e9e34cf48e82": "Zaloguj się przez e-mail lub klucz dostępu",
+  "15e49da9f2572c30": "Zaloguj się poniżej, aby w pełni korzystać z aplikacji",
+  "ac1c9d60f51adb0b": "Zaloguj się przez e-mail",
   "47707c446d5d4f6b": "Pomiń na razie",
   "32597d36fc24d5f2": "Spróbuj ponownie lub pomiń na razie."
 }

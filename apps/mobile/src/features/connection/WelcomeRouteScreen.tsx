@@ -2,21 +2,21 @@ import { useAuth, useClerk, useSSO } from "@clerk/expo";
 import { useAtomValue } from "@effect/atom-react";
 import { useIsFocused, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { Image } from "expo-image";
 import * as Linking from "expo-linking";
 import { useGT } from "gt-react-native";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Pressable, StatusBar, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { T3_CODE_BRAND_MARK_SOURCE } from "../../components/brandAssets";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import * as Dialog from "../../components/ui/Dialog";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
-import { WelcomeIntro } from "../../components/ui/WelcomeIntro";
 import { useControlTheme } from "../../components/ui/useControlTheme";
 import { environmentCatalog } from "../../connection/catalog";
-import { releaseLaunchSplashForWelcome } from "../../lib/launch-splash";
 import { resetRootStack } from "../../lib/root-stack-reset";
 import { AuthProviderIcon, type AuthOAuthProvider } from "../cloud/AuthProviderIcons";
 
@@ -119,15 +119,6 @@ export function WelcomeRouteScreen() {
   );
   const providers = isLoaded ? enabledOAuthProviders(clerk) : OAUTH_PROVIDERS;
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- React mounts Welcome before iOS presents it; hiding the launch splash before then shows what is under it.
-  useEffect(
-    () =>
-      navigation.addListener("transitionEnd", (event) => {
-        if (!event.data.closing) releaseLaunchSplashForWelcome();
-      }),
-    [navigation],
-  );
-
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Clerk and pairing finish outside this screen. Leave any link or subsequent setup sheet in control.
   useEffect(() => {
     if (focused) {
@@ -192,93 +183,124 @@ export function WelcomeRouteScreen() {
           paddingRight: insets.right,
         }}
       >
-        <WelcomeIntro contentHeight={340}>
-          <Text
-            accessibilityRole="header"
-            className="text-center font-t3-bold"
-            style={{ fontSize: 32, lineHeight: 39, letterSpacing: -1.25, color: colors.foreground }}
-          >
-            {gt`Welcome to ${{ product: "T3 Code" }}`}
-          </Text>
-          <Text
-            className="mt-2.5 max-w-[260px] text-center"
-            style={{ fontSize: 16, lineHeight: 23, color: colors.muted }}
-          >
-            {gt`Sign in once to connect to all your computers.`}
-          </Text>
-          <View className="mt-7 w-full gap-2.5">
-            <View className="w-full flex-row gap-2.5">
+        <View className="w-full max-w-[432px] px-6">
+          <Image
+            source={T3_CODE_BRAND_MARK_SOURCE}
+            accessibilityIgnoresInvertColors
+            style={{ width: 56, height: 56, borderRadius: 14, marginBottom: 20 }}
+          />
+          <View className="w-full">
+            <Text
+              accessibilityRole="header"
+              className="font-t3-semibold"
+              style={{
+                fontSize: 30,
+                lineHeight: 36,
+                letterSpacing: -0.9,
+                color: colors.foreground,
+              }}
+            >
+              {gt`Welcome to ${{ product: "T3 Code" }}`}
+            </Text>
+            <Text className="mt-2" style={{ fontSize: 15, lineHeight: 21, color: colors.muted }}>
+              {gt`Sign in below for the best experience`}
+            </Text>
+            <View className="mt-6 w-full gap-2">
               {providers.map((provider) => {
                 const label = gt`Sign in with ${{ provider: provider.label }}`;
                 const loading = busyProvider === provider.id;
-                const disabled = !isLoaded || busyProvider !== null;
                 return (
-                  <Pressable
+                  <SignInRow
                     key={provider.id}
-                    accessibilityRole="button"
-                    accessibilityLabel={label}
-                    accessibilityState={{ disabled, busy: loading }}
-                    disabled={disabled}
+                    label={label}
+                    colors={colors}
+                    loading={loading}
+                    disabled={!isLoaded || busyProvider !== null}
                     onPress={() => void handleOAuth(provider)}
-                    className="min-h-[54px] flex-1 items-center justify-center rounded-[16px] border px-3 py-3 disabled:opacity-50"
-                    style={({ pressed }) => ({
-                      backgroundColor: pressed ? colors.buttonPressedBg : colors.buttonBg,
-                      borderColor: colors.buttonBorder,
-                    })}
-                  >
-                    {loading ? (
-                      <AppActivityIndicator color={colors.foreground} size="small" />
-                    ) : (
+                    icon={
                       <AuthProviderIcon
                         provider={provider.id}
-                        size={22}
+                        size={18}
                         color={colors.foreground}
                       />
-                    )}
-                  </Pressable>
+                    }
+                  />
                 );
               })}
+              <SignInRow
+                label={gt`Sign in with email`}
+                colors={colors}
+                loading={false}
+                disabled={busyProvider !== null}
+                onPress={openFallbackAuth}
+                icon={
+                  <SymbolView
+                    name="envelope"
+                    size={17}
+                    tintColor={colors.foreground}
+                    type="monochrome"
+                  />
+                }
+              />
             </View>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={gt`Sign in with email or passkey`}
-              disabled={busyProvider !== null}
-              onPress={openFallbackAuth}
-              className="min-h-[52px] w-full flex-row items-center justify-center gap-2.5 rounded-[16px] border px-4 py-3 disabled:opacity-50"
-              style={({ pressed }) => ({
-                backgroundColor: pressed ? colors.buttonPressedBg : colors.buttonBg,
-                borderColor: colors.buttonBorder,
-              })}
+              accessibilityLabel={skip}
+              onPress={skipSignIn}
+              className="mt-2 min-h-[44px] items-center justify-center self-center px-3 active:opacity-70"
             >
-              <SymbolView
-                name="envelope.badge"
-                size={17}
-                tintColor={colors.foreground}
-                type="monochrome"
-              />
               <Text
-                className="shrink text-center font-t3-medium"
-                style={{ fontSize: 16, color: colors.foreground }}
+                className="underline"
+                style={{ fontSize: 15, color: colors.muted, textDecorationColor: colors.underline }}
               >
-                {gt`Sign in with email or passkey`}
+                {skip}
               </Text>
             </Pressable>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={skip}
-            onPress={skipSignIn}
-            className="mt-2 min-h-[48px] w-full items-center justify-center px-4 py-3 active:opacity-70"
-          >
-            <Text
-              className="text-center underline"
-              style={{ fontSize: 15, color: colors.muted, textDecorationColor: colors.underline }}
-            >
-              {skip}
-            </Text>
-          </Pressable>
-        </WelcomeIntro>
+        </View>
       </ScreenScrollView>
     </View>
+  );
+}
+
+function SignInRow({
+  label,
+  icon,
+  colors,
+  loading,
+  disabled,
+  onPress,
+}: {
+  readonly label: string;
+  readonly icon: ReactNode;
+  readonly colors: (typeof palettes)[keyof typeof palettes];
+  readonly loading: boolean;
+  readonly disabled: boolean;
+  readonly onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled, busy: loading }}
+      disabled={disabled}
+      onPress={onPress}
+      className="min-h-[50px] w-full flex-row items-center gap-3 rounded-[12px] border px-4 disabled:opacity-50"
+      style={({ pressed }) => ({
+        backgroundColor: pressed ? colors.buttonPressedBg : colors.buttonBg,
+        borderColor: colors.buttonBorder,
+      })}
+    >
+      <View className="w-5 items-center">
+        {loading ? <AppActivityIndicator color={colors.foreground} size="small" /> : icon}
+      </View>
+      <Text
+        className="flex-1 text-left font-t3-medium"
+        numberOfLines={1}
+        style={{ fontSize: 16, color: colors.foreground }}
+      >
+        {label}
+      </Text>
+    </Pressable>
   );
 }

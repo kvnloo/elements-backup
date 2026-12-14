@@ -13975,7 +13975,8 @@
   "32f0cde520fa2f89": "Öppna automatisering",
   "0bf62ec4a057e34d": "Kunde inte logga in",
   "15d45dd7233c7259": ["Logga in med ", ["provider"]],
-  "fd27e9e34cf48e82": "Logga in med e-post eller passkey",
+  "15e49da9f2572c30": "Logga in nedan för bästa upplevelse",
+  "ac1c9d60f51adb0b": "Logga in med e-post",
   "47707c446d5d4f6b": "Hoppa över nu",
   "32597d36fc24d5f2": "Försök igen eller hoppa över nu."
 }

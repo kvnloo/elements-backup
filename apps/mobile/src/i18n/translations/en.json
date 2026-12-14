@@ -13885,7 +13885,8 @@
   "32f0cde520fa2f89": "Open automation",
   "0bf62ec4a057e34d": "Could not sign in",
   "15d45dd7233c7259": ["Sign in with ", ["provider"]],
-  "fd27e9e34cf48e82": "Sign in with email or passkey",
+  "15e49da9f2572c30": "Sign in below for the best experience",
+  "ac1c9d60f51adb0b": "Sign in with email",
   "47707c446d5d4f6b": "Skip for now",
   "32597d36fc24d5f2": "Try again, or skip for now."
 }
