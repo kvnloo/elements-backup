@@ -30,12 +30,11 @@ export function isWindowsPlatform(platform: string): boolean {
 export function supportsWindowGlass(platform: string): boolean {
   return (
     isMacPlatform(platform) ||
-    (typeof window !== "undefined" && window.desktopBridge?.linuxWindowGlass === true)
+    (typeof window !== "undefined" && window.desktopBridge?.supportsWindowGlass === true)
   );
 }
 
 const NON_ASCII = /[^\x00-\x7f]/;
-
 
 export function normalizeSearchText(value: string): string {
   // ASCII is unchanged by NFKD, mark removal, and the final-sigma fold.
