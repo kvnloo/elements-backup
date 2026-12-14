@@ -199,6 +199,20 @@ describe("sortInboxThreadsByReturn", () => {
       "child",
       "other",
     ]);
+    // The replacement child was created in the same millisecond, after a completion.
+    const replacement = { ...child, id: ThreadId.make("replacement") };
+    const between = { ...other, createdAt: "2026-06-01T11:30:00.000Z" };
+    const later = {
+      ...origin,
+      latestRun: ran(14),
+      groupOrigin: {
+        secondThreadId: child.id,
+        formedAt: Date.parse(at(12)),
+        returnedAt: Date.parse(at(11)),
+      },
+    };
+    expect(order([later, between, child])).toEqual(["other", "origin", "child"]);
+    expect(order([later, between, replacement])).toEqual(["origin", "replacement", "other"]);
     const idle = { ...origin, id: ThreadId.make("idle"), latestRun: null, activeOrderKey: null };
     expect(order([idle, other, child])).toEqual(["other", "idle", "child"]);
   });

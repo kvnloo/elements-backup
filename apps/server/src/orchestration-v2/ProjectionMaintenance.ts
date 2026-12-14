@@ -78,6 +78,7 @@ export const DELETED_THREAD_CONTENT_TABLES = [
   "orchestration_v2_projection_messages",
   "orchestration_v2_projection_nodes",
   "orchestration_v2_projection_runs",
+  "orchestration_v2_projection_session_errors",
   "orchestration_v2_projection_subagents",
   "orchestration_v2_projection_context_handoffs",
   "orchestration_v2_projection_runtime_requests",

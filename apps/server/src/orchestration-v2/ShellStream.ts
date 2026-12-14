@@ -1,3 +1,4 @@
+import { retainGroupOrigin, shellGroupAnchors } from "@t3tools/shared/threadSort";
 import type {
   ApplicationStoredEvent,
   OrchestrationProjectShell,
@@ -36,7 +37,7 @@ import * as Stream from "effect/Stream";
 
 import type * as OrchestrationEventStore from "../persistence/OrchestrationEventStore.ts";
 import { bufferLatestLiveStream } from "./LiveStreamBudget.ts";
-import type { ActiveShellIndexEntry } from "./ProjectionStore.ts";
+import type { ActiveShellIndexEntry, ShellSnapshotOptions } from "./ProjectionStore.ts";
 import type { ShellChanges } from "./ShellChangeLog.ts";
 
 type ShellDelta = Extract<OrchestrationV2ShellStreamItem, { readonly sequence: number }>;
@@ -207,8 +208,15 @@ function buildActiveShellSnapshot(input: {
 }
 
 type ShellTrimRow = Pick<
-  OrchestrationV2ThreadShell,
-  "id" | "projectId" | "lineage" | "settledOverride" | "settledAt"
+  ActiveShellIndexEntry,
+  | "id"
+  | "projectId"
+  | "createdAt"
+  | "lineage"
+  | "delegatedFrom"
+  | "settledOverride"
+  | "settledAt"
+  | "group"
 > & { readonly hasRemoteTasks?: boolean };
 
 /**
@@ -216,6 +224,9 @@ type ShellTrimRow = Pick<
  * store's index, so a snapshot read only for the rows it sends trims the same way.
  */
 interface ShellTrimFacts {
+  /** Only unsettled groups require both anchors to survive trimming. */
+  readonly groupAnchors: ReadonlyMap<string, boolean>;
+  readonly omittedGroups: ReadonlySet<string>;
   readonly subagentThreadIds: Set<string>;
   /** Only the store's index knows these; shells alone leave it empty. */
   readonly remoteTaskParentIds: ReadonlySet<string>;
@@ -230,8 +241,15 @@ interface ShellTrimFacts {
 }
 
 const NEWEST_SETTLED_KEPT = 25;
+const MAX_OLDER_GROUP_IDS = 32;
+
+// Keep one extra ID to distinguish overflow from an exact fit.
+function noteOmission(groups: Set<string>, row: ShellTrimRow) {
+  if (row.group && groups.size <= MAX_OLDER_GROUP_IDS) groups.add(row.group.id);
+}
 
 function shellTrimFacts(rows: ReadonlyArray<ShellTrimRow>): ShellTrimFacts {
+  const groupAnchors = new Map<string, boolean>();
   const subagentParentIds = new Set<string>();
   const subagentThreadIds = new Set<string>();
   const remoteTaskParentIds = new Set<string>();
@@ -252,6 +270,11 @@ function shellTrimFacts(rows: ReadonlyArray<ShellTrimRow>): ShellTrimFacts {
   settledTimes.sort((left, right) => right - left);
   // With fewer than 25, the oldest one is the cut, so nothing is older.
   const olderSettledBeforeMs = settledTimes[NEWEST_SETTLED_KEPT - 1] ?? settledTimes.at(-1);
+  for (const { first, second, unsettled } of shellGroupAnchors(rows).values()) {
+    if (!second) continue;
+    groupAnchors.set(first.id, unsettled);
+    groupAnchors.set(second.id, unsettled);
+  }
   const counts = new Map<ProjectId, number>();
   const nestedSubagentAncestorIds = new Set<string>();
   for (const row of rows) {
@@ -267,6 +290,8 @@ function shellTrimFacts(rows: ReadonlyArray<ShellTrimRow>): ShellTrimFacts {
     }
   }
   return {
+    groupAnchors,
+    omittedGroups: new Set<string>(),
     subagentThreadIds,
     remoteTaskParentIds,
     nestedSubagentAncestorIds,
@@ -331,6 +356,8 @@ function omitOlderSettledShellsWith(
   },
   facts: Pick<
     ShellTrimFacts,
+    | "groupAnchors"
+    | "omittedGroups"
     | "olderSettledBeforeMs"
     | "olderSettledCounts"
     | "remoteTaskParentIds"
@@ -343,22 +370,29 @@ function omitOlderSettledShellsWith(
   const nowMs = DateTime.toEpochMillis(input.now);
   const beforeMs = facts.olderSettledBeforeMs ?? nowMs;
   const ancestorIds = hiddenChildAncestorIds(input.threads);
-  const threads = input.threads.filter(
-    (thread) =>
+  const omitted = new Set(facts.omittedGroups);
+  const threads = input.threads.filter((thread) => {
+    const keep =
       !isOlderSettledThreadShell(thread, beforeMs) ||
+      facts.groupAnchors.get(thread.id) === true ||
       thread.pinnedAt != null ||
       (thread.snoozedUntil != null && DateTime.toEpochMillis(thread.snoozedUntil) > nowMs) ||
       isLiveSubagentShell(thread) ||
       ancestorIds.has(thread.id) ||
       facts.nestedSubagentAncestorIds.has(thread.id) ||
-      facts.remoteTaskParentIds.has(thread.id),
-  );
+      facts.remoteTaskParentIds.has(thread.id);
+    if (!keep) noteOmission(omitted, thread);
+    return keep;
+  });
   return {
     threads,
     olderSettled: {
       before: DateTime.formatIso(DateTime.makeUnsafe(beforeMs)),
       asOfSequence: input.snapshotSequence,
       counts: facts.olderSettledCounts,
+      ...(omitted.size
+        ? { groupIds: omitted.size > MAX_OLDER_GROUP_IDS ? null : [...omitted] }
+        : {}),
     },
   };
 }
@@ -377,8 +411,8 @@ export function omitIdleSubagentShells(
 /**
  * Opted-in snapshots keep the 25 newest settled top-level threads (and ties) and count the rest per
  * project in `olderSettled`; clients page them with `getOlderSettledThreads`. Older rows stay while
- * pinned, snoozed, live, above a kept subagent, side chat or subagent parent, or the parent of a
- * task in a linked environment, so walks over shell rows and other environments' tasks find them.
+ * anchoring a group with unsettled members, pinned, snoozed, live, above a kept subagent, side chat or
+ * subagent parent, or the parent of a task in a linked environment, so sidebar walks find them.
  */
 export function omitOlderSettledShells(input: {
   readonly threads: ReadonlyArray<OrchestrationV2ThreadShell>;
@@ -429,24 +463,29 @@ function selectSubscriberThreads(
     index.filter((entry) => keptSubagentIds.has(entry.id) || entry.lineage.sideChat === true),
   );
   const beforeMs = facts.olderSettledBeforeMs;
-  const ids = index.flatMap((entry) =>
-    entry.lineage.relationshipToParent === "subagent"
-      ? keptSubagentIds.has(entry.id)
-        ? [entry.id]
-        : []
-      : !options.omitOlderSettled ||
-          beforeMs === undefined ||
-          !isOlderSettledThreadShell(entry, beforeMs) ||
-          entry.pinnedAt != null ||
-          entry.snoozedUntil != null ||
-          entry.mayBeLive ||
-          entry.hasRemoteTasks ||
-          ancestorIds.has(entry.id) ||
-          facts.nestedSubagentAncestorIds.has(entry.id)
-        ? [entry.id]
-        : [],
-  );
-  return { facts, ids };
+  const omittedGroups = new Set<string>();
+  const ids: ThreadId[] = [];
+  for (const entry of index) {
+    if (entry.lineage.relationshipToParent === "subagent") {
+      if (keptSubagentIds.has(entry.id)) ids.push(entry.id);
+    } else if (
+      !options.omitOlderSettled ||
+      beforeMs === undefined ||
+      !isOlderSettledThreadShell(entry, beforeMs) ||
+      facts.groupAnchors.get(entry.id) === true ||
+      entry.pinnedAt != null ||
+      entry.snoozedUntil != null ||
+      entry.mayBeLive ||
+      entry.hasRemoteTasks ||
+      ancestorIds.has(entry.id) ||
+      facts.nestedSubagentAncestorIds.has(entry.id)
+    ) {
+      ids.push(entry.id);
+    } else {
+      noteOmission(omittedGroups, entry);
+    }
+  }
+  return { facts: { ...facts, omittedGroups }, ids };
 }
 
 /**
@@ -458,7 +497,7 @@ export const loadSubscriberShellSnapshot = Effect.fn("ShellStream.loadSubscriber
     readonly sql: SqlClient.SqlClient;
     readonly listShellIndex: Effect.Effect<ReadonlyArray<ActiveShellIndexEntry>, E1>;
     readonly readThreads: (
-      threadIds: ReadonlyArray<ThreadId> | undefined,
+      options: Pick<ShellSnapshotOptions, "location" | "threadIds" | "groupAnchors">,
     ) => Effect.Effect<Effect.Effect<OrchestrationV2ThreadShellSnapshot, E3>, E2>;
     readonly listProjects: Effect.Effect<ReadonlyArray<OrchestrationProjectShell>, E4>;
     readonly latestSequence: Effect.Effect<number, E5>;
@@ -473,7 +512,13 @@ export const loadSubscriberShellSnapshot = Effect.fn("ShellStream.loadSubscriber
             : undefined;
           return {
             facts: selection?.facts,
-            decodeThreads: yield* input.readThreads(selection?.ids),
+            decodeThreads: yield* input.readThreads({
+              location: "active",
+              ...(selection && {
+                threadIds: selection.ids,
+                groupAnchors: selection.facts.groupAnchors,
+              }),
+            }),
             projects: yield* input.listProjects,
             snapshotSequence: yield* input.latestSequence,
           };
@@ -986,11 +1031,16 @@ export function applyShellStreamWireOptions<E, R>(
                 const acknowledgesCommand =
                   "acknowledgesCommand" in item &&
                   (item as { readonly acknowledgesCommand?: true }).acknowledgesCommand === true;
+                const previous = lastSent.get(item.thread.id);
+                const thread =
+                  item.location === "active"
+                    ? retainGroupOrigin(previous?.thread, item.thread)
+                    : item.thread;
                 const fullItem = {
                   kind: "thread.updated" as const,
                   sequence: item.sequence,
                   location: item.location,
-                  thread: item.thread,
+                  thread,
                   ...(compactShell ? { compactShell: true as const } : {}),
                 };
                 if (item.location !== "active") {
@@ -1002,9 +1052,8 @@ export function applyShellStreamWireOptions<E, R>(
                   sent.push(fullItem);
                   break;
                 }
-                const previous = lastSent.get(item.thread.id);
                 if (previous !== undefined) {
-                  const patch = diffThreadShell(previous.thread, item.thread);
+                  const patch = diffThreadShell(previous.thread, thread);
                   if (patch !== null) {
                     const patchKeys = Object.keys(patch);
                     if (
@@ -1015,7 +1064,7 @@ export function applyShellStreamWireOptions<E, R>(
                     ) {
                       break;
                     }
-                    rememberSentThread(lastSent, item.thread, now);
+                    rememberSentThread(lastSent, thread, now);
                     sent.push(
                       patchKeys.length === 0
                         ? { kind: "cursor" as const, sequence: item.sequence }
@@ -1030,7 +1079,7 @@ export function applyShellStreamWireOptions<E, R>(
                     break;
                   }
                 }
-                rememberSentThread(lastSent, item.thread, now);
+                rememberSentThread(lastSent, thread, now);
                 sent.push(fullItem);
                 break;
               }
