@@ -14631,6 +14631,8 @@
   "ed5a32eddd489a9d": "Oczekiwanie na połączenie komputera",
   "60886391b6fa0380": "Klucz tego żądania się nie zgadza. Odrzuć je.",
   "305873990baf4738": "Grupuj wątki panelu bocznego w foldery projektów. Przypięte wątki zostają na górze, a Uśpione i Dokończone pod folderami.",
+  "36cb362e5532a52c": "Wyłącz nieciekawy panel boczny",
+  "2538540e3b2f58ed": "Włącz nieciekawy panel boczny",
   "ccc1e5c173b087a2": "Nieciekawy panel boczny (grupowanie po projekcie)",
   "e383e5fef833243b": "Zmień nazwę grupy",
   "016a8894ec3445da": "Rozgrupuj wątki",
@@ -14826,6 +14828,7 @@
   ],
   "2c4482a559531ded": "Nie udało się usunąć klucza API.",
   "086ef2384b10a2f5": "Dostawcy hostowani otrzymują tekst odpowiedzi przez wybrane środowisko, korzystają z rozliczeń API i współdzielą klucze z dyktowaniem. Model lokalny działa w tym środowisku. Odtwarzanie zatrzymuje się po opuszczeniu wątku.",
+  "280d8b28ae234677": "Microsoft otrzymuje tekst odczytywany za pośrednictwem tego środowiska. Klucz API nie jest wymagany.",
   "261386581f512a13": "Dostawca mowy",
   "38a217dd7e45602f": "Niedostępne środowisko",
   "dae732e30148d98c": "Wyłączone",
@@ -15299,5 +15302,5 @@
   "a244ed9424fae977": "Przywróć domyślne akcje przesunięcia",
   "2e7e31ce49484ffa": ["Otwiera wątek. Przesuń w lewo, aby zobaczyć akcje ", ["actions"], "."],
   "21b356f469c39669": "Nieczytane",
-  "280d8b28ae234677": "Microsoft otrzymuje tekst odczytywany za pośrednictwem tego środowiska. Klucz API nie jest wymagany."
+  "32f0cde520fa2f89": "Otwórz automatyzację"
 }

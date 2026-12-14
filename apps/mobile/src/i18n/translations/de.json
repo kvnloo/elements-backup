@@ -13610,6 +13610,8 @@
   "ed5a32eddd489a9d": "Warten auf die Verbindung des Rechners",
   "60886391b6fa0380": "Der Schlüssel dieser Anfrage passt nicht. Lehne sie ab.",
   "305873990baf4738": "Threads in der Seitenleiste in Projektordnern gruppieren. Angeheftete Threads bleiben oben, Zurückgestellte und Erledigte bleiben unter den Ordnern.",
+  "36cb362e5532a52c": "Schlichte Seitenleiste ausschalten",
+  "2538540e3b2f58ed": "Schlichte Seitenleiste einschalten",
   "ccc1e5c173b087a2": "Schlichte Seitenleiste (nach Projekt gruppieren)",
   "e383e5fef833243b": "Gruppe umbenennen",
   "016a8894ec3445da": "Gruppierung aufheben",
@@ -13796,6 +13798,7 @@
   ],
   "2c4482a559531ded": "Der API-Schlüssel konnte nicht entfernt werden.",
   "086ef2384b10a2f5": "Gehostete Anbieter erhalten den Antworttext über Ihre ausgewählte Umgebung, rechnen über die API ab und teilen Schlüssel mit dem Diktat. Ein lokales Modell läuft in dieser Umgebung. Die Wiedergabe endet, wenn Sie den Thread verlassen.",
+  "280d8b28ae234677": "Microsoft erhält den über diese Umgebung vorgelesenen Text. Kein API-Schlüssel erforderlich.",
   "261386581f512a13": "Sprachanbieter",
   "38a217dd7e45602f": "Nicht verfügbare Umgebung",
   "dae732e30148d98c": "Aus",
@@ -14233,5 +14236,5 @@
   "a244ed9424fae977": "Wischaktionen zurücksetzen",
   "2e7e31ce49484ffa": ["Öffnet den Thread. Nach links wischen für ", ["actions"], "."],
   "21b356f469c39669": "Ungelesen",
-  "280d8b28ae234677": "Microsoft erhält den über diese Umgebung vorgelesenen Text. Kein API-Schlüssel erforderlich."
+  "32f0cde520fa2f89": "Automatisierung öffnen"
 }

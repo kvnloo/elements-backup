@@ -17559,6 +17559,8 @@
   "f3bab99c3035d8e4": "Les agents signalent aussi spontanément les problèmes qu'ils rencontrent dans T3 Code, comme un outil T3 qui échoue.",
   "9d32746c0e493ffb": "Bêta",
   "305873990baf4738": "Regroupe les fils de la barre latérale dans des dossiers de projet. Les fils épinglés restent en haut, les fils reportés et clos restent sous les dossiers.",
+  "36cb362e5532a52c": "Désactiver la barre latérale classique",
+  "2538540e3b2f58ed": "Activer la barre latérale classique",
   "ccc1e5c173b087a2": "Barre latérale classique (regrouper par projet)",
   "163de303cac06994": "Dans la barre latérale, choisissez « Ajouter à un groupe… » ou « Déplacer vers un groupe… » (sous « Organiser » si présent). Les forks et les fils lancés par l’agent rejoignent automatiquement le groupe. Les sous-agents restent à part.",
   "2f50aa20dc2b1bf0": "Groupes de fils",
@@ -23311,6 +23313,13 @@
     ". Ajoutez-en une avec le bouton de clé."
   ],
   "281d3070965b1ad3": "Lisez les réponses terminées avec le bouton de lecture à côté de Copier. Les fournisseurs hébergés reçoivent le texte via l’environnement sélectionné ; un modèle local s’y exécute.",
+  "280d8b28ae234677": "Microsoft reçoit le texte lu via cet environnement. Aucune clé API n’est requise.",
+  "906e30ea45609468": [
+    ["provider"],
+    " via ",
+    ["environment"],
+    ". Microsoft reçoit le texte lu via cet environnement. Aucune clé API n’est requise."
+  ],
   "6245b7bc0bbe2c25": "Fournisseur de lecture à voix haute",
   "16686b85fec51704": "Voix du système",
   "dae732e30148d98c": "Désactivé",
@@ -23569,12 +23578,5 @@
     "Sur cette machine, mettez T3 Code à jour manuellement vers la version ",
     ["version"],
     "."
-  ],
-  "280d8b28ae234677": "Microsoft reçoit le texte lu via cet environnement. Aucune clé API n’est requise.",
-  "906e30ea45609468": [
-    ["provider"],
-    " via ",
-    ["environment"],
-    ". Microsoft reçoit le texte lu via cet environnement. Aucune clé API n’est requise."
   ]
 }

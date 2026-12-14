@@ -17271,6 +17271,8 @@
   "f3bab99c3035d8e4": "Agents also report T3 Code problems they hit on their own, such as a T3 tool that failed.",
   "9d32746c0e493ffb": "Beta",
   "305873990baf4738": "Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Settled stay below the folders.",
+  "36cb362e5532a52c": "Turn off boring sidebar",
+  "2538540e3b2f58ed": "Turn on boring sidebar",
   "ccc1e5c173b087a2": "Boring sidebar (group by project)",
   "163de303cac06994": "In the sidebar, choose Add to group… or Move to group… (under Organize if shown). Forks and agent-started threads join automatically. Subagents stay separate.",
   "2f50aa20dc2b1bf0": "Thread groups",
@@ -22909,6 +22911,13 @@
     " API key. Add one with the key button."
   ],
   "281d3070965b1ad3": "Read completed replies with the play button beside Copy. Hosted providers receive the response text through the selected environment; a local model runs on it.",
+  "280d8b28ae234677": "Microsoft receives the text played through this environment. No API key is required.",
+  "906e30ea45609468": [
+    ["provider"],
+    " via ",
+    ["environment"],
+    ". Microsoft receives the text played through this environment. No API key is required."
+  ],
   "6245b7bc0bbe2c25": "Read-aloud provider",
   "16686b85fec51704": "System voices",
   "dae732e30148d98c": "Off",
@@ -23157,12 +23166,5 @@
   "50423d47fe8e463f": "This copy can’t install updates. Run the AppImage directly or install the .deb on Ubuntu or Debian.",
   "c38ec1ad5100c82e": "Manual update required",
   "bfd4ecb7c3b3287e": "Open downloads",
-  "f463760dbdf1e4fa": ["Update T3 Code to ", ["version"], " manually on this machine."],
-  "280d8b28ae234677": "Microsoft receives the text played through this environment. No API key is required.",
-  "906e30ea45609468": [
-    ["provider"],
-    " via ",
-    ["environment"],
-    ". Microsoft receives the text played through this environment. No API key is required."
-  ]
+  "f463760dbdf1e4fa": ["Update T3 Code to ", ["version"], " manually on this machine."]
 }
