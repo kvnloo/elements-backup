@@ -19,6 +19,7 @@ import { isNightlyDesktopVersion } from "../updates/updateChannels.ts";
 import type { OtlpProtocol } from "@t3tools/shared/observability";
 
 export interface MakeDesktopEnvironmentInput {
+  readonly linuxWindowGlass?: boolean;
   readonly dirname: string;
   readonly homeDirectory: string;
   readonly platform: NodeJS.Platform;
@@ -33,6 +34,7 @@ export interface MakeDesktopEnvironmentInput {
 export class DesktopEnvironment extends Context.Service<
   DesktopEnvironment,
   {
+    readonly supportsWindowGlass: boolean;
     readonly path: Path.Path;
     readonly dirname: string;
     readonly platform: NodeJS.Platform;
@@ -187,6 +189,9 @@ const make = Effect.fn("desktop.environment.make")(function* (
 
   return DesktopEnvironment.of({
     path,
+    supportsWindowGlass:
+      input.platform === "darwin" ||
+      (input.platform === "linux" && input.linuxWindowGlass === true),
     dirname: input.dirname,
     platform: input.platform,
     processArch: input.processArch,
