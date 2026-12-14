@@ -501,6 +501,7 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(macDesktop &&
     (settings.windowTint !== DEFAULT_UNIFIED_SETTINGS.windowTint ||
       settings.sidebarTint !== DEFAULT_UNIFIED_SETTINGS.sidebarTint ||
+      settings.sidePanelTint !== DEFAULT_UNIFIED_SETTINGS.sidePanelTint ||
       settings.windowMaterial !== DEFAULT_UNIFIED_SETTINGS.windowMaterial ||
       settings.glassBlur !== DEFAULT_UNIFIED_SETTINGS.glassBlur)
       ? [gt`Window glass`]
@@ -752,6 +753,7 @@ export function useSettingsRestore(onRestored?: () => void) {
             windowMaterial: DEFAULT_UNIFIED_SETTINGS.windowMaterial,
             windowTint: DEFAULT_UNIFIED_SETTINGS.windowTint,
             sidebarTint: DEFAULT_UNIFIED_SETTINGS.sidebarTint,
+            sidePanelTint: DEFAULT_UNIFIED_SETTINGS.sidePanelTint,
             glassBlur: DEFAULT_UNIFIED_SETTINGS.glassBlur,
           }
         : {}),
