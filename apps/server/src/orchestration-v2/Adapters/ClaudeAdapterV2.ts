@@ -10562,7 +10562,10 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               !toolCall.toolName.startsWith("mcp__") ||
               toolCall.toolName.startsWith("mcp__t3-code__") ||
               !claudeSupportsMcpApps(liveQuery.capabilities) ||
-              mcpToolResultClosesApp(result)
+              mcpToolResultClosesApp(result) ||
+              // With images in the tool_result, `result` nests the raw tool_use_result under structuredContent.
+              (input.output.type === "structured_tool_use_result" &&
+                mcpToolResultClosesApp(input.output.value))
             ) {
               return undefined;
             }
