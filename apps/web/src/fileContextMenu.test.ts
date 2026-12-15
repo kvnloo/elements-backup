@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   openInEditor: vi.fn(async () => ({ _tag: "Success" })),
   openRemoteEditorUrl: vi.fn(async (_url: string) => true),
   availableEditors: ["cursor", "file-manager"],
+  vaultRoots: ["/workspace/project"],
 }));
 
 vi.mock("@effect/atom-react", () => ({
@@ -31,8 +32,11 @@ vi.mock(import("./workspaceEditors"), async (original) => {
   const actual = await original();
   return {
     ...actual,
-    useEditorsForWorkspace: (_environmentId, editors) =>
-      actual.editorsForWorkspace(editors, [{ kind: "directory" }]),
+    useWorkspaceEditorsLookup: () => async (editors, root) =>
+      actual.editorsForWorkspace(
+        editors,
+        root !== undefined && state.vaultRoots.includes(root) ? [{ kind: "directory" }] : [],
+      ),
   };
 });
 vi.mock("./editorMenuIcons", () => ({ useEditorMenuIcons: () => new Map() }));
@@ -59,7 +63,7 @@ describe("useFileContextMenu", () => {
     state.openInEditor.mockClear();
     const menu = useFileContextMenu(BASE_TARGET.environmentId);
 
-    expect(menu.buildItems(BASE_TARGET)).toEqual([]);
+    expect(await menu.buildItems(BASE_TARGET)).toEqual([]);
     await menu.activate("open", BASE_TARGET);
     await menu.activate("editor:vscode", BASE_TARGET);
     expect(state.openInEditor).not.toHaveBeenCalled();
@@ -74,7 +78,7 @@ describe("useFileContextMenu", () => {
     state.openRemoteEditorUrl.mockClear();
     const menu = useFileContextMenu(BASE_TARGET.environmentId);
 
-    expect(menu.buildItems(BASE_TARGET)).toEqual([
+    expect(await menu.buildItems(BASE_TARGET)).toEqual([
       {
         id: "open-with",
         label: "Open with",
@@ -96,7 +100,7 @@ describe("useFileContextMenu", () => {
     state.openInEditor.mockClear();
     const menu = useFileContextMenu(BASE_TARGET.environmentId);
 
-    expect(menu.buildItems(BASE_TARGET).map((item) => item.id)).toEqual([
+    expect((await menu.buildItems(BASE_TARGET)).map((item) => item.id)).toEqual([
       "open",
       "reveal-in-folder",
       "open-with",
@@ -122,16 +126,22 @@ describe("useFileContextMenu", () => {
     state.remoteOpen = { state: { mode: "local-exec" }, isResolved: true };
     state.availableEditors = ["obsidian", "file-manager"];
     state.openInEditor.mockClear();
-    const menu = useFileContextMenu(BASE_TARGET.environmentId, BASE_TARGET.workspaceRoot);
-    const offersObsidian = (target: FileContextMenuTarget) =>
-      menu.buildItems(target).some((item) => item.id === "open-with");
+    const menu = useFileContextMenu(BASE_TARGET.environmentId);
+    const offersObsidian = async (target: FileContextMenuTarget) =>
+      (await menu.buildItems(target)).some((item) => item.id === "open-with");
 
-    expect(offersObsidian({ ...BASE_TARGET, filePath: "notes/Daily.MD" })).toBe(true);
-    expect(offersObsidian({ ...BASE_TARGET, filePath: "assets/diagram.png" })).toBe(true);
-    expect(offersObsidian(BASE_TARGET)).toBe(false);
-    expect(offersObsidian({ ...BASE_TARGET, filePath: ".gitignore" })).toBe(false);
+    expect(await offersObsidian({ ...BASE_TARGET, filePath: "notes/Daily.MD" })).toBe(true);
+    expect(await offersObsidian({ ...BASE_TARGET, filePath: "assets/diagram.png" })).toBe(true);
+    expect(await offersObsidian(BASE_TARGET)).toBe(false);
+    expect(await offersObsidian({ ...BASE_TARGET, filePath: ".gitignore" })).toBe(false);
     const subfolder = { ...BASE_TARGET, filePath: "notes", isDirectory: true };
-    expect(offersObsidian(subfolder)).toBe(false);
+    expect(await offersObsidian(subfolder)).toBe(false);
+    // Each target checks its own repository, as in a multi-repo diff.
+    const otherRepo = { ...BASE_TARGET, filePath: "Daily.md", workspaceRoot: "/workspace/other" };
+    expect(await offersObsidian(otherRepo)).toBe(false);
+    state.vaultRoots = ["/workspace/other"];
+    expect(await offersObsidian(otherRepo)).toBe(true);
+    state.vaultRoots = ["/workspace/project"];
     await menu.activate("editor:obsidian", subfolder);
     expect(state.openInEditor).not.toHaveBeenCalled();
     state.availableEditors = ["cursor", "file-manager"];
