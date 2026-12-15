@@ -5137,7 +5137,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               archiveWorkOnly: true,
               omitSettledSubagents: true,
               runtimeRequestStatuses: ["pending"],
-              turnItemTypes: ["command_execution", "approval_request", "user_input_request"],
+              turnItemTypes: [
+                "command_execution",
+                "approval_request",
+                "user_input_request",
+                ...(command.expectedLatestRunId === undefined ? [] : ["user_message" as const]),
+              ],
               turnItemStatuses: ["pending", "running", "waiting"],
             },
           )
@@ -5154,6 +5159,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       if (
         latest?.id !== command.expectedLatestRunId ||
         latestExecutedRun(archive?.runs ?? [])?.status !== "completed" ||
+        archive?.turnItems.some(isUnreadSteer) ||
         archive?.runs.some((run) => isActiveRun(run) || run.status === "queued")
       ) {
         return yield* new OrchestratorDispatchError({
