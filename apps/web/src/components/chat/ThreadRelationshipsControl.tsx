@@ -413,6 +413,7 @@ function RemoteSubagentRow(props: {
             childRef={connected ? childRef : null}
             childThread={liveChild ?? undefined}
             title={title}
+            wrapTitle
             origin={props.agent.origin}
             model={props.agent.model}
             modelSelection={props.agent.modelSelection}
