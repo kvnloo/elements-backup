@@ -986,6 +986,7 @@ export function PullRequestScreen() {
       : null;
   const showsDeleteBranch = pr !== null && canPerformPullRequestAction(pr, "delete-branch");
   const definition = sourceControlClients.get(link?.provider);
+  const artifactsUrl = pr && definition.changeRequestArtifactsUrl?.(pr.url);
   const menuItems: MenuItem[] = [
     ...(permissions.verdicts.length > 0
       ? [
@@ -1038,6 +1039,16 @@ export function PullRequestScreen() {
             disabled: maintainerEdits.saving,
             subtitle: maintainerEdits.subtitle,
             onPress: maintainerEdits.toggle,
+          },
+        ]
+      : []),
+    ...(artifactsUrl
+      ? [
+          {
+            id: "artifacts",
+            title: m(msg("View artifacts")),
+            icon: "arrow.up.right",
+            onPress: () => openUrl(artifactsUrl),
           },
         ]
       : []),
