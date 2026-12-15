@@ -419,6 +419,7 @@ export class OrchestratorSteerBlockedByQuestionError extends Schema.TaggedError<
 }
 
 const isOrchestratorDispatchError = Schema.is(OrchestratorDispatchError);
+const isCommandReceiptStoreError = Schema.is(CommandReceiptStore.CommandReceiptStoreV2Error);
 
 /** The ceiling refusal under however many dispatch errors wrapped it on the way out. */
 function runtimePolicyCeilingCause(error: unknown) {
@@ -18041,7 +18042,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       };
       readonly updateDelegatedCompletionOnlyRunId?: RunId;
     },
-    OrchestratorV2Error | ProjectionStoreReadError
+    OrchestratorV2Error | ProjectionStoreReadError | CommandReceiptStore.CommandReceiptStoreV2Error
   > {
     yield* Effect.annotateCurrentSpan({
       "orchestration_v2.command_id": command.commandId,
@@ -18289,9 +18290,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         const cascade = yield* EffectOutbox.SubagentCascade;
         const parentArchive =
           command.type === "thread.unarchive"
-            ? yield* commandReceipts
-                .getLatestLifecycle(parent.id, ["thread.archive"])
-                .pipe(mapDispatchError(command))
+            ? yield* commandReceipts.getLatestLifecycle(parent.id, ["thread.archive"])
             : null;
         const limit = yield* DispatchModeLimit;
         for (const threadId of cascadeIds) {
@@ -18310,9 +18309,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             }
           } else {
             if (sideChatArchivedAt === null || parentArchivedAt === null) continue;
-            const latest = yield* commandReceipts
-              .getLatestLifecycle(threadId, ["thread.archive", "thread.unarchive"])
-              .pipe(mapDispatchError(command));
+            const latest = yield* commandReceipts.getLatestLifecycle(threadId, [
+              "thread.archive",
+              "thread.unarchive",
+            ]);
             if (parentArchive !== null && latest?.commandType === "thread.archive") {
               const current =
                 latest.resultSequence === parentArchive.resultSequence &&
@@ -18331,7 +18331,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                   threadId,
                   [],
                   parent.id,
-                ).pipe(mapDispatchError(command)));
+                ));
               if (current || earlier) {
                 archiveCommandId = latest.commandId;
               } else if (
@@ -18946,7 +18946,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       ),
       Effect.catch((cause) =>
         Effect.gen(function* () {
-          // Failed child discovery leaves both the parent and its side chats uncommitted.
+          // Failed child discovery or archive ownership reads leave the whole command uncommitted.
+          if (isCommandReceiptStoreError(cause)) return yield* read(Effect.fail(cause));
           if (cause._tag === "ProjectionStoreReadError") {
             return yield* new OrchestratorProjectionError({ threadId: cause.threadId, cause });
           }

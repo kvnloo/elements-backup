@@ -6118,7 +6118,27 @@ describe("subagent lifecycle cascade", () => {
         }
         assert.equal((yield* f.run("archive")).sequence, sequence);
         assert.equal(yield* f.archived(parent, side, child), "111");
-      }).pipe(Effect.provide(layerTest)),
+
+        const restoreId = CommandId.make("unarchive:parent");
+        const restoreSide = CommandReceiptStore.sideChatLifecycleCommandId(restoreId, side);
+        const sql = yield* SqlClient.SqlClient;
+        const archive = Option.getOrThrow(yield* receipt(embedded));
+        yield* sql`
+          UPDATE orchestration_command_receipts SET accepted_at = 'invalid'
+          WHERE command_id = ${embedded}
+        `;
+        assert.equal(
+          (yield* f.run("unarchive").pipe(Effect.flip))._tag,
+          "OrchestratorDispatchError",
+        );
+        assert.equal(yield* f.archived(parent, side, child), "111");
+        assert.isTrue(Option.isNone(yield* receipt(restoreId)));
+        assert.isTrue(Option.isNone(yield* receipt(restoreSide)));
+        yield* receipts.upsert(archive);
+        yield* f.run("unarchive");
+        yield* f.drain;
+        assert.equal(yield* f.archived(parent, side, child), "000");
+      }).pipe(Effect.provide(Layer.merge(layerTest, SqlitePersistence.layerMemory))),
   );
 
   it.effect("recovers an embedded side-chat cascade and restores only its own archives", () =>
