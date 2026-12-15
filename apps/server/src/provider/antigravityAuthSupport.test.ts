@@ -462,7 +462,10 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
       }),
   );
 
-  it.effect.skipIf(!symlinksSupported)(
+  const unixSymlinksSupported =
+    symlinksSupported && HostProcess.Platform.defaultValue() !== "win32";
+
+  it.effect.skipIf(!unixSymlinksSupported)(
     "links each enabled user plugin and removes only its own stale links",
     () =>
       Effect.gen(function* () {
@@ -568,7 +571,7 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
       }),
   );
 
-  it.effect.skipIf(!symlinksSupported)(
+  it.effect.skipIf(!unixSymlinksSupported)(
     "replaces the legacy user plugins link on Unix and leaves other directory links alone",
     () =>
       Effect.gen(function* () {
