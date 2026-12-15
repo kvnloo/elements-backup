@@ -607,7 +607,13 @@ const make = Effect.gen(function* () {
             appendedReplacements.find((late) => isSameKeybindingRule(entry, late.alongside))
               ?.replaceAlongsideWith ?? entry,
         );
-        yield* writeConfigAtomically([...defaultsToAppend, ...updatedConfig]);
+        // Approval chords go last: they must outrank a persisted composer rule on the same key.
+        const isApprovalRule = (rule: KeybindingRule) => rule.command.startsWith("approval.");
+        yield* writeConfigAtomically([
+          ...defaultsToAppend.filter((rule) => !isApprovalRule(rule)),
+          ...updatedConfig,
+          ...defaultsToAppend.filter(isApprovalRule),
+        ]);
       }
       const settledLateDefaults = pendingLateDefaults.filter(
         (late) => !skippedDefaults.includes(late.rule),
