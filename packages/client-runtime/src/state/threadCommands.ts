@@ -33,6 +33,7 @@ import {
 } from "./runtime.ts";
 import { waitForTitleRegenerationOutcome } from "./threadTitleRegeneration.ts";
 import {
+  type DeleteThreadInput,
   type InterruptThreadTurnInput,
   type UpdateThreadMetadataInput,
   archiveThread,
@@ -184,7 +185,7 @@ export function createThreadEnvironmentAtoms<R, E>(
     environmentId: EnvironmentId,
   ) => Atom.Atom<EnvironmentShellState["commandHistory"]>,
   onPendingCascade?: (notice: PendingCascade) => void,
-  onArchiveCommitted?: (environmentId: EnvironmentId, threadId: ThreadId) => void,
+  onLifecycleCommitted?: (environmentId: EnvironmentId, threadId: ThreadId) => void,
 ) {
   const scheduler = createAtomCommandScheduler();
   const concurrency = {
@@ -327,7 +328,14 @@ export function createThreadEnvironmentAtoms<R, E>(
     }),
     delete: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:delete",
-      execute: deleteThread,
+      execute: (input: DeleteThreadInput, _registry, environmentId) =>
+        deleteThread(input).pipe(
+          Effect.tap(() =>
+            Effect.sync(() => {
+              if (!input.onlyIfUnused) onLifecycleCommitted?.(environmentId, input.threadId);
+            }),
+          ),
+        ),
       scheduler,
       concurrency,
     }),
@@ -645,7 +653,7 @@ export function createThreadEnvironmentAtoms<R, E>(
       run: (registry, target: ArchiveTarget) =>
         command.run(registry, target).pipe(
           Effect.tap(() =>
-            Effect.sync(() => onArchiveCommitted?.(target.environmentId, target.input.threadId)),
+            Effect.sync(() => onLifecycleCommitted?.(target.environmentId, target.input.threadId)),
           ),
           Effect.catch((error) => {
             const notify = target.onPendingCascade ?? onPendingCascade;

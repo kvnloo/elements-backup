@@ -6030,6 +6030,7 @@ describe("subagent lifecycle cascade", () => {
       const checkLocks = () => {
         assert.isTrue(deleting);
         assert.includeMembers([...held], expected);
+        assert.isFalse(held.has(nested), "a moved child excludes its descendants");
       };
       using _commit = vi.spyOn(sink, "commitCommand").mockImplementation((input) =>
         Effect.gen(function* () {
@@ -6051,6 +6052,75 @@ describe("subagent lifecycle cascade", () => {
       );
     }).pipe(Effect.provide(layerTest)),
   );
+  it.effect(
+    "keeps the lifecycle ID retryable before commit and the accepted sequence on replay",
+    () =>
+      Effect.gen(function* () {
+        const f = yield* fixture;
+        const { side, child } = yield* f.sideChatWithChild();
+        const store = yield* ProjectionStore.ProjectionStoreV2;
+        const receipts = yield* CommandReceiptStore.CommandReceiptStoreV2;
+        const { getSubagentChildThreads } = store;
+        const commandId = CommandId.make("archive:parent");
+        const embedded = CommandReceiptStore.sideChatLifecycleCommandId(commandId, side);
+        {
+          using _children = vi
+            .spyOn(store, "getSubagentChildThreads")
+            .mockImplementation((id) =>
+              id === side
+                ? Effect.fail(new ProjectionStore.ProjectionStoreReadError({ threadId: id }))
+                : getSubagentChildThreads(id),
+            );
+          const failed = yield* f.run("archive").pipe(Effect.flip);
+          assert.equal(failed._tag, "OrchestratorProjectionError");
+          assert.equal(yield* f.archived(parent, side, child), "000");
+          assert.isTrue(Option.isNone(yield* receipt(commandId)));
+          assert.isTrue(Option.isNone(yield* receipt(embedded)));
+        }
+        {
+          using _initial = vi
+            .spyOn(receipts, "getByCommandId")
+            .mockReturnValueOnce(
+              Effect.fail(new CommandReceiptStore.CommandReceiptStoreReadError({ commandId })),
+            );
+          assert.equal(
+            (yield* f.run("archive").pipe(Effect.flip))._tag,
+            "OrchestratorDispatchError",
+          );
+        }
+        const { sequence } = yield* f.commit("archive");
+        const replay = Effect.gen(function* () {
+          const error = yield* f.run("archive").pipe(Effect.flip);
+          if (error._tag !== "OrchestratorCascadePendingError") return assert.fail(error.message);
+          assert.equal(error.commandId, commandId);
+          assert.equal(error.sequence, sequence);
+        });
+        {
+          using _job = vi
+            .spyOn(f.outbox, "get")
+            .mockReturnValueOnce(
+              Effect.fail(new EffectOutbox.EffectOutboxError({ operation: "get" })),
+            );
+          yield* replay;
+        }
+        {
+          const { getByCommandId } = receipts;
+          using _receipt = vi
+            .spyOn(receipts, "getByCommandId")
+            .mockImplementation((id) =>
+              id === embedded
+                ? Effect.fail(
+                    new CommandReceiptStore.CommandReceiptStoreReadError({ commandId: id }),
+                  )
+                : getByCommandId(id),
+            );
+          yield* replay;
+        }
+        assert.equal((yield* f.run("archive")).sequence, sequence);
+        assert.equal(yield* f.archived(parent, side, child), "111");
+      }).pipe(Effect.provide(layerTest)),
+  );
+
   it.effect("recovers an embedded side-chat cascade and restores only its own archives", () =>
     Effect.gen(function* () {
       const f = yield* fixture;
@@ -6302,19 +6372,33 @@ describe("subagent lifecycle cascade", () => {
       ),
     ),
   );
+  const delayedArchive = Effect.gen(function* () {
+    const f = yield* fixture;
+    yield* f.commit("archive");
+    yield* f.runOnce;
+    const claimed = Option.getOrThrow(yield* f.outbox.claimNext({ workerId: "delayed" }));
+    assert.equal(claimed.request.type, "subagent-threads.cascade");
+    yield* f.outbox.retry({
+      effectId: claimed.id,
+      workerId: "delayed",
+      error: "busy",
+      delayMs: 800,
+    });
+    return f;
+  });
+  it.effect("deleting an archived parent lets purge run during cascade backoff", () =>
+    Effect.gen(function* () {
+      const f = yield* delayedArchive;
+      yield* f.commit("delete");
+      assert.equal((yield* f.cascade).status, "cancelled");
+      yield* f.drain;
+      const purge = yield* f.outbox.get("effect:delete:parent:thread-content.purge");
+      assert.equal(Option.getOrThrow(purge).status, "succeeded");
+    }).pipe(Effect.provide(layerTest)),
+  );
   it.effect("skips a superseded parent action and keeps descendant choices made after it", () =>
     Effect.gen(function* () {
-      const f = yield* fixture;
-      yield* f.commit("archive");
-      yield* f.runOnce;
-      const claimed = Option.getOrThrow(yield* f.outbox.claimNext({ workerId: "delayed" }));
-      assert.equal(claimed.request.type, "subagent-threads.cascade");
-      yield* f.outbox.retry({
-        effectId: claimed.id,
-        workerId: "delayed",
-        error: "busy",
-        delayMs: 800,
-      });
+      const f = yield* delayedArchive;
       // Newer choices whose IDs only look like this cascade's still win.
       yield* f.commit("unarchive", parent, "archive:parent:subagent:parent");
       assert.equal((yield* f.cascade).status, "cancelled");

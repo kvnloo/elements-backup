@@ -876,7 +876,7 @@ export interface ProjectionStoreV2Shape {
     threadId: ThreadId,
   ) => Effect.Effect<
     ReadonlyArray<Pick<OrchestrationV2AppThread, "id" | "projectId">>,
-    ProjectionStoreV2Error
+    ProjectionStoreReadError
   >;
   readonly getLimitRecoveryCandidates: (options: {
     readonly threadId?: ThreadId;

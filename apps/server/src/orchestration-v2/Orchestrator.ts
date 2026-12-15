@@ -158,14 +158,7 @@ import {
   resolveMessageDispatchIntent,
   unattendedSteerAllowed,
 } from "./CommandPolicy.ts";
-import {
-  type AnyCommandReceiptV2,
-  archivedByCascade,
-  CommandReceiptStoreV2,
-  type CommandReceiptV2,
-  sideChatLifecycleCommandId,
-  supersedesCascade,
-} from "./CommandReceiptStore.ts";
+import * as CommandReceiptStore from "./CommandReceiptStore.ts";
 import {
   ContextHandoffServiceV2,
   readForkHistoryItems,
@@ -217,6 +210,7 @@ import {
   isSnoozed,
   threadShellFromProjection,
   ProjectionStoreV2,
+  type ProjectionStoreReadError,
   type ProjectionRecordField,
   type ProjectionTimelinePage,
   type ProjectionTimelinePageOptions,
@@ -1931,7 +1925,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   const commandPolicy = yield* CommandPolicyV2;
   const contextHandoffService = yield* ContextHandoffServiceV2;
   const eventSink = yield* EventSinkV2;
-  const commandReceipts = yield* CommandReceiptStoreV2;
+  const commandReceipts = yield* CommandReceiptStore.CommandReceiptStoreV2;
   const idAllocator = yield* IdAllocator.IdAllocatorV2;
   const projects = yield* ProjectStore.ProjectStoreV2;
   const taskFolderStore = yield* TaskFolderStore.TaskFolderStore;
@@ -2253,11 +2247,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     const cutoff = cascade?.source.cutoff;
     // The generated receipt would hide the side chat's newer choice from the cascade worker.
     if (sideChat && cutoff !== undefined) {
-      const latest = yield* commandReceipts.getLatestLifecycle(threadId, [
-        "thread.archive",
-        "thread.unarchive",
-      ]);
-      if (supersedesCascade(latest, cutoff, commandId)) return [];
+      const latest = yield* commandReceipts
+        .getLatestLifecycle(threadId, ["thread.archive", "thread.unarchive"])
+        .pipe(mapDispatchError({ commandId, type: operation }));
+      if (CommandReceiptStore.supersedesCascade(latest, cutoff, commandId)) return [];
     }
     const limit = yield* DispatchModeLimit;
     const request = {
@@ -6716,7 +6709,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         command.type,
         thread.projectId,
         sideChat,
-      ).pipe(mapDispatchError(command));
+      );
       yield* Ref.update(effects, (existing) => [...existing, ...cascade]);
     }
   });
@@ -18048,7 +18041,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       };
       readonly updateDelegatedCompletionOnlyRunId?: RunId;
     },
-    OrchestratorV2Error
+    OrchestratorV2Error | ProjectionStoreReadError
   > {
     yield* Effect.annotateCurrentSpan({
       "orchestration_v2.command_id": command.commandId,
@@ -18222,7 +18215,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                 (cause) => new OrchestratorProjectionError({ threadId: deletion.threadId, cause }),
               ),
             );
-          const plan = yield* mapDispatchError(command)(
+          return yield* mapDispatchError(command)(
             planThreadDeletion({
               command: deletion,
               projection,
@@ -18233,7 +18226,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               idAllocator,
             }),
           );
-          return { ...plan, projectId: projection.thread.projectId };
         });
         // Checked under the thread lock: a message sent since the client looked keeps the thread.
         if (command.onlyIfUnused === true) {
@@ -18252,26 +18244,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             return { events: [], effects: [] };
           }
         }
-        const parent = yield* planDeletion(command);
-        const plans = [parent];
-        const threadIds = [command.threadId];
-        const reachable = new Set(threadIds);
-        const limit = yield* DispatchModeLimit;
-        // Recheck membership and modes under the locks. A tombstone connects its live children
-        // but must not be deleted or have its effects cancelled again.
+        const plans = [yield* planDeletion(command)];
+        const threadIds = [command.threadId, ...cascadeIds];
         for (const threadId of cascadeIds) {
-          const child = yield* findThread(threadId);
-          if (
-            !child ||
-            !child.lineage.parentThreadId ||
-            !reachable.has(child.lineage.parentThreadId)
-          )
-            continue;
-          if (limit && exceededDispatchModeLimit(limit, child)) continue;
-          if (child.projectId === parent.projectId) reachable.add(threadId);
-          else if (!child.lineage.sideChat) continue;
-          if (child.deletedAt !== null) continue;
-          threadIds.push(threadId);
           plans.push(
             yield* planDeletion({
               ...command,
@@ -18293,6 +18268,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               "provider-turn.start",
               "provider-turn.restart",
               "provider-thread.rollback",
+              "subagent-threads.cascade",
             ],
             reason: "Thread deleted.",
           },
@@ -18330,7 +18306,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               const latest = yield* commandReceipts
                 .getLatestLifecycle(threadId, ["thread.archive", "thread.unarchive"])
                 .pipe(mapDispatchError(command));
-              if (supersedesCascade(latest, cascade.source.cutoff)) continue;
+              if (CommandReceiptStore.supersedesCascade(latest, cascade.source.cutoff)) continue;
             }
           } else {
             if (sideChatArchivedAt === null || parentArchivedAt === null) continue;
@@ -18340,16 +18316,22 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             if (parentArchive !== null && latest?.commandType === "thread.archive") {
               const current =
                 latest.resultSequence === parentArchive.resultSequence &&
-                latest.commandId === sideChatLifecycleCommandId(parentArchive.commandId, threadId);
+                latest.commandId ===
+                  CommandReceiptStore.sideChatLifecycleCommandId(parentArchive.commandId, threadId);
               // A limited restore can skip this chat, leaving an earlier archive by the same parent.
               const source = latest.archiveSourceCommandId;
               const earlier =
                 latest.resultSequence < parentArchive.resultSequence &&
                 source !== undefined &&
-                latest.commandId === sideChatLifecycleCommandId(source, threadId) &&
-                (yield* archivedByCascade(commandReceipts, latest, threadId, [], parent.id).pipe(
-                  mapDispatchError(command),
-                ));
+                latest.commandId ===
+                  CommandReceiptStore.sideChatLifecycleCommandId(source, threadId) &&
+                (yield* CommandReceiptStore.archivedByCascade(
+                  commandReceipts,
+                  latest,
+                  threadId,
+                  [],
+                  parent.id,
+                ).pipe(mapDispatchError(command)));
               if (current || earlier) {
                 archiveCommandId = latest.commandId;
               } else if (
@@ -18371,7 +18353,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           }
           const sideChatCommand = {
             ...command,
-            commandId: sideChatLifecycleCommandId(command.commandId, threadId),
+            commandId: CommandReceiptStore.sideChatLifecycleCommandId(command.commandId, threadId),
             threadId,
           };
           const result = yield* dispatchThreadMutation(sideChatCommand, events, effects, {
@@ -18761,13 +18743,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     };
   });
 
-  const conflictsWithLifecycleReceipt = (command: DispatchCommand, receipt: CommandReceiptV2) =>
+  const conflictsWithLifecycleReceipt = (
+    command: DispatchCommand,
+    receipt: CommandReceiptStore.CommandReceiptV2,
+  ) =>
     receipt.commandType !== command.type &&
     (receipt.commandType === "thread.archive" || receipt.commandType === "thread.unarchive");
 
   const replayCommandReceipt = Effect.fn("orchestrationV2.dispatch.replayReceipt")(function* (
     command: OrchestrationV2ServerCommand,
-    receipt: CommandReceiptV2,
+    receipt: CommandReceiptStore.CommandReceiptV2,
   ) {
     if (receipt.status === "rejected") {
       return yield* new OrchestratorCommandPreviouslyRejectedError({
@@ -18855,7 +18840,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         return { sequence: cascade?.source.cutoff ?? 0, storedEvents: [] };
       yield* refuseAboveDispatchModeLimit(command, cascadeThread.id, cascadeThread);
     }
-    const occupiedCascadeId = (receipt: AnyCommandReceiptV2) =>
+    const occupiedCascadeId = (receipt: CommandReceiptStore.AnyCommandReceiptV2) =>
       cascadeThread !== undefined &&
       ("projectId" in receipt ||
         receipt.threadId !== cascadeThread.id ||
@@ -18916,9 +18901,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         cascadeThread.deletedAt === null &&
         (command.type === "thread.archive"
           ? cascadeThread.archivedAt === null &&
-            !supersedesCascade(latest, source.cutoff, command.commandId)
+            !CommandReceiptStore.supersedesCascade(latest, source.cutoff, command.commandId)
           : cascadeThread.archivedAt !== null &&
-            (yield* archivedByCascade(
+            (yield* CommandReceiptStore.archivedByCascade(
               commandReceipts,
               latest,
               source.threadId,
@@ -18961,6 +18946,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       ),
       Effect.catch((cause) =>
         Effect.gen(function* () {
+          // Failed child discovery leaves both the parent and its side chats uncommitted.
+          if (cause._tag === "ProjectionStoreReadError") {
+            return yield* new OrchestratorProjectionError({ threadId: cause.threadId, cause });
+          }
           // Modes, open questions and busy children can change. Recording a rejection would
           // block a retry with the same command ID or consume a cascade ID.
           if (
@@ -19265,7 +19254,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         const commandId: CommandId =
           threadId === command.threadId
             ? command.commandId
-            : sideChatLifecycleCommandId(command.commandId, threadId);
+            : CommandReceiptStore.sideChatLifecycleCommandId(command.commandId, threadId);
         const effect = Option.getOrUndefined(
           yield* effectOutbox.get(`effect:${commandId}:subagent-threads.cascade`),
         );
@@ -19291,7 +19280,18 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       }
       return subagentCascades.length === 0 ? result : { ...result, subagentCascades };
     },
-    (effect, command) => effect.pipe(mapDispatchError(command)),
+    (effect, command, _sideChatIds, result) =>
+      effect.pipe(
+        Effect.mapError(
+          (cause) =>
+            new OrchestratorCascadePendingError({
+              commandId: command.commandId,
+              commandType: command.type,
+              sequence: result.sequence,
+              cause,
+            }),
+        ),
+      ),
   );
 
   const dispatchWithReceiptEffect: typeof dispatchCommandWithReceipt = (...args) => {
@@ -19374,16 +19374,39 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       if (command.type === "thread.delete") {
         // Delegation can add children until we hold their parent's lock. Keep every
         // ancestor locked through discovery and the single deletion commit.
+        const limit = yield* DispatchModeLimit;
         const queue = [command.threadId];
         const seen = new Set(queue);
+        const reachable = new Set<ThreadId>();
+        const targets: ThreadId[] = [];
+        let projectId: ProjectId | undefined;
         const visit = Effect.fn("Orchestrator.lockDeletionFamily")(function* (
           index: number,
         ): Effect.fn.Return<OrchestratorV2DispatchResult, OrchestratorV2Error> {
           const id = queue[index];
-          if (id === undefined) return yield* dispatchWithReceiptEffect(command, queue.slice(1));
+          if (id === undefined) return yield* dispatchWithReceiptEffect(command, targets);
           return yield* threadDispatch.withLock(
             id,
             Effect.gen(function* () {
+              const thread = yield* findThread(id);
+              if (!thread) return yield* visit(index + 1);
+              if (id === command.threadId) {
+                projectId = thread.projectId;
+              } else {
+                const parentId = thread.lineage.parentThreadId;
+                if (
+                  !parentId ||
+                  !reachable.has(parentId) ||
+                  (limit && exceededDispatchModeLimit(limit, thread))
+                )
+                  return yield* visit(index + 1);
+                // A tombstone connects live descendants. A moved side chat follows its parent alone.
+                const sameProject = thread.projectId === projectId;
+                if (thread.deletedAt === null && (sameProject || thread.lineage.sideChat))
+                  targets.push(id);
+                if (!sameProject) return yield* visit(index + 1);
+              }
+              reachable.add(id);
               const children = yield* projectionStore
                 .listNestedThreadIds(id)
                 .pipe(
@@ -20402,7 +20425,7 @@ export const layer: Layer.Layer<
   | FileSystem.FileSystem
   | Path.Path
   | CommandPolicyV2
-  | CommandReceiptStoreV2
+  | CommandReceiptStore.CommandReceiptStoreV2
   | ContextHandoffServiceV2
   | EffectOutbox.EffectOutboxV2
   | EventSinkV2
