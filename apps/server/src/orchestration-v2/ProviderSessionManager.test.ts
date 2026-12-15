@@ -23,6 +23,7 @@ import {
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
+import * as Path from "effect/Path";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -330,6 +331,7 @@ function makeThreadCreatedEvent(input: {
   readonly threadId: ThreadId;
   readonly now: DateTime.Utc;
   readonly projectId?: ProjectId;
+  readonly worktreePath?: string | null;
   readonly delegatedBy?: ThreadId;
   readonly toolOverrides?: ThreadToolOverrides;
 }) {
@@ -354,7 +356,7 @@ function makeThreadCreatedEvent(input: {
       runtimeMode: "full-access",
       interactionMode: "default",
       branch: null,
-      worktreePath: null,
+      worktreePath: input.worktreePath ?? null,
       activeProviderThreadId: providerThreadId,
       lineage:
         input.delegatedBy === undefined
@@ -802,6 +804,7 @@ function layerTest(input: {
           layerTestStores,
           input.installationGateLayer ?? ProviderInstallationGate.layer,
           ThreadCommandExecutor.layer,
+          T3ProjectFileLoader.layer,
           ...(input.serverSettingsLayer === undefined ? [] : [input.serverSettingsLayer]),
           layerTestProjectService,
           ...(input.portDiscoveryLayer === undefined ? [] : [input.portDiscoveryLayer]),
@@ -855,7 +858,7 @@ const layerPausingMcpRegistry = (pause: {
     }),
   ).pipe(Layer.provide(layerTestMcpRegistry));
 
-const seedBrowserAccessProject = (projectId: ProjectId) =>
+const seedBrowserAccessProject = (projectId: ProjectId, workspaceRoot = process.cwd()) =>
   Effect.gen(function* () {
     const projects = yield* ProjectStore.ProjectStoreV2;
     const at = "2026-01-01T00:00:00.000Z";
@@ -873,7 +876,7 @@ const seedBrowserAccessProject = (projectId: ProjectId) =>
       payload: {
         projectId,
         title: "Browser access project",
-        workspaceRoot: process.cwd(),
+        workspaceRoot,
         defaultModelSelection: null,
         scripts: [],
         createdAt: at,
@@ -909,6 +912,8 @@ const unreadableSettings =
 function runBrowserAccessScenario(input: {
   readonly enableAgentBrowserAccess: boolean;
   readonly projectOverride: boolean;
+  readonly workspaceRoot?: string;
+  readonly worktreePath?: string | null;
   readonly deviceOverride?: boolean;
   readonly enableAgentDeviceAccess?: boolean;
   readonly enableDeviceSupport?: boolean;
@@ -936,7 +941,7 @@ function runBrowserAccessScenario(input: {
       const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
       const now = yield* DateTime.now;
       if (input.projectExists !== false) {
-        yield* seedBrowserAccessProject(projectId);
+        yield* seedBrowserAccessProject(projectId, input.workspaceRoot);
       }
       const providerSessionId = yield* idAllocator.allocate.providerSession({
         providerInstanceId: modelSelection.instanceId,
@@ -950,6 +955,7 @@ function runBrowserAccessScenario(input: {
               threadId,
               now,
               projectId,
+              ...(input.worktreePath === undefined ? {} : { worktreePath: input.worktreePath }),
               ...(input.delegatedBy === undefined ? {} : { delegatedBy: input.delegatedBy }),
               ...(input.toolOverrides === undefined ? {} : { toolOverrides: input.toolOverrides }),
             }),
@@ -1849,6 +1855,49 @@ it.effect("ProviderSessionManagerV2 honors a project browser-access opt-out", ()
     assert.isDefined(captured);
     assert.equal(captured?.browserToolsAvailable, false);
   }),
+);
+
+it.effect(
+  "ProviderSessionManagerV2 resolves t3.json browserVerification from active worktree and gates it on browser access",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const rootDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-bv-root-" });
+      const worktreeDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-bv-wt-" });
+      yield* fs.writeFileString(
+        path.join(rootDir, "t3.json"),
+        JSON.stringify({ browserVerification: "always" }),
+      );
+
+      const enabled = yield* runBrowserAccessScenario({
+        enableAgentBrowserAccess: true,
+        projectOverride: true,
+        workspaceRoot: rootDir,
+      });
+      assert.equal(enabled?.browserToolsAvailable, true);
+      assert.equal(enabled?.browserVerification, "always");
+
+      const optedOut = yield* runBrowserAccessScenario({
+        enableAgentBrowserAccess: true,
+        projectOverride: false,
+        workspaceRoot: rootDir,
+      });
+      assert.equal(optedOut?.browserToolsAvailable, false);
+      assert.equal(optedOut?.browserVerification, "on-request");
+
+      yield* fs.writeFileString(
+        path.join(worktreeDir, "t3.json"),
+        JSON.stringify({ browserVerification: "on-request" }),
+      );
+      const worktreeOverride = yield* runBrowserAccessScenario({
+        enableAgentBrowserAccess: true,
+        projectOverride: true,
+        workspaceRoot: rootDir,
+        worktreePath: worktreeDir,
+      });
+      assert.equal(worktreeOverride?.browserVerification, "on-request");
+    }).pipe(Effect.provide(NodeServices.layer)),
 );
 
 it.effect("ProviderSessionManagerV2 terminal detach revokes the thread's MCP credential", () =>

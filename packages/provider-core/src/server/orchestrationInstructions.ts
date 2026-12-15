@@ -1,4 +1,4 @@
-import type { ProviderInteractionMode } from "@t3tools/contracts";
+import type { BrowserVerificationMode, ProviderInteractionMode } from "@t3tools/contracts";
 import type { McpToolExposureMode } from "./mcpSession.ts";
 
 // In the evals only an OpenAI model (GPT-6 Luna) edited files when asked to restyle T3 Code, so
@@ -6,10 +6,22 @@ import type { McpToolExposureMode } from "./mcpSession.ts";
 const THEME_ROUTING = `- A user who asks by name to restyle T3 Code itself means the app they run: \`t3_theme_read\`, then \`t3_theme_set\`. One who says they are working on T3 Code's source, or on a project's own styles, wants a file edit.
 `;
 
+const PREVIEW_ON_REQUEST_RULE =
+  "- Never use `preview_*` unasked to verify or show your own edit. Use them when the current request asks for browser work, including recording edits, or names a page or tab. Don't repeat preview calls from an earlier turn. Public pages: web fetch or search unless browser work was asked; then preview tools only, no web fetch. Close a tab you opened before you reply, unless the user asked for it or uses it.";
+
+const PREVIEW_ALWAYS_RULE =
+  "- This repository enables browser verification (`t3.json`): after UI, CSS, HTML, or web-app edits, use `preview_*` to open the app, exercise the changed flow, and visually inspect screenshots (`preview_snapshot` with `includeImage: true`) before finishing. Public pages: web fetch or search unless browser work was asked; then preview tools only, no web fetch. Close a tab you opened before you reply, unless the user asked for it or uses it.";
+
 // Codex truncates entries over 4,000 bytes; keep each section self-contained and below that limit.
 export const t3CodeOrchestrationSections = (
   nativeSubagents = true,
-  { themeRouting = false }: { readonly themeRouting?: boolean } = {},
+  {
+    themeRouting = false,
+    browserVerification = "on-request",
+  }: {
+    readonly themeRouting?: boolean;
+    readonly browserVerification?: BrowserVerificationMode | undefined;
+  } = {},
 ): ReadonlyArray<string> => [
   `## T3 Code orchestration
 
@@ -35,20 +47,32 @@ ${themeRouting ? THEME_ROUTING : ""}- T3 tools may load late. Try the name once 
   `### Visuals and preview
 
 - Answer data with a trend or comparison with a chart and show any visual asked for here: pass an HTML file or inline HTML to \`html_preview\`, then \`html_render\`. A screenshot file or text reply doesn't show it. Never start a server for it. Local images: absolute paths, unresized. Page tools write only on user request. Never use them to show results. An image to post, send or use elsewhere: a \`.png\` file path, never \`html_render\`.
-- Never use \`preview_*\` unasked to verify or show your own edit. Use them when the current request asks for browser work, including recording edits, or names a page or tab. Don't repeat preview calls from an earlier turn. Public pages: web fetch or search unless browser work was asked; then preview tools only, no web fetch. Close a tab you opened before you reply, unless the user asked for it or uses it.`,
+${browserVerification === "always" ? PREVIEW_ALWAYS_RULE : PREVIEW_ON_REQUEST_RULE}`,
 ];
 
-export const T3_CODE_ORCHESTRATION_INSTRUCTIONS = `
+export const t3CodeOrchestrationInstructions = (
+  browserVerification: BrowserVerificationMode = "on-request",
+): string => `
 
-${t3CodeOrchestrationSections().join("\n\n")}
+${t3CodeOrchestrationSections(true, { browserVerification }).join("\n\n")}
 `;
 
-export const T3_CODE_BROWSER_TOOL_INSTRUCTIONS = `
+export const T3_CODE_ORCHESTRATION_INSTRUCTIONS = t3CodeOrchestrationInstructions("on-request");
+
+export const t3CodeBrowserToolInstructions = (
+  browserVerification: BrowserVerificationMode = "on-request",
+): string => `
 
 ## T3 Code browser
 
-When browser work was asked, \`preview_*\` is the browser you share with the user: \`preview_status\` first, then \`preview_open\` if no tab can be automated. Prefer snapshot locators over coordinates. Switch browsers only if the tools are absent or \`preview_open\` says unsupported, the user asks, or two preview calls fail on one step. Then quote the error and switch.
+${
+  browserVerification === "always"
+    ? "This repository enables browser verification (`t3.json`): after UI, CSS, HTML, or web-app edits, or when browser work was asked, use `preview_*` (the browser you share with the user) to open the app, exercise the changed flow, and visually inspect screenshots (`preview_snapshot` with `includeImage: true`) before finishing"
+    : "When browser work was asked, `preview_*` is the browser you share with the user"
+}: \`preview_status\` first, then \`preview_open\` if no tab can be automated. Prefer snapshot locators over coordinates. Switch browsers only if the tools are absent or \`preview_open\` says unsupported, the user asks, or two preview calls fail on one step. Then quote the error and switch.
 `;
+
+export const T3_CODE_BROWSER_TOOL_INSTRUCTIONS = t3CodeBrowserToolInstructions("on-request");
 
 const T3_CODE_DEVICE_TOOLS = ["device_list", "device_open", "device_screenshot", "device_close"];
 
@@ -89,6 +113,7 @@ export interface T3AcpInstructionState {
   readonly hasT3Mcp: boolean;
   readonly hasDeviceTools: boolean;
   readonly hasBrowserTools: boolean;
+  readonly browserVerification?: BrowserVerificationMode | undefined;
   readonly toolExposure?: McpToolExposureMode | undefined;
 }
 
@@ -100,11 +125,18 @@ export function t3AcpPromptWithInstructions(input: {
 }): string {
   // Native slash commands must remain at the start of the prompt.
   if (input.prompt.trimStart().startsWith("/")) return input.prompt;
+  const verification = input.state.hasBrowserTools
+    ? (input.state.browserVerification ?? "on-request")
+    : "on-request";
+  const previousVerification = input.previousState?.hasBrowserTools
+    ? (input.previousState.browserVerification ?? "on-request")
+    : "on-request";
   if (
     input.previousState?.interactionMode === input.state.interactionMode &&
     input.previousState.hasT3Mcp === input.state.hasT3Mcp &&
     input.previousState.hasDeviceTools === input.state.hasDeviceTools &&
     input.previousState.hasBrowserTools === input.state.hasBrowserTools &&
+    previousVerification === verification &&
     input.previousState.toolExposure === input.state.toolExposure
   ) {
     return input.prompt;
@@ -115,9 +147,11 @@ export function t3AcpPromptWithInstructions(input: {
       : T3_CODE_ACP_DEFAULT_MODE_INSTRUCTIONS,
     ...(input.state.hasT3Mcp
       ? [
-          ...(input.state.hasBrowserTools ? [T3_CODE_BROWSER_TOOL_INSTRUCTIONS.trim()] : []),
+          ...(input.state.hasBrowserTools
+            ? [t3CodeBrowserToolInstructions(verification).trim()]
+            : []),
           ...(input.state.hasDeviceTools ? [T3_CODE_DEVICE_TOOL_INSTRUCTIONS] : []),
-          T3_CODE_ORCHESTRATION_INSTRUCTIONS.trim(),
+          t3CodeOrchestrationInstructions(verification).trim(),
           ...(input.state.toolExposure === "deferred-proxy"
             ? [T3_CODE_ACP_DEFERRED_PROXY_INSTRUCTIONS]
             : []),
@@ -128,10 +162,18 @@ export function t3AcpPromptWithInstructions(input: {
   return `<t3_code_instructions>\n${instructions.join("\n\n")}\n</t3_code_instructions>\n\n<user_request>\n${input.prompt}\n</user_request>`;
 }
 
-const orchestrationInstructions = (hasDeviceTools: boolean, hasBrowserTools: boolean) =>
-  T3_CODE_ORCHESTRATION_INSTRUCTIONS +
-  (hasBrowserTools ? `\n${T3_CODE_BROWSER_TOOL_INSTRUCTIONS.trim()}\n` : "") +
-  (hasDeviceTools ? `\n${T3_CODE_DEVICE_TOOL_INSTRUCTIONS}\n` : "");
+const orchestrationInstructions = (
+  hasDeviceTools: boolean,
+  hasBrowserTools: boolean,
+  browserVerification: BrowserVerificationMode = "on-request",
+) => {
+  const effectiveVerification = hasBrowserTools ? browserVerification : "on-request";
+  return (
+    t3CodeOrchestrationInstructions(effectiveVerification) +
+    (hasBrowserTools ? `\n${t3CodeBrowserToolInstructions(effectiveVerification).trim()}\n` : "") +
+    (hasDeviceTools ? `\n${T3_CODE_DEVICE_TOOL_INSTRUCTIONS}\n` : "")
+  );
+};
 
 function prependT3OrchestrationInstructions(prompt: string, instructions: string): string {
   return `<t3_code_orchestration_instructions>${instructions.trim()}</t3_code_orchestration_instructions>\n\n<user_request>\n${prompt}\n</user_request>`;
@@ -143,6 +185,7 @@ export function t3OrchestrationPrompt(input: {
   readonly hasT3Mcp: boolean;
   readonly hasDeviceTools: boolean;
   readonly hasBrowserTools: boolean;
+  readonly browserVerification?: BrowserVerificationMode | undefined;
   readonly orchestrationDelivered: boolean;
   readonly deviceInstructionsDelivered: boolean;
   readonly browserInstructionsDelivered: boolean;
@@ -151,17 +194,20 @@ export function t3OrchestrationPrompt(input: {
   readonly providerInstructionsDelivered?: boolean;
 }): string {
   if (!input.hasT3Mcp) return input.prompt;
+  const verification = input.hasBrowserTools
+    ? (input.browserVerification ?? "on-request")
+    : "on-request";
   const instructions = [
     ...(input.orchestrationDelivered
       ? [
           input.hasBrowserTools && !input.browserInstructionsDelivered
-            ? T3_CODE_BROWSER_TOOL_INSTRUCTIONS
+            ? t3CodeBrowserToolInstructions(verification)
             : undefined,
           input.hasDeviceTools && !input.deviceInstructionsDelivered
             ? T3_CODE_DEVICE_TOOL_INSTRUCTIONS
             : undefined,
         ]
-      : [orchestrationInstructions(input.hasDeviceTools, input.hasBrowserTools)]),
+      : [orchestrationInstructions(input.hasDeviceTools, input.hasBrowserTools, verification)]),
     input.providerInstructionsDelivered === true ? undefined : input.providerInstructions,
   ].flatMap((part) => (part === undefined ? [] : [part.trim()]));
   return instructions.length === 0
@@ -173,6 +219,9 @@ export function t3OrchestrationSystemPrompt(
   hasT3Mcp: boolean,
   hasDeviceTools: boolean,
   hasBrowserTools: boolean,
+  browserVerification: BrowserVerificationMode = "on-request",
 ): string | undefined {
-  return hasT3Mcp ? orchestrationInstructions(hasDeviceTools, hasBrowserTools) : undefined;
+  return hasT3Mcp
+    ? orchestrationInstructions(hasDeviceTools, hasBrowserTools, browserVerification)
+    : undefined;
 }

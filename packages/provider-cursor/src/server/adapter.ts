@@ -1144,6 +1144,9 @@ export const makeCursorAdapterV2 = Effect.fn("makeCursorAdapterV2")(function* (
           readonly orchestration: boolean;
           readonly device: boolean;
           readonly browser: boolean;
+          readonly browserVerification:
+            | import("@t3tools/contracts").BrowserVerificationMode
+            | undefined;
           readonly backgroundWait: boolean;
           readonly runtime: string | undefined;
         } | null>(null);
@@ -2578,6 +2581,7 @@ export const makeCursorAdapterV2 = Effect.fn("makeCursorAdapterV2")(function* (
                   orchestration: false,
                   device: false,
                   browser: false,
+                  browserVerification: undefined,
                   backgroundWait: false,
                   runtime: undefined,
                 });
@@ -2978,10 +2982,14 @@ export const makeCursorAdapterV2 = Effect.fn("makeCursorAdapterV2")(function* (
           mcpServers: Record<string, McpServerConfig> | undefined,
           hasDeviceTools: boolean,
           hasBrowserTools: boolean,
+          browserVerification: import("@t3tools/contracts").BrowserVerificationMode | undefined,
           delivered: {
             readonly orchestration: boolean;
             readonly device: boolean;
             readonly browser: boolean;
+            readonly browserVerification:
+              | import("@t3tools/contracts").BrowserVerificationMode
+              | undefined;
             readonly backgroundWait: boolean;
             readonly runtime: string | undefined;
           },
@@ -2991,6 +2999,12 @@ export const makeCursorAdapterV2 = Effect.fn("makeCursorAdapterV2")(function* (
           if (rawText.trim() === "/compress" && turnInput.message.attachments.length === 0) {
             return { message: "/compress", prompt: undefined, runtimeInstructions: undefined };
           }
+          const effectiveVerification = hasBrowserTools
+            ? (browserVerification ?? "on-request")
+            : "on-request";
+          const verificationChanged =
+            delivered.browserVerification !== undefined &&
+            delivered.browserVerification !== effectiveVerification;
           const newText = t3OrchestrationPrompt({
             prompt: yield* providerMessageTextWithAttachmentPaths({
               text: yield* resolveCursorSkillText(
@@ -3004,9 +3018,11 @@ export const makeCursorAdapterV2 = Effect.fn("makeCursorAdapterV2")(function* (
             hasT3Mcp: mcpServers !== undefined,
             hasDeviceTools,
             hasBrowserTools,
-            orchestrationDelivered: delivered.orchestration,
+            browserVerification: effectiveVerification,
+            orchestrationDelivered: delivered.orchestration && !verificationChanged,
             deviceInstructionsDelivered: delivered.device,
-            browserInstructionsDelivered: delivered.browser,
+            browserInstructionsDelivered:
+              delivered.browser && delivered.browserVerification === effectiveVerification,
             providerInstructions: CURSOR_BACKGROUND_WAIT_INSTRUCTIONS,
             providerInstructionsDelivered: delivered.backgroundWait,
           });
@@ -3099,6 +3115,7 @@ export const makeCursorAdapterV2 = Effect.fn("makeCursorAdapterV2")(function* (
                     orchestration: turnInput.nativeThreadHasTurns ?? turnInput.runOrdinal > 1,
                     device: false,
                     browser: false,
+                    browserVerification: undefined,
                     backgroundWait: false,
                     runtime: undefined,
                   };
@@ -3162,6 +3179,7 @@ export const makeCursorAdapterV2 = Effect.fn("makeCursorAdapterV2")(function* (
                         mcpServers,
                         hasDeviceTools,
                         hasBrowserTools,
+                        mcpSession?.browserVerification,
                         delivered,
                         dropped?.text,
                       );
@@ -3260,6 +3278,10 @@ export const makeCursorAdapterV2 = Effect.fn("makeCursorAdapterV2")(function* (
                 orchestration: !compacted && (delivered.orchestration || mcpServers !== undefined),
                 device: !compacted && hasDeviceTools,
                 browser: !compacted && hasBrowserTools,
+                browserVerification:
+                  !compacted && hasBrowserTools
+                    ? (mcpSession?.browserVerification ?? "on-request")
+                    : undefined,
                 backgroundWait:
                   !compacted && (delivered.backgroundWait || mcpServers !== undefined),
                 runtime: compacted ? undefined : delivered.runtime,
@@ -3817,6 +3839,7 @@ export const makeCursorAdapterV2 = Effect.fn("makeCursorAdapterV2")(function* (
                     orchestration: false,
                     device: false,
                     browser: false,
+                    browserVerification: undefined,
                     backgroundWait: false,
                     runtime: undefined,
                   }),
