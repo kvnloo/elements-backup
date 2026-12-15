@@ -470,6 +470,11 @@ const migrationEntries = [
     "TimelineHistoryReadIndexes",
     () => import("./Migrations/161_TimelineHistoryReadIndexes.ts"),
   ],
+  [
+    162,
+    "CommandReceiptArchiveSource",
+    () => import("./Migrations/162_CommandReceiptArchiveSource.ts"),
+  ],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
