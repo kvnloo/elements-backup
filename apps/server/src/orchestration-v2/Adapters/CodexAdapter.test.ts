@@ -1469,6 +1469,12 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
     { codex: "records it", recorded: true, rejected: false, end: "completed" as const },
     { codex: "drops it on Stop", recorded: false, rejected: false, end: "interrupted" as const },
     { codex: "rejects it", recorded: false, rejected: true, end: "completed" as const },
+    {
+      codex: "records it, then fails the request",
+      recorded: true,
+      rejected: true,
+      end: "interrupted" as const,
+    },
   ])("a steer stays pending until Codex records it: Codex $codex", (scenario) =>
     Effect.gen(function* () {
       const steerMessageId = MessageId.make("message-steer-delivery");
@@ -1524,7 +1530,7 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
       const steered = yield* turn
         .steer("Use the smaller change.", { messageId: steerMessageId })
         .pipe(Effect.exit);
-      assert.equal(Exit.isFailure(steered), scenario.rejected);
+      assert.equal(Exit.isFailure(steered), scenario.rejected && !scenario.recorded);
       assert.equal((yield* turn.awaitTerminal()).status, scenario.end);
       assert.deepEqual(
         harness.eventsOf("steer.updated").map((event) => ({
