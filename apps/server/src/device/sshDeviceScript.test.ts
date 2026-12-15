@@ -6,6 +6,7 @@ import * as NodeChildProcess from "node:child_process";
 import * as NodeEvents from "node:events";
 import * as NodeStreamConsumers from "node:stream/consumers";
 import * as NodeFSP from "node:fs/promises";
+import * as NodeModule from "node:module";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeUtil from "node:util";
@@ -20,6 +21,8 @@ import {
 
 const exec = NodeUtil.promisify(NodeChildProcess.execFile);
 const windowsHost = HostProcess.Platform.defaultValue() === "win32";
+const require = NodeModule.createRequire(import.meta.url);
+const semverRoot = NodePath.dirname(require.resolve("semver/package.json"));
 const writeNpmPackage = async (directory: string, version: string, nodeEngine: string) => {
   const root = NodePath.join(directory, "node_modules/npm");
   await NodeFSP.mkdir(NodePath.join(root, "bin"), { recursive: true });
@@ -27,17 +30,7 @@ const writeNpmPackage = async (directory: string, version: string, nodeEngine: s
     NodePath.join(root, "package.json"),
     JSON.stringify({ version, engines: { node: nodeEngine } }),
   );
-  const located = await exec(windowsHost ? "where.exe" : "which", ["npm"]);
-  const launcher = await NodeFSP.realpath(located.stdout.trim().split(/\r?\n/)[0]!);
-  const npmRoot = NodePath.resolve(
-    NodePath.dirname(launcher),
-    windowsHost ? "node_modules/npm" : "..",
-  );
-  await NodeFSP.cp(
-    NodePath.join(npmRoot, "node_modules/semver"),
-    NodePath.join(root, "node_modules/semver"),
-    { recursive: true },
-  );
+  await NodeFSP.cp(semverRoot, NodePath.join(root, "node_modules/semver"), { recursive: true });
 };
 const writeNodeRuntime = async (directory: string) => {
   await NodeFSP.copyFile(process.execPath, NodePath.join(directory, "node.exe"));
