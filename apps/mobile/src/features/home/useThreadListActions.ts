@@ -1,6 +1,7 @@
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import type { ThreadMoveDestination } from "../threads/threadOrder";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import { createArchiveBatch } from "@t3tools/client-runtime/state/threads";
 import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
 import { showThreadUndoNotice } from "./thread-undo-notice";
 import { canSnooze } from "@t3tools/client-runtime/state/thread-settled";
@@ -1577,6 +1578,17 @@ export function useThreadListActions(): {
       eligible.push(thread);
     }
     if (eligible.length > 0) selectionHaptic();
+    const batch = createArchiveBatch(
+      (message, retry) =>
+        Dialog.confirm({
+          queue: true,
+          title: m(msg("Threads")),
+          message,
+          confirmText: m(msg("Retry")),
+          onConfirm: retry,
+        }),
+      refreshArchivedThreadsForEnvironment,
+    );
     let succeededCount = 0;
     const refreshedEnvironments = new Set<EnvironmentThreadShell["environmentId"]>();
     await Promise.all(
@@ -1585,6 +1597,7 @@ export function useThreadListActions(): {
         const result = await archiveMutation({
           environmentId: thread.environmentId,
           input: { threadId: thread.id },
+          onPendingCascade: batch.collect,
         });
         if (result._tag === "Failure") {
           failures.push(causeErrorText(result.cause, m(ACTION_FAILURES.archive), m));
@@ -1598,9 +1611,11 @@ export function useThreadListActions(): {
     for (const environmentId of refreshedEnvironments) {
       refreshArchivedThreadsForEnvironment(environmentId);
     }
-    if (failures.length > 0) {
-      const count = failures.length;
-      Dialog.alert(
+    const count = failures.length;
+    if (count === 0) {
+      batch.present();
+    } else {
+      const title =
         count === 1
           ? actionFailureTitle(m, "archive")
           : m(
@@ -1611,9 +1626,8 @@ export function useThreadListActions(): {
                   other: part`Could not archive ${{ count }} threads`,
                 },
               )}`,
-            ),
-        failures[0]!,
-      );
+            );
+      if (!batch.present([title, failures[0]].join("\n"))) Dialog.alert(title, failures[0]!);
     }
     return succeededCount;
   };
