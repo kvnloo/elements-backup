@@ -1091,3 +1091,59 @@ it("moves the caret to the line start and end with Home and End in a thread pop-
   await press("End");
   expect(editorRef.current!.readSelectionRange()).toEqual({ start: 10, end: 10 });
 });
+
+it("reports code-block selection to command key handlers on Mod+Enter", async () => {
+  const editorRef = createRef<ComposerPromptEditorHandle>();
+  const seenInCodeBlock: boolean[] = [];
+  await using screen = await render(
+    <Composer
+      value={"```\nchecking\n```\n\noutside"}
+      richTextEnabled
+      skills={[]}
+      editorRef={editorRef}
+      onCommandKeyDown={(key) => {
+        if (key === "Enter") {
+          seenInCodeBlock.push(editorRef.current!.isSelectionInCodeBlock());
+          return true;
+        }
+        return false;
+      }}
+    />,
+  );
+  const editorDom = screen.container.querySelector<HTMLElement>('[contenteditable="true"]')!;
+
+  await act(async () => {
+    editorRef.current!.focusAt(6);
+  });
+  expect(editorRef.current!.isSelectionInCodeBlock()).toBe(true);
+
+  await act(async () => {
+    editorDom.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Enter",
+        code: "Enter",
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  });
+  expect(seenInCodeBlock).toEqual([]);
+
+  await act(async () => {
+    editorDom.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Enter",
+        code: "Enter",
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  });
+  expect(seenInCodeBlock).toEqual([true]);
+
+  await act(async () => {
+    editorRef.current!.focusAtEnd();
+  });
+  expect(editorRef.current!.isSelectionInCodeBlock()).toBe(false);
+});
