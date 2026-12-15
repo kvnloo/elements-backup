@@ -8,6 +8,7 @@ import {
   type CSSProperties,
   type ComponentPropsWithoutRef,
   type KeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from "react";
 import { type ScopedThreadRef, type ThreadId } from "@t3tools/contracts";
@@ -219,10 +220,14 @@ function ToastExpandableSection({
 }
 
 function ToastDescriptionAndExpandable({
+  actionHref,
+  onActionClick,
   toastData,
   toastDescription,
   toastType,
 }: {
+  actionHref: string | undefined;
+  onActionClick: ((event: ReactMouseEvent<HTMLButtonElement>) => void) | undefined;
   toastData: ThreadToastData | undefined;
   toastDescription: unknown;
   toastType: unknown;
@@ -238,6 +243,26 @@ function ToastDescriptionAndExpandable({
   const [open, setOpen] = useState(false);
 
   if (!expandableContent) {
+    if (actionHref !== undefined) {
+      return (
+        <Toast.Description
+          className={cn(descriptionClassName, "w-fit cursor-pointer")}
+          data-slot="toast-description"
+          render={(props) => (
+            <a
+              {...props}
+              href={actionHref}
+              onClick={(event) => {
+                // Cmd/Ctrl-click belongs to the browser (new tab); plain click runs the toast action in place.
+                if (event.metaKey || event.ctrlKey) return;
+                event.preventDefault();
+                onActionClick?.(event as unknown as ReactMouseEvent<HTMLButtonElement>);
+              }}
+            />
+          )}
+        />
+      );
+    }
     return <Toast.Description className={descriptionClassName} data-slot="toast-description" />;
   }
 
@@ -359,7 +384,7 @@ function deriveToastBodyDescriptor(toast: {
 }
 
 interface ToastBodyContentProps extends ToastBodyDescriptor {
-  readonly actionProps: { readonly children?: ReactNode } | undefined;
+  readonly actionProps: ComponentPropsWithoutRef<"button"> | undefined;
   readonly toastData: ThreadToastData | undefined;
   readonly toastDescription: unknown;
   readonly toastType: unknown;
@@ -417,6 +442,8 @@ function ToastBodyContent({
           <Toast.Title className="min-w-0 wrap-break-word font-medium" data-slot="toast-title" />
         </div>
         <ToastDescriptionAndExpandable
+          actionHref={actionHref}
+          onActionClick={actionProps?.onClick}
           toastData={toastData}
           toastDescription={toastDescription}
           toastType={toastType}
