@@ -2,8 +2,10 @@ import { CommandId, type ModelSelection, type RunId, type ThreadId } from "@t3to
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
 import {
+  OrchestrationV2DispatchCommandError,
   ORCHESTRATION_V2_WS_METHODS,
   WS_METHODS,
   type EnvironmentId,
@@ -22,6 +24,8 @@ import * as DateTime from "effect/DateTime";
 
 import {
   type AtomCommand,
+  runAtomCommand,
+  squashAtomCommandFailure,
   createAtomCommandScheduler,
   createEnvironmentCommand,
   createEnvironmentRpcCommand,
@@ -29,6 +33,7 @@ import {
 } from "./runtime.ts";
 import { waitForTitleRegenerationOutcome } from "./threadTitleRegeneration.ts";
 import {
+  type DeleteThreadInput,
   type InterruptThreadTurnInput,
   type UpdateThreadMetadataInput,
   archiveThread,
@@ -81,6 +86,8 @@ import type { EnvironmentRegistry } from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import * as ThreadHistoryController from "./threadHistoryController.ts";
 import { bumpMcpGatewayRevision } from "./mcpGatewayRevision.ts";
+
+const isDispatchError = Schema.is(OrchestrationV2DispatchCommandError);
 
 export type LoadEarlierThreadHistoryInput = {
   readonly threadId: ThreadId;
@@ -135,6 +142,40 @@ function applySnooze(
       };
 }
 
+type PendingCascade = {
+  environmentId: EnvironmentId;
+  threadId: ThreadId;
+  isRetry: boolean;
+  message: string;
+  retry: () => Promise<void>;
+};
+
+// Native dialogs replace one another. Keep concurrent results together, including
+// the ones still pending after the user retries the batch.
+export function createArchiveBatch(
+  show: (message: string, retry: () => Promise<void>) => void,
+  refresh: (environmentId: EnvironmentId) => void,
+) {
+  const pending: PendingCascade[] = [];
+  function present(failure?: string) {
+    if (pending.length === 0) return false;
+    const batch = pending.splice(0);
+    const counts = new Map<string, number>();
+    for (const { message } of batch) counts.set(message, (counts.get(message) ?? 0) + 1);
+    const messages = Array.from(counts, ([message, count]) =>
+      count === 1 ? message : `${count}× ${message}`,
+    );
+    if (failure) messages.push(failure);
+    show(messages.join("\n\n"), async () => {
+      await Promise.all(batch.map((notice) => notice.retry()));
+      for (const id of new Set(batch.map((notice) => notice.environmentId))) refresh(id);
+      present();
+    });
+    return true;
+  }
+  return { collect: (notice: PendingCascade) => pending.push(notice), present };
+}
+
 export function createThreadEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | SecureRandom.SecureRandom | R, E>,
   snapshotAtom: (environmentId: EnvironmentId) => Atom.Atom<OrchestrationV2ShellSnapshot | null>,
@@ -143,6 +184,8 @@ export function createThreadEnvironmentAtoms<R, E>(
   commandHistoryAtom: (
     environmentId: EnvironmentId,
   ) => Atom.Atom<EnvironmentShellState["commandHistory"]>,
+  onPendingCascade?: (notice: PendingCascade) => void,
+  onLifecycleCommitted?: (environmentId: EnvironmentId, threadId: ThreadId) => void,
 ) {
   const scheduler = createAtomCommandScheduler();
   const concurrency = {
@@ -285,7 +328,14 @@ export function createThreadEnvironmentAtoms<R, E>(
     }),
     delete: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:delete",
-      execute: deleteThread,
+      execute: (input: DeleteThreadInput, _registry, environmentId) =>
+        deleteThread(input).pipe(
+          Effect.tap(() =>
+            Effect.sync(() => {
+              if (!input.onlyIfUnused) onLifecycleCommitted?.(environmentId, input.threadId);
+            }),
+          ),
+        ),
       scheduler,
       concurrency,
     }),
@@ -592,11 +642,61 @@ export function createThreadEnvironmentAtoms<R, E>(
         }),
     }),
   };
+  // The parent has committed. Keep its normal navigation and undo, and retry only
+  // the original command, even after its row disappears from the current list.
+  type ArchiveTarget = Parameters<typeof sent.archive.run>[1] & {
+    readonly onPendingCascade?: (notice: PendingCascade) => void;
+  };
+  const archiveAction = (command: typeof sent.archive) =>
+    rowAction({
+      label: command.label,
+      run: (registry, target: ArchiveTarget) =>
+        command.run(registry, target).pipe(
+          Effect.tap(() =>
+            Effect.sync(() => onLifecycleCommitted?.(target.environmentId, target.input.threadId)),
+          ),
+          Effect.catch((error) => {
+            const notify = target.onPendingCascade ?? onPendingCascade;
+            if (!notify || !isDispatchError(error) || !error.pendingCascade)
+              return Effect.fail(error);
+            const { environmentId } = target;
+            const retry = async () => {
+              const result = await runAtomCommand(
+                registry,
+                command,
+                {
+                  environmentId,
+                  input: { ...target.input, commandId: error.commandId },
+                },
+                { reportFailure: false },
+              );
+              if (result._tag === "Failure") {
+                const failure = squashAtomCommandFailure(result);
+                notify({
+                  environmentId,
+                  threadId: target.input.threadId,
+                  isRetry: true,
+                  message: failure instanceof Error ? failure.message : error.message,
+                  retry,
+                });
+              }
+            };
+            notify({
+              environmentId,
+              threadId: target.input.threadId,
+              isRetry: false,
+              message: error.message,
+              retry,
+            });
+            return Effect.succeed(error.pendingCascade);
+          }),
+        ),
+    });
   const commands = {
     ...sent,
     delete: rowAction(sent.delete),
-    archive: rowAction(sent.archive),
-    unarchive: rowAction(sent.unarchive),
+    archive: archiveAction(sent.archive),
+    unarchive: archiveAction(sent.unarchive),
     settle: rowAction(sent.settle),
     unsettle: rowAction(sent.unsettle),
     snooze: rowAction(sent.snooze),
