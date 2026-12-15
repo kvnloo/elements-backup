@@ -334,10 +334,12 @@ function RemoteSubagentRow(props: {
   const { remoteChild } = props.agent;
   const childRef = scopeThreadRef(remoteChild.environmentId, remoteChild.threadId);
   const connected = useEnvironment(remoteChild.environmentId)?.connection.phase === "connected";
-  const child = useQuietThreadShell(connected ? childRef : null);
+  const child = useQuietThreadShell(childRef);
+  // A disconnected environment's shell may be stale; its details fall back to the recorded task.
+  const liveChild = connected ? child : null;
+  const childSelection = props.agent.origin === "app_owned" ? liveChild?.modelSelection : undefined;
   const provider = props.providers?.find(
-    (entry) =>
-      entry.instanceId === (child?.modelSelection.instanceId ?? props.agent.providerInstanceId),
+    (entry) => entry.instanceId === (childSelection?.instanceId ?? props.agent.providerInstanceId),
   );
   const titles = useEnvironmentQuery(
     connected && child === null
@@ -409,7 +411,7 @@ function RemoteSubagentRow(props: {
         <ThreadHoverCardPopup side="left">
           <LineageSubagentTooltip
             childRef={connected ? childRef : null}
-            childThread={child ?? undefined}
+            childThread={liveChild ?? undefined}
             title={title}
             origin={props.agent.origin}
             model={props.agent.model}
