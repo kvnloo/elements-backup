@@ -10,13 +10,19 @@ import {
   undoDepth,
 } from "@tiptap/pm/history";
 import { Fragment, type Node as ProseMirrorNode, type ResolvedPos, Slice } from "@tiptap/pm/model";
-import { NodeSelection, Selection, TextSelection, type Transaction } from "@tiptap/pm/state";
+import {
+  type EditorState,
+  NodeSelection,
+  Selection,
+  TextSelection,
+  type Transaction,
+} from "@tiptap/pm/state";
 import { Mapping, StepMap } from "@tiptap/pm/transform";
 import type { EditorView } from "@tiptap/pm/view";
 import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
 import { decodeComposerContextFragment } from "@t3tools/shared/composerContextClipboard";
-import { msg } from "gt-react";
 
+import { draftVimHistory } from "./components/chat/composerDraftHistory";
 import { importPastedComposerText } from "./components/composerInlineTokenPaste";
 import { indentCodeBlock, indentedNewlineInCodeBlock } from "./composer-code-block";
 import { listIndentForTab, listOutdentForTab } from "./composer-list-continuation";
@@ -28,10 +34,12 @@ import {
   serializeSelection,
   splitOrLiftListItem,
 } from "./composer-rich-text-doc";
+import { composerBookmarkMapping, recordComposerStepMap } from "./composer-undo-grouping";
 import {
   type ComposerVimController,
   type ComposerVimHooks,
   type ComposerVimOptions,
+  isEscapeKey,
   readComposerVimState,
   setComposerVimState,
 } from "./composer-vim";
@@ -46,7 +54,6 @@ import {
   type ComposerVimProjection,
 } from "./composer-vim-projection";
 import { collectInlineContextIds } from "./lib/composerContextReferences";
-import { m } from "./i18n/messages";
 import { snapVimRange, type VimBuffer, type VimMode, type VimReplacement } from "./vim/vimBuffer";
 import {
   applyVimrc,
@@ -114,9 +121,7 @@ Vim.defineAction("paste", function (this: vimActions, cm, args, vim) {
       Math.max(text.length, size + Number(linewise)) * args.repeat > MAX_RICH_PASTE_CHARS
     ) {
       cm.openNotification(
-        cm.buffer.input.ownerDocument.createTextNode(
-          m(msg("Pasted text is too large for this message")),
-        ),
+        cm.buffer.input.ownerDocument.createTextNode(cm.buffer.options.pasteTooLarge),
       );
       return;
     }
@@ -192,9 +197,6 @@ class ComposerVimHost extends VimHost {
   }
 }
 
-// A single ProseMirror replacement would mark every bookmark in the gaps as deleted.
-const substitutionMaps = new WeakMap<StepMap, StepMap>();
-
 class ComposerVimBuffer implements VimBuffer {
   readonly host = new ComposerVimHost(this);
   readonly input: HTMLElement;
@@ -205,7 +207,7 @@ class ComposerVimBuffer implements VimBuffer {
   } | null = null;
   constructor(
     private readonly editor: Editor,
-    private readonly options: ComposerVimOptions,
+    readonly options: ComposerVimOptions,
   ) {
     this.input = editor.view.dom;
   }
@@ -326,7 +328,7 @@ class ComposerVimBuffer implements VimBuffer {
             edit.text.length,
           );
         }
-        substitutionMaps.set(tr.mapping.maps.at(-1)!, new StepMap(ranges));
+        recordComposerStepMap(tr.mapping.maps.at(-1)!, new StepMap(ranges));
       }
     }
   }
@@ -401,7 +403,7 @@ class ComposerVimBuffer implements VimBuffer {
       !remembered?.contextFragments.length
     )
       return false;
-    let body = remembered?.markdown ?? registerKey(paste.text);
+    let body = remembered?.markdown ?? (paste.linewise ? registerKey(paste.text) : paste.text);
     for (const rawFragment of remembered?.contextFragments ?? []) {
       const fragment = decodeComposerContextFragment(rawFragment);
       if (fragment) {
@@ -574,12 +576,25 @@ class ComposerVimBuffer implements VimBuffer {
     this.lastCheckpointValue = value;
   }
 
+  saveHistory(state: EditorState) {
+    const depth = undoDepth(state);
+    const checkpoints = this.checkpoints.filter((point) => point <= depth);
+    if (checkpoints.at(-1) !== depth) checkpoints.push(depth);
+    draftVimHistory.set(state.doc, { depth, checkpoints, redoTargets: [...this.redoTargets] });
+  }
+
   resetCheckpoints() {
     this.flush();
     const depth = this.sealHistory();
     this.checkpoints.length = 0;
-    for (let i = 0; i <= depth; i += 1) this.checkpoints.push(i);
     this.redoTargets.length = 0;
+    const saved = draftVimHistory.get(this.view.state.doc);
+    if (saved && saved.depth === depth) {
+      this.checkpoints.push(...saved.checkpoints);
+      this.redoTargets.push(...saved.redoTargets);
+    } else {
+      for (let i = 0; i <= depth; i += 1) this.checkpoints.push(i);
+    }
     this.settle(depth);
   }
 
@@ -890,16 +905,6 @@ function containsMarkdownSyntax(text: string) {
   return /[*_~`#>[\]@$-]|^\s*\d+[.)]\s/m.test(text);
 }
 
-function isEscapeKey(event: KeyboardEvent) {
-  return (
-    event.key === "Escape" ||
-    (event.ctrlKey &&
-      !event.metaKey &&
-      !event.altKey &&
-      (event.key === "[" || event.code === "BracketLeft"))
-  );
-}
-
 /** Insert and replace mode type text; the others treat every key as a command. */
 function typesText(mode: VimMode) {
   return mode === "insert" || mode === "replace";
@@ -1101,11 +1106,7 @@ export function createComposerVimController(
       const after = buffer.projection;
       // Map marks through every rewrite, but record only the user's edit for macros and dot.
       const edit = originalComposerEdit(transaction);
-      const mapping = new Mapping(
-        transactions.flatMap((tr) =>
-          tr.mapping.maps.map((map) => substitutionMaps.get(map) ?? map),
-        ),
-      );
+      const mapping = new Mapping(transactions.flatMap((tr) => composerBookmarkMapping(tr).maps));
       host.onChange(
         (offset, assoc) => {
           const result = mapping.mapResult(composerVimPosition(before, offset), assoc);
@@ -1136,6 +1137,7 @@ export function createComposerVimController(
 
   const onFocusIn = () => syncMenuKeys(readVimMode(host));
   const onFocusOut = (event: FocusEvent) => {
+    host.clipboardRequest = null;
     syncMenuKeys(null);
     pendingDeadKey = false;
     const next = event.relatedTarget;
@@ -1302,6 +1304,7 @@ export function createComposerVimController(
     handleKeyDown,
     handleTextInput,
     onEditableChange,
+    saveHistory: (state) => buffer.saveHistory(state),
     reset,
     destroy() {
       destroyed = true;
