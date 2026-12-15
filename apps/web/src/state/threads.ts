@@ -19,8 +19,8 @@ import type { EnvironmentId, OrchestrationV2ThreadShell, ThreadId } from "@t3too
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
 
-import { msg } from "gt-react";
-import { m } from "../i18n/messages";
+import { msg, useMessages } from "gt-react";
+import { createElement } from "react";
 import { stackedThreadToast, toastManager } from "../components/ui/toast";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { orchestrationEnvironment } from "./orchestration";
@@ -39,6 +39,11 @@ export const olderSettledThreads = createOlderSettledThreadAtoms(
   connectionAtomRuntime,
   environmentShell.stateAtom,
 );
+function CascadeLabel({ label }: { label: string }) {
+  const m = useMessages();
+  return m(label);
+}
+
 const pendingCascades = new Map<string, { id: string; retry: () => Promise<void> }>();
 function dismissCascade(environmentId: EnvironmentId, threadId: ThreadId) {
   const key = JSON.stringify([environmentId, threadId]);
@@ -65,11 +70,11 @@ export const threadEnvironment = createThreadEnvironmentAtoms(
     const id = toastManager.add({
       ...stackedThreadToast({
         type: "warning",
-        title: m(msg("Subagents")),
+        title: createElement(CascadeLabel, { label: msg("Subagents") }),
         description: message,
         timeout: 0,
         actionProps: {
-          children: m(msg("Retry")),
+          children: createElement(CascadeLabel, { label: msg("Retry") }),
           onClick: async () => {
             if (retrying || pendingCascades.get(key)?.id !== id) return;
             retrying = true;

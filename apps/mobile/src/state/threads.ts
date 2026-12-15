@@ -14,8 +14,7 @@ import { createSteadyShellAtoms } from "@t3tools/client-runtime/state/shell";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 
-import { msg } from "gt-react-native";
-import { m } from "../i18n/messages";
+import { getMessages, msg } from "gt-react-native";
 import * as Dialog from "../components/ui/Dialog";
 import { orchestrationEnvironment } from "./orchestration";
 import { environmentCatalog } from "../connection/catalog";
@@ -44,7 +43,8 @@ export const threadEnvironment = createThreadEnvironmentAtoms(
   threadFamilies.snapshotAtom,
   environmentShell.statusAtom,
   environmentShell.commandHistoryAtom,
-  ({ environmentId, message, retry }) =>
+  async ({ environmentId, message, retry }) => {
+    const m = await getMessages();
     Dialog.confirm({
       queue: true,
       title: m(msg("Threads")),
@@ -56,7 +56,8 @@ export const threadEnvironment = createThreadEnvironmentAtoms(
           orchestrationEnvironment.archivedShellSnapshot({ environmentId, input: {} }),
         );
       },
-    }),
+    });
+  },
 );
 export const environmentThreads = createEnvironmentThreadStateAtoms(connectionAtomRuntime);
 export const environmentThreadDetails = createEnvironmentThreadDetailAtoms(
