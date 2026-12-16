@@ -79,7 +79,7 @@ import { useEnvironment, useEnvironmentProviders } from "../../state/environment
 import { serverEnvironment } from "../../state/server";
 import {
   applyProviderInstanceSettings,
-  brandProviderInstanceEntries,
+  deriveBrandedProviderInstanceEntries,
   deriveProviderInstanceEntries,
   hasInstanceBadge,
 } from "../../providerInstances";
@@ -339,10 +339,10 @@ function RemoteSubagentRow(props: {
   const remoteSettings = useAtomValue(
     serverEnvironment.settingsValueAtom(remoteChild.environmentId),
   );
-  const remoteDerived = props.provider ? deriveProviderInstanceEntries([props.provider]) : [];
-  const remoteProviderEntries = remoteSettings
-    ? brandProviderInstanceEntries(remoteDerived, remoteSettings)
-    : remoteDerived;
+  const remoteProviderEntries = deriveBrandedProviderInstanceEntries(
+    props.provider ? [props.provider] : [],
+    remoteSettings,
+  );
   const childRef = scopeThreadRef(remoteChild.environmentId, remoteChild.threadId);
   const childTitle = useQuietThreadShellSelector(childRef, selectShellTitle);
   const connected = useEnvironment(remoteChild.environmentId)?.connection.phase === "connected";

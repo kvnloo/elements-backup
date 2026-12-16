@@ -6,7 +6,7 @@ import { CircleAlertIcon, GitBranchIcon } from "lucide-react";
 import { useGT } from "gt-react";
 
 import { useSupportsMultiplePullRequests } from "~/hooks/useSupportsMultiplePullRequests";
-import { brandProviderInstanceEntries, deriveProviderInstanceEntries } from "~/providerInstances";
+import { deriveBrandedProviderInstanceEntries } from "~/providerInstances";
 import { useQuietThreadShell, type useProject } from "~/state/entities";
 import { useEnvironmentProviders } from "~/state/environments";
 import { serverEnvironment } from "~/state/server";
@@ -46,10 +46,7 @@ export function ThreadChipHoverCard(props: {
         null)
       : null;
   const providerEntry = provider
-    ? (settings
-        ? brandProviderInstanceEntries(deriveProviderInstanceEntries([provider]), settings)
-        : deriveProviderInstanceEntries([provider])
-      )[0]
+    ? deriveBrandedProviderInstanceEntries([provider], settings)[0]
     : undefined;
   const model = shell
     ? provider?.models.find((entry) => entry.slug === shell.modelSelection.model)

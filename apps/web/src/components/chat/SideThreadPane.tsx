@@ -40,10 +40,7 @@ import { useQuietThreadProjection, useQuietThreadShell } from "../../state/entit
 import { useEnvironmentProviders } from "../../state/environments";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { serverEnvironment } from "../../state/server";
-import {
-  brandProviderInstanceEntries,
-  deriveProviderInstanceEntries,
-} from "../../providerInstances";
+import { deriveBrandedProviderInstanceEntries } from "../../providerInstances";
 import { useEnvironmentScope } from "../../state/session";
 import { useEnvironmentShellStatus } from "../../state/shell";
 import { threadEnvironment, useEnvironmentThread } from "../../state/threads";
@@ -189,10 +186,7 @@ export default function SideThreadPane(props: {
   const projection = useQuietThreadProjection(threadRef)?.projection;
   const providers = useEnvironmentProviders().get(parentRef.environmentId);
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(parentRef.environmentId));
-  const derivedProviderEntries = deriveProviderInstanceEntries(providers ?? []);
-  const providerEntries = settings
-    ? brandProviderInstanceEntries(derivedProviderEntries, settings)
-    : derivedProviderEntries;
+  const providerEntries = deriveBrandedProviderInstanceEntries(providers ?? [], settings);
   const thread = shell ?? projection?.thread ?? null;
   // `EnvironmentThreadShell` omits `creationSource`; read the underlying wire shell or projection thread.
   const threadMeta = shell?.source ?? projection?.thread ?? null;
