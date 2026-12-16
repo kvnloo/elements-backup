@@ -165,6 +165,21 @@ describe("isFreshFirstRunWorkspace", () => {
     ).toBe(true);
   });
 
+  it("rejects a used bootstrap thread even before its project has loaded", () => {
+    expect(
+      isFreshFirstRunWorkspace({
+        primaryEnvironmentId,
+        serverCwd: "/projects/current",
+        bootstrapProjectId: bootstrapProject.id,
+        bootstrapThreadId: bootstrapThread.id,
+        bootstrapProjectCreated: true,
+        bootstrapThreadCreated: true,
+        projects: [],
+        threads: [{ ...bootstrapThread, latestUserMessageAt: "2026-06-20T00:00:00.000Z" }],
+      }),
+    ).toBe(false);
+  });
+
   it("rejects an existing unused cwd project and thread reused by startup", () => {
     expect(
       isFreshFirstRunWorkspace({

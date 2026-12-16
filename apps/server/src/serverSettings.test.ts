@@ -499,10 +499,22 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       const serverConfig = yield* ServerConfig.ServerConfig;
       const fileSystem = yield* FileSystem.FileSystem;
       const serverSettings = yield* ServerSettingsModule.ServerSettingsService;
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`
+        INSERT INTO provider_session_runtime (
+          thread_id, provider_name, provider_instance_id, adapter_key, status, last_seen_at
+        ) VALUES
+          ('first', 'cursor', 'cursor_work', 'cursor', 'stopped', '2026-06-20T00:00:00.000Z'),
+          ('second', 'opencode', 'opencode_work', 'opencode', 'stopped', '2026-06-20T00:00:00.000Z')
+      `;
       yield* fileSystem.writeFileString(
         serverConfig.settingsPath,
         JSON.stringify({
           addProjectBaseDirectory: "~/Development",
+          providerInstances: {
+            cursor_work: { driver: "cursor", config: { enabled: false } },
+            opencode_work: { driver: "opencode" },
+          },
           providers: {
             codex: { binaryPath: "/opt/guard/bin/codex" },
             claudeAgent: { enabled: false },
@@ -516,6 +528,15 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       const settings = yield* serverSettings.getSettings;
 
       assert.deepEqual(settings.providerInstances, {
+        [ProviderInstanceId.make("cursor_work")]: {
+          driver: ProviderDriverKind.make("cursor"),
+          enabled: false,
+          config: {},
+        },
+        [ProviderInstanceId.make("opencode_work")]: {
+          driver: ProviderDriverKind.make("opencode"),
+          enabled: true,
+        },
         [ProviderInstanceId.make("codex")]: {
           driver: ProviderDriverKind.make("codex"),
           config: { binaryPath: "/opt/guard/bin/codex" },

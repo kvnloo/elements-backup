@@ -75,42 +75,35 @@ export function isFreshFirstRunWorkspace(input: FirstRunWorkspaceInput): boolean
     return false;
   }
 
+  // The welcome can identify reused projects and threads before their rows arrive.
+  if (
+    (input.bootstrapProjectId !== undefined && input.bootstrapProjectCreated !== true) ||
+    (input.bootstrapThreadId !== undefined && input.bootstrapThreadCreated !== true)
+  ) {
+    return false;
+  }
+
   const bootstrapProject = input.projects[0];
-  if (bootstrapProject !== undefined) {
-    if (
-      input.bootstrapProjectCreated !== true ||
-      input.bootstrapProjectId !== bootstrapProject.id ||
+  if (
+    bootstrapProject !== undefined &&
+    (input.bootstrapProjectId !== bootstrapProject.id ||
       input.serverCwd === null ||
       bootstrapProject.environmentId !== input.primaryEnvironmentId ||
       normalizeProjectPathForComparison(bootstrapProject.workspaceRoot) !==
-        normalizeProjectPathForComparison(input.serverCwd)
-    ) {
-      return false;
-    }
-  }
-
-  if (bootstrapProject === undefined) {
-    // No project evidence yet. A bootstrap project from an earlier session means an
-    // existing workspace whose projects have not loaded, not a fresh one; only a
-    // project created by this startup (or no bootstrap project at all) is fresh.
-    return input.bootstrapProjectCreated === true || input.bootstrapProjectId === undefined;
+        normalizeProjectPathForComparison(input.serverCwd))
+  ) {
+    return false;
   }
 
   const bootstrapThread = input.threads[0];
-  if (bootstrapThread === undefined) {
-    // Same for the bootstrap thread once its project is confirmed above.
-    return input.bootstrapThreadCreated === true || input.bootstrapThreadId === undefined;
-  }
-
   return (
-    bootstrapProject !== undefined &&
-    input.bootstrapThreadCreated === true &&
-    input.bootstrapThreadId === bootstrapThread.id &&
-    bootstrapThread.environmentId === input.primaryEnvironmentId &&
-    bootstrapThread.projectId === bootstrapProject.id &&
-    bootstrapThread.latestRun === null &&
-    bootstrapThread.latestUserMessageAt === null &&
-    bootstrapThread.runtime === null
+    bootstrapThread === undefined ||
+    (input.bootstrapThreadId === bootstrapThread.id &&
+      bootstrapThread.environmentId === input.primaryEnvironmentId &&
+      bootstrapThread.projectId === input.bootstrapProjectId &&
+      bootstrapThread.latestRun === null &&
+      bootstrapThread.latestUserMessageAt === null &&
+      bootstrapThread.runtime === null)
   );
 }
 

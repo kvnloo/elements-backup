@@ -1141,12 +1141,12 @@ const make = Effect.gen(function* () {
             ),
           );
 
+    // Promote config-only disables before history can infer an enabled instance.
+    const normalized = normalizeProviderInstances(settings);
     const loaded = migrateProviderDisplayNames(
-      normalizeProviderInstances(
-        legacyProviders === undefined
-          ? settings
-          : migrateLegacyProviderSettings(settings, legacyProviders, yield* readProviderHistory),
-      ),
+      legacyProviders === undefined
+        ? normalized
+        : migrateLegacyProviderSettings(normalized, legacyProviders, yield* readProviderHistory),
     );
     const folded = settingsFileTrusted
       ? foldLegacyProjectSettings(loaded, legacyProjectRows)
