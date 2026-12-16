@@ -105,6 +105,7 @@ function sideChatOwnerFor(target: EventTarget | null): Element | null {
 
 interface ChatShortcutsInput {
   readonly enabled: boolean;
+  readonly workspacePane?: HTMLElement | null;
   /**
    * A side chat inside another chat handles its pane's find and queue, composer chords, and
    * the popups it portals out via a capture listener on `window`, while keeping Escape find
@@ -152,7 +153,18 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
     pendingStops.current.add(event);
     return true;
   };
+  const outsideWorkspaceScope = (event: KeyboardEvent) => {
+    if (!input.workspacePane) return false;
+    const owner = isElementOfAnyWindow(event.target)
+      ? event.target.closest("[data-split-pane]")
+      : null;
+    return (
+      !input.enabled ||
+      (owner !== null && owner !== input.workspacePane.closest("[data-split-pane]"))
+    );
+  };
   const handleShortcut = useEffectEvent((event: KeyboardEvent) => {
+    if (outsideWorkspaceScope(event)) return;
     if (isElementOfAnyWindow(event.target) && event.target.closest("[data-keybinding-capture]")) {
       return;
     }
@@ -242,6 +254,7 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
     event.stopPropagation();
   });
   const handleEscape = useEffectEvent((event: KeyboardEvent) => {
+    if (outsideWorkspaceScope(event)) return;
     if (
       event.key !== "Escape" ||
       (!embedded && !input.enabled) ||
