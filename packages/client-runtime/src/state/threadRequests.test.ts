@@ -16,7 +16,10 @@ import { mFallback, type M } from "gt-i18n";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { Atom, AtomRegistry, AsyncResult } from "effect/reactivity";
 import * as Cause from "effect/Cause";
-import { applyOrchestrationV2ProjectionEvent } from "./orchestrationV2Projection.ts";
+import {
+  applyOrchestrationV2ProjectionEvent,
+  getProjectionArrayReplacementIndex,
+} from "./orchestrationV2Projection.ts";
 import { v2Now, v2Projection, v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
 import {
   createQuestionHistoryProjector,
@@ -419,6 +422,7 @@ describe("question history through exact row replacements", () => {
     const whileOverlaid = step(updated(current, assistantItem(2, "Hello there")));
     expect(whileOverlaid[0]).toBe(answered[0]);
     expect(whileOverlaid[3]).toBe(answered[3]);
+    expect(getProjectionArrayReplacementIndex(answered, whileOverlaid)).toBe(2);
 
     const changedAnswer = step({
       ...current,
