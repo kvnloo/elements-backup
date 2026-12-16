@@ -141,7 +141,6 @@ it.each(["available", "full", "duplicate"] as const)(
             pendingUserInputs: [],
             supportsQuestionAttachments: true,
             isLiteralPendingAnswer: true,
-            projectSelectionRequired: false,
             questionAttachmentTarget: question,
             attachmentTargetKey: question,
             attachmentDraftTarget: question,
@@ -237,7 +236,6 @@ it("prepares a repeated paste without a tile, and still keeps a different image"
     pendingUserInputs: [],
     supportsQuestionAttachments: false,
     isLiteralPendingAnswer: false,
-    projectSelectionRequired: false,
     questionAttachmentTarget: null,
     attachmentTargetKey: target,
     attachmentDraftTarget: target,
@@ -286,6 +284,69 @@ it("prepares a repeated paste without a tile, and still keeps a different image"
   expect(composerImagesRef.current).toHaveLength(2);
 });
 
+it("inserts an inline chip for an image pasted into an empty draft", async () => {
+  const target = DraftId.make("intake-empty-draft-chip");
+  const store = useComposerDraftStore.getState();
+  using _draft = { [Symbol.dispose]: () => store.clearComposerContent(target) };
+  compression.prepare.mockReset().mockImplementation(compress);
+  const composerImagesRef = { current: [] as ComposerImageAttachment[] };
+  const addImages = (images: ComposerImageAttachment[]) => {
+    const ids = store.addImages(target, images);
+    composerImagesRef.current =
+      useComposerDraftStore.getState().getComposerDraft(target)?.images ?? [];
+    return ids;
+  };
+  const insertAttachmentReferences = vi.fn(() => true);
+  const input = {
+    activeThreadId: ThreadId.make("thread"),
+    activePendingProgress: null,
+    activePendingIsResponding: false,
+    pendingUserInputs: [],
+    supportsQuestionAttachments: false,
+    isLiteralPendingAnswer: false,
+    questionAttachmentTarget: null,
+    attachmentTargetKey: target,
+    attachmentDraftTarget: target,
+    fileStagingLimit: null,
+    promptRef: { current: "" },
+    composerImagesRef,
+    composerFilesRef: { current: [] },
+    composerEditorRef: { current: null },
+    isRevertingCheckpointRef: { current: false },
+    setThreadError: () => {},
+    countReservedAttachments: () =>
+      composerImagesRef.current.length + getPreparingComposerImages(target).length,
+    addComposerImage: (image: ComposerImageAttachment) => addImages([image]),
+    addComposerImagesToDraft: addImages,
+    addComposerFilesToDraft: () => ({ addedIds: [], committedIds: [] }),
+    removeComposerImageFromDraft: () => {},
+    insertAttachmentReferences,
+  } satisfies IntakeInput;
+  let intake!: Intake;
+  await using _screen = await render(
+    <Harness
+      input={input}
+      ready={(value) => {
+        intake = value;
+      }}
+    />,
+  );
+
+  let inserted = false;
+  await act(async () => {
+    inserted = await intake.addComposerAttachments([pastedImage()]);
+  });
+
+  expect(inserted).toBe(true);
+  expect(insertAttachmentReferences).toHaveBeenCalledOnce();
+  expect(insertAttachmentReferences).toHaveBeenCalledWith(
+    [expect.objectContaining({ kind: "image", label: "image.png" })],
+    undefined,
+    undefined,
+    undefined,
+  );
+});
+
 it("names folded pastes from the draft's current files", async () => {
   const target = DraftId.make("intake-folded-paste-names");
   const store = useComposerDraftStore.getState();
@@ -299,7 +360,6 @@ it("names folded pastes from the draft's current files", async () => {
     pendingUserInputs: [],
     supportsQuestionAttachments: false,
     isLiteralPendingAnswer: false,
-    projectSelectionRequired: false,
     questionAttachmentTarget: null,
     attachmentTargetKey: target,
     attachmentDraftTarget: target,
@@ -406,7 +466,6 @@ it("falls back to local file paths when files exceed attachment limits", async (
     pendingUserInputs: [],
     supportsQuestionAttachments: false,
     isLiteralPendingAnswer: false,
-    projectSelectionRequired: false,
     questionAttachmentTarget: null,
     attachmentTargetKey: target,
     attachmentDraftTarget: target,
