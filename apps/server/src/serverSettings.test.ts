@@ -8,6 +8,7 @@ import {
   ProjectScript,
   ProviderDriverKind,
   ProviderInstanceId,
+  resolveProviderInstanceEnabled,
   SecretProviderId,
   ServerSettings,
   ServerSettingsPatch,
@@ -533,6 +534,31 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         driver: "codex",
         config: { binaryPath: "/opt/guard/bin/codex" },
       });
+    }).pipe(Effect.provide(layerServerSettings())),
+  );
+
+  it.effect("keeps a provider turned on when its saved config still carries enabled:false", () =>
+    Effect.gen(function* () {
+      const serverConfig = yield* ServerConfig.ServerConfig;
+      const fileSystem = yield* FileSystem.FileSystem;
+      const serverSettings = yield* ServerSettingsModule.ServerSettingsService;
+      const instanceId = ProviderInstanceId.make("opencode");
+
+      const next = yield* serverSettings.updateProviderInstance({
+        operation: "upsert",
+        instanceId,
+        instance: {
+          driver: ProviderDriverKind.make("opencode"),
+          enabled: true,
+          config: { binaryPath: "", enabled: false, serverUrl: "", customModels: [] },
+        },
+      });
+
+      assert.isTrue(resolveProviderInstanceEnabled(next.providerInstances[instanceId]!));
+      const persisted = yield* fileSystem
+        .readFileString(serverConfig.settingsPath)
+        .pipe(Effect.flatMap(decodeServerSettingsJson));
+      assert.isTrue(resolveProviderInstanceEnabled(persisted.providerInstances[instanceId]!));
     }).pipe(Effect.provide(layerServerSettings())),
   );
 

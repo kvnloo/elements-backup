@@ -135,6 +135,36 @@ describe("isFreshFirstRunWorkspace", () => {
     ).toBe(true);
   });
 
+  it("rejects an existing workspace whose projects have not loaded yet", () => {
+    expect(
+      isFreshFirstRunWorkspace({
+        primaryEnvironmentId,
+        serverCwd: "/projects/current",
+        bootstrapProjectId: bootstrapProject.id,
+        bootstrapThreadId: bootstrapThread.id,
+        bootstrapProjectCreated: false,
+        bootstrapThreadCreated: false,
+        projects: [],
+        threads: [],
+      }),
+    ).toBe(false);
+  });
+
+  it("accepts a just-created bootstrap workspace whose projects have not loaded yet", () => {
+    expect(
+      isFreshFirstRunWorkspace({
+        primaryEnvironmentId,
+        serverCwd: "/projects/current",
+        bootstrapProjectId: bootstrapProject.id,
+        bootstrapThreadId: bootstrapThread.id,
+        bootstrapProjectCreated: true,
+        bootstrapThreadCreated: true,
+        projects: [],
+        threads: [],
+      }),
+    ).toBe(true);
+  });
+
   it("rejects an existing unused cwd project and thread reused by startup", () => {
     expect(
       isFreshFirstRunWorkspace({

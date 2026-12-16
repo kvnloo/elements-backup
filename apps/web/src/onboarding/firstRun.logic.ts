@@ -89,9 +89,17 @@ export function isFreshFirstRunWorkspace(input: FirstRunWorkspaceInput): boolean
     }
   }
 
+  if (bootstrapProject === undefined) {
+    // No project evidence yet. A bootstrap project from an earlier session means an
+    // existing workspace whose projects have not loaded, not a fresh one; only a
+    // project created by this startup (or no bootstrap project at all) is fresh.
+    return input.bootstrapProjectCreated === true || input.bootstrapProjectId === undefined;
+  }
+
   const bootstrapThread = input.threads[0];
   if (bootstrapThread === undefined) {
-    return true;
+    // Same for the bootstrap thread once its project is confirmed above.
+    return input.bootstrapThreadCreated === true || input.bootstrapThreadId === undefined;
   }
 
   return (

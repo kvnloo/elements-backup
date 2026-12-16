@@ -239,13 +239,14 @@ const carryCheckedSecret = <R>(
   };
 };
 
-/** Conflicting saved flags must preserve any explicit disable. */
+/** The instance flag wins over a config flag, matching `resolveProviderInstanceEnabled`. */
 const resolveEntryEnabled = (entry: ProviderInstanceConfig, typedConfig: unknown): boolean => {
-  const rawConfigEnabled = providerInstanceConfigEnabledFlag(entry.config);
-  if (entry.enabled === false || rawConfigEnabled === false) {
-    return false;
-  }
-  return entry.enabled ?? providerInstanceConfigEnabledFlag(typedConfig) ?? true;
+  return (
+    entry.enabled ??
+    providerInstanceConfigEnabledFlag(entry.config) ??
+    providerInstanceConfigEnabledFlag(typedConfig) ??
+    true
+  );
 };
 
 type BlockedReason = (driver: ProviderDriverKind) => string | undefined;

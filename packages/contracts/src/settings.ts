@@ -2048,11 +2048,14 @@ export const resolveProviderInstanceEnabled = (
   instance: Pick<ProviderInstanceConfig, "driver" | "enabled" | "config">,
 ): boolean => {
   if (instance.driver === "grok") return false;
-  const configEnabled = providerInstanceConfigEnabledFlag(instance.config);
-  if (instance.enabled === false || configEnabled === false) {
-    return false;
-  }
-  return instance.enabled ?? configEnabled ?? defaultEnabledForDriver(instance.driver);
+  // The instance flag is the switch the UI writes; a config flag is a legacy
+  // leftover (driver schemas decode one from their default) and only fills in
+  // when the instance carries no flag of its own.
+  return (
+    instance.enabled ??
+    providerInstanceConfigEnabledFlag(instance.config) ??
+    defaultEnabledForDriver(instance.driver)
+  );
 };
 
 export const resolveProjectProviderInstanceEnabled = (

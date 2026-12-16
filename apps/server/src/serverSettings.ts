@@ -98,7 +98,8 @@ const decodeServerSettings = Schema.decodeUnknownEffect(ServerSettings);
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
 
-// Conflicting flags resolve to false to preserve user disables.
+// The instance flag wins over a config flag: it is the switch the UI writes, while a
+// config flag is a legacy leftover a driver-schema decode can re-materialize.
 const normalizeProviderInstances = (settings: ServerSettings): ServerSettings => {
   let changed = false;
   const providerInstances: Record<string, ProviderInstanceConfig> = {};
@@ -117,10 +118,7 @@ const normalizeProviderInstances = (settings: ServerSettings): ServerSettings =>
     const { enabled: configEnabled, ...restConfig } = config as Record<string, unknown> & {
       readonly enabled: boolean;
     };
-    const resolved =
-      instance.enabled === false || configEnabled === false
-        ? false
-        : (instance.enabled ?? configEnabled);
+    const resolved = instance.enabled ?? configEnabled;
     changed = true;
     providerInstances[instanceId] = {
       ...instance,

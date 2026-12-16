@@ -184,7 +184,7 @@ describe("ClientSettings quit confirmation", () => {
 });
 
 describe("provider enabled defaults", () => {
-  it("resolves instance enabled state with explicit false winning", () => {
+  it("resolves instance enabled state with the instance flag winning", () => {
     const cursor = ProviderDriverKind.make("cursor");
     const codex = ProviderDriverKind.make("codex");
     expect(resolveProviderInstanceEnabled({ driver: cursor, config: {} })).toBe(false);
@@ -203,7 +203,7 @@ describe("provider enabled defaults", () => {
     );
     expect(
       resolveProviderInstanceEnabled({ driver: cursor, enabled: true, config: { enabled: false } }),
-    ).toBe(false);
+    ).toBe(true);
     expect(
       resolveProviderInstanceEnabled({ driver: codex, enabled: false, config: { enabled: true } }),
     ).toBe(false);
