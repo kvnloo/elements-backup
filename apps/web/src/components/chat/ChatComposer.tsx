@@ -71,7 +71,7 @@ import * as Schema from "effect/Schema";
 import { formatComposerModelMention } from "@t3tools/client-runtime/composer-model-mentions";
 import { isPasteAsTextShortcut } from "@t3tools/client-runtime/text-paste";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { isTriggerAtPromptStart, serializeComposerFileLink } from "@t3tools/shared/composerTrigger";
+import { serializeComposerFileLink } from "@t3tools/shared/composerTrigger";
 import {
   canFallbackLocalFileToPath,
   type FolderDropTarget,
@@ -221,6 +221,7 @@ import {
   insertInlineContextReference,
   inlineContextReferenceReplacement,
   leadingBoundary,
+  promptAfterLeadingImages,
 } from "~/lib/composerContextReferences";
 import {
   attachmentContextRecord,
@@ -1426,12 +1427,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       composerEnvironmentContexts.length,
   });
   const composerTriggerKind = composerTrigger?.kind ?? null;
-  const slashCommandAtPromptStart =
-    composerTrigger?.kind === "slash-command" &&
-    isTriggerAtPromptStart(
-      activePendingProgress ? activePendingProgress.customAnswer : prompt,
-      composerTrigger,
-    );
+  const slashCommandPrefix =
+    composerTrigger?.kind === "slash-command"
+      ? (activePendingProgress?.customAnswer ?? prompt).slice(0, composerTrigger.rangeStart)
+      : "";
   const compactSlashCommandAvailable =
     composerTrigger?.kind === "slash-command" &&
     !compactThreadUnavailable &&
@@ -1459,7 +1458,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     sideChatDisabledReason: props.sideChatDisabledReason ?? null,
     freshSessionAvailable: props.onFreshSession !== undefined,
     compactSlashCommandAvailable,
-    slashCommandAtPromptStart,
+    slashCommandPrefix,
     selectedProvider,
     selectedProviderSkills,
     selectedProviderSlashCommands,
@@ -3242,7 +3241,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     composerEnvironmentContexts.length === 0;
   const codexFeedbackOffered = selectedProvider === "codex" && multipleModelSelections === null;
   const commandRunsLocally = composerRunsDraftLocally({
-    text: prompt,
+    text: composerSendState.trimmedPrompt.startsWith("/")
+      ? promptAfterLeadingImages(prompt)
+      : prompt,
     commandText: composerSendState.trimmedPrompt,
     holdsOnlyText: holdsNoAttachedContext && replyTo === null,
     sideChat: props.sideChatAvailable === true || (props.sideChatDisabledReason ?? null) !== null,
@@ -3620,11 +3621,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const addComposerAttachmentsAndFocus = (files: File[]) => {
     if (speechInput.freezesEditor) return;
     const draftKey = attachmentTargetKeyRef.current;
-    // Inserting a chip refocuses the editor after the draft renders. Intake can finish after a
-    // switch to another chat; leave that chat's focus alone.
+    // The native picker can blur and collapse the phone composer. Inserting at a captured
+    // position updates the editor without focusing it.
     void addComposerAttachments(files).then((inserted) => {
       const sameDraft = composerMountedRef.current && attachmentTargetKeyRef.current === draftKey;
-      if (!inserted && sameDraft) focusComposer();
+      if (sameDraft && (!inserted || isComposerCollapsedMobile)) focusComposer();
     });
   };
 
@@ -3820,7 +3821,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         htmlImageContent === "image-and-text" ||
         (pastedContext && htmlImageContent === "only-image"),
     });
-    if (imagesBesideText.length > 0) void addComposerAttachments(imagesBesideText);
+    if (imagesBesideText.length > 0) {
+      void addComposerAttachments(imagesBesideText, { skipImageInlineChip: true });
+    }
     if (pastedContext) return;
     if (!foldPastedText(paste.text, bypassAutoAttachment)) {
       return;

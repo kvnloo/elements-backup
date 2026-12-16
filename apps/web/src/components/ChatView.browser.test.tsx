@@ -221,7 +221,6 @@ it.each(["image only", "text with an image"] as const)(
     // The send needs the project, which arrives with the shell snapshot.
     await expect.element(page.getByText("render", { exact: true }).first()).toBeVisible();
 
-    // Each case starts blank, so the pasted image sits beside the text rather than inline.
     expect(editor.element().textContent).toBe("");
     await userEvent.click(editor);
     const clipboardData = new DataTransfer();
@@ -232,6 +231,9 @@ it.each(["image only", "text with an image"] as const)(
         new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }),
       );
     await expect.element(page.getByRole("img", { name: "shot.png" })).toBeVisible();
+    await expect
+      .element(editor.getByRole("button", { name: /^Image attachment, shot\.png,/ }))
+      .toBeVisible();
     if (kind === "text with an image") await insertText("Describe this");
     await userEvent.keyboard("{Enter}");
     await vi.waitFor(() => expect(launch.calls).toHaveLength(1));
@@ -576,6 +578,7 @@ it("/side sends the draft's attachments and context, and keeps them when it does
 
   const editor = page.getByRole("textbox", { name: `Message ${thread.title}`, exact: true });
   const image = page.getByRole("img", { name: "shot.png" });
+  const chip = editor.getByRole("button", { name: /^Image attachment, shot\.png,/ });
   const sendImageToSideChat = async () => {
     await userEvent.click(editor);
     const clipboardData = new DataTransfer();
@@ -586,6 +589,7 @@ it("/side sends the draft's attachments and context, and keeps them when it does
         new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }),
       );
     await expect.element(image).toBeVisible();
+    await expect.element(chip).toBeVisible();
     await insertText("/side what is this?");
     await userEvent.keyboard("{Enter}");
     await expect.element(image).not.toBeInTheDocument();
@@ -639,10 +643,11 @@ it("/side sends the draft's attachments and context, and keeps them when it does
   );
   await rejectPendingCommand("Side chats are paused.");
   await expect.element(image).toBeVisible();
+  await expect.element(chip).toBeVisible();
   await vi.waitFor(() =>
     expect((editor.element() as HTMLElement).innerText.split("\n").filter(Boolean)).toEqual([
       "next draft",
-      "/side what is this?",
+      "shot.png /side what is this?",
     ]),
   );
 });

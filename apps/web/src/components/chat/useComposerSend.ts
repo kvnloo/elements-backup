@@ -98,6 +98,7 @@ import {
   collectInlineContextIds,
   ensureInlineContextReferences,
   formatInlineContextReference,
+  promptAfterLeadingImages,
 } from "../../lib/composerContextReferences";
 import {
   asKnownContextRecord,
@@ -498,7 +499,7 @@ export function useComposerSend(input: ComposerSendInput) {
     // `/side` beats an open question and a plan follow-up, which would send the text to main.
     const sideChatCommand =
       sendCtx && !directAnnotation && !queuedRunEdit.isEditing
-        ? parseSideChatCommand(promptAtSend)
+        ? parseSideChatCommand(promptAfterLeadingImages(promptAtSend))
         : null;
     const answeringQuestion =
       Boolean(activePendingUserInput) && sendCtx?.answeringPendingUserInput !== false;
@@ -869,7 +870,7 @@ export function useComposerSend(input: ComposerSendInput) {
     if (warnStrandedThreadContext(promptForSend, composerThreadContexts)) return;
     if (queuedRunEdit.isEditing) {
       // A queued message stays in its thread, so saving `/side` would send it to main.
-      if (!directAnnotation && parseSideChatCommand(promptAtSend)) {
+      if (!directAnnotation && parseSideChatCommand(promptAfterLeadingImages(promptAtSend))) {
         toastManager.add(
           stackedThreadToast({
             type: "warning",
@@ -1823,7 +1824,7 @@ export function useComposerSend(input: ComposerSendInput) {
         )
       ) {
         // A draft typed meanwhile keeps the composer, so the failed text stays reachable here.
-        const hasText = sendSnapshot.draftText.trim().length > 0;
+        const hasText = promptAfterLeadingImages(sendSnapshot.draftText).trim().length > 0;
         // Its attachments copy as context records, so pasting the message brings them back.
         const inlineContextIds = new Set(collectInlineContextIds(sendSnapshot.draftText));
         const failedRecords: ComposerContextRecord[] = [];

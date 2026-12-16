@@ -5,6 +5,7 @@ import {
 } from "@t3tools/shared/searchRanking";
 
 import type { ComposerCommandItem } from "./ComposerCommandMenu";
+import { promptAfterLeadingImages } from "../../lib/composerContextReferences";
 import { scoreProviderSkill } from "../../providerSkillSearch";
 
 type SlashSearchItem = Extract<
@@ -12,21 +13,21 @@ type SlashSearchItem = Extract<
   { type: "slash-command" | "provider-slash-command" | "skill" }
 >;
 
-/** Provider commands, `/side`, `/btw` and `/clear` work only at the message start. */
+/** Side chats also accept images before the command. */
 export function slashCommandItemsForPromptPosition(
   items: ReadonlyArray<SlashSearchItem>,
-  isAtPromptStart: boolean,
+  prefix: string,
 ): SlashSearchItem[] {
-  if (isAtPromptStart) {
+  if (prefix.trim() === "") {
     return [...items];
   }
+  const imagesOnly = promptAfterLeadingImages(prefix).trim() === "";
   return items.filter(
     (item) =>
       item.type === "skill" ||
       (item.type === "slash-command" &&
-        item.command !== "side" &&
-        item.command !== "btw" &&
-        item.command !== "clear"),
+        item.command !== "clear" &&
+        (imagesOnly || (item.command !== "side" && item.command !== "btw"))),
   );
 }
 

@@ -38,6 +38,17 @@ export function stripInlineContextReferences(prompt: string): string {
   return replaceComposerContextReferences(prompt, () => "");
 }
 
+/** An image pasted before /side is already attached, so the command still starts the message. */
+export function promptAfterLeadingImages(prompt: string): string {
+  if (!prompt.trimStart().startsWith("![")) return prompt;
+  let end = 0;
+  for (const reference of collectComposerContextReferences(prompt)) {
+    if (reference.kind !== "image" || prompt.slice(end, reference.start).trim()) break;
+    end = reference.end;
+  }
+  return prompt.slice(end);
+}
+
 const FENCE_LINE = /^[ \t>]*(?:`{3,}|~{3,})[ \t\r]*$/;
 
 export function leadingBoundary(prompt: string, start: number): "" | " " | "\n" {
