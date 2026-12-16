@@ -74,13 +74,14 @@ export interface AntigravityTextGenerationOptions {
   ) => Effect.Effect<A, E | ProviderSetupError, R | Scope.Scope>;
 }
 
-/** Whether `hooks.json` and `mcp_config.json` in `directory` configure nothing agy would run. */
+/** Whether the hooks and MCP files in `directory` configure nothing agy would run. */
 const isConfigurationDirectoryClean = Effect.fn(
   "AntigravityTextGeneration.isConfigurationDirectoryClean",
-)(function* (directory: string) {
+)(function* (directory: string, agentPlugins = false) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  for (const name of ["hooks.json", "mcp_config.json"]) {
+  // Agent Plugins manifests read mcp.json instead while agy's enable-agent-plugins-spec flag is on.
+  for (const name of ["hooks.json", "mcp_config.json", ...(agentPlugins ? ["mcp.json"] : [])]) {
     const configurationPath = path.join(directory, name);
     const info = yield* fs
       .stat(configurationPath)
@@ -111,7 +112,7 @@ const isConfigurationDirectoryClean = Effect.fn(
 const isProfileClean = Effect.fn("AntigravityTextGeneration.isProfileClean")(function* (
   profileDirectory: string,
   readPlugins: Effect.Effect<
-    ReadonlyArray<{ readonly directory: string }>,
+    ReadonlyArray<{ readonly directory: string; readonly agentPlugins: boolean }>,
     AntigravitySkillsProbeError,
     FileSystem.FileSystem | Path.Path
   >,
@@ -122,9 +123,9 @@ const isProfileClean = Effect.fn("AntigravityTextGeneration.isProfileClean")(fun
   }
   const plugins = yield* readPlugins.pipe(Effect.orElseSucceed(() => undefined));
   if (plugins === undefined) return false;
-  for (const plugin of plugins) {
+  for (const { directory, agentPlugins } of plugins) {
     // agy reads plugin MCP servers only from these files at the plugin root.
-    if (!(yield* isConfigurationDirectoryClean(plugin.directory))) return false;
+    if (!(yield* isConfigurationDirectoryClean(directory, agentPlugins))) return false;
   }
   return true;
 });
