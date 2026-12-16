@@ -1084,6 +1084,9 @@ export class AcpSessionRuntime extends Context.Service<
     readonly deleteSession: (
       sessionId: string,
     ) => Effect.Effect<EffectAcpSchema.DeleteSessionResponse, EffectAcpErrors.AcpError>;
+    readonly archiveSession: (
+      sessionId: string,
+    ) => Effect.Effect<EffectAcpSchema.ArchiveSessionResponse, EffectAcpErrors.AcpError>;
     readonly listProviders: Effect.Effect<
       EffectAcpSchema.ListProvidersResponse,
       EffectAcpErrors.AcpError
@@ -2081,6 +2084,20 @@ export const make = Effect.fn("AcpSessionRuntime.make")(function* (
     );
   });
 
+  // ACP clients SHOULD unarchive before session/load or session/resume; unarchiving a
+  // session that is not archived succeeds, and a real failure resurfaces on the load.
+  const unarchiveBeforeReopen = (
+    sessionId: string,
+    initializeResult: EffectAcpSchema.InitializeResponse,
+  ): Effect.Effect<void> =>
+    initializeResult.agentCapabilities?.sessionCapabilities?.archive == null
+      ? Effect.void
+      : runLoggedRequest(
+          "session/unarchive",
+          { sessionId },
+          withStartupTimeout("session/unarchive", acp.agent.unarchiveSession({ sessionId })),
+        ).pipe(Effect.ignore);
+
   const runLoadSessionWithReplayIdle = (
     loadPayload: EffectAcpSchema.LoadSessionRequest,
     initializeResult: EffectAcpSchema.InitializeResponse,
@@ -2395,6 +2412,7 @@ export const make = Effect.fn("AcpSessionRuntime.make")(function* (
       const additionalDirectories = sessionSetupFields(initializeResult);
       if (options.resumeSessionId) {
         sessionId = options.resumeSessionId;
+        yield* unarchiveBeforeReopen(sessionId, initializeResult);
         if (
           initializeResult.agentCapabilities?.loadSession === true &&
           options.resumeMethod !== "resume"
@@ -2668,6 +2686,7 @@ export const make = Effect.fn("AcpSessionRuntime.make")(function* (
       ),
     loadSession: (sessionId, activationOptions) =>
       start.pipe(
+        Effect.tap((started) => unarchiveBeforeReopen(sessionId, started.initializeResult)),
         Effect.flatMap((started) => {
           const requestPayload = {
             sessionId,
@@ -2683,6 +2702,7 @@ export const make = Effect.fn("AcpSessionRuntime.make")(function* (
     resumeSession: (sessionId, activationOptions) =>
       start.pipe(
         Effect.tap(() => cancelLateSessionLoad),
+        Effect.tap((started) => unarchiveBeforeReopen(sessionId, started.initializeResult)),
         Effect.flatMap((started) => {
           const requestPayload = {
             sessionId,
@@ -2761,6 +2781,24 @@ export const make = Effect.fn("AcpSessionRuntime.make")(function* (
         ),
         Effect.andThen(
           runLoggedRequest("session/delete", { sessionId }, acp.agent.deleteSession({ sessionId })),
+        ),
+      ),
+    archiveSession: (sessionId) =>
+      initialize.pipe(
+        Effect.filterOrFail(
+          (initialized) => initialized.agentCapabilities?.sessionCapabilities?.archive != null,
+          () =>
+            new EffectAcpErrors.AcpRequestError({
+              code: -32601,
+              errorMessage: "ACP agent does not advertise session/archive support",
+            }),
+        ),
+        Effect.andThen(
+          runLoggedRequest(
+            "session/archive",
+            { sessionId },
+            acp.agent.archiveSession({ sessionId }),
+          ),
         ),
       ),
     listProviders: initialize.pipe(

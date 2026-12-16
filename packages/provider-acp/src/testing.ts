@@ -581,6 +581,7 @@ export const makeFakeAcpRuntime = Effect.fn("AcpTesting.makeFakeAcpRuntime")(fun
         ? options.onCloseSession(targetSessionId, controller)
         : Effect.succeed({}),
     deleteSession: () => Effect.succeed({}),
+    archiveSession: () => Effect.succeed({}),
     listProviders: options.onListProviders
       ? Effect.suspend(() => options.onListProviders!(controller))
       : Effect.succeed({ providers: [] }),

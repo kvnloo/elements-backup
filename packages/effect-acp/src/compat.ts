@@ -1,4 +1,5 @@
 import * as Schema from "effect/Schema";
+import type * as V1 from "./_generated/schema-v1.gen.ts";
 import type * as V2 from "./_generated/schema.gen.ts";
 
 type Meta = AcpMeta | null;
@@ -28,6 +29,10 @@ export type CloseSessionRequest = V2.CloseSessionRequest;
 export type CloseSessionResponse = V2.CloseSessionResponse;
 export type DeleteSessionRequest = V2.DeleteSessionRequest;
 export type DeleteSessionResponse = V2.DeleteSessionResponse;
+export type ArchiveSessionRequest = V1.ArchiveSessionRequest;
+export type ArchiveSessionResponse = V1.ArchiveSessionResponse;
+export type UnarchiveSessionRequest = V1.UnarchiveSessionRequest;
+export type UnarchiveSessionResponse = V1.UnarchiveSessionResponse;
 export type ListProvidersRequest = V2.ListProvidersRequest;
 export type ListProvidersResponse = V2.ListProvidersResponse;
 export type SetProviderRequest = V2.SetProviderRequest;
@@ -100,6 +105,7 @@ export type AgentCapabilities = {
     readonly resume?: Meta;
     readonly close?: Meta;
     readonly delete?: Meta;
+    readonly archive?: Meta;
     readonly additionalDirectories?: Meta;
   };
   readonly auth?: { readonly logout?: Meta };

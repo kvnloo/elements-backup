@@ -240,6 +240,7 @@ it.effect(
           Effect.sync(() => {
             deleted.push(sessionId);
           }),
+        archiveSession: unsupported,
         logout: unsupported,
         listProviders: unsupported,
         setProvider: unsupported,

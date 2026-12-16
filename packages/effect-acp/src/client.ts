@@ -112,6 +112,13 @@ export class AcpClient extends Context.Service<
       readonly deleteSession: (
         payload: AcpSchema.DeleteSessionRequest,
       ) => Effect.Effect<AcpSchema.DeleteSessionResponse, AcpError.AcpError>;
+      /** ACP v1 UNSTABLE `session/archive`; agents advertise it as `sessionCapabilities.archive`. */
+      readonly archiveSession: (
+        payload: AcpSchema.ArchiveSessionRequest,
+      ) => Effect.Effect<AcpSchema.ArchiveSessionResponse, AcpError.AcpError>;
+      readonly unarchiveSession: (
+        payload: AcpSchema.UnarchiveSessionRequest,
+      ) => Effect.Effect<AcpSchema.UnarchiveSessionResponse, AcpError.AcpError>;
       readonly listProviders: (
         payload: AcpSchema.ListProvidersRequest,
       ) => Effect.Effect<AcpSchema.ListProvidersResponse, AcpError.AcpError>;
@@ -1253,6 +1260,28 @@ export const make = Effect.fn("effect-acp/AcpClient.make")(function* (
           sessionDeleteSupported
             ? callRpc(AGENT_METHODS.session_delete, rpc[AGENT_METHODS.session_delete](payload))
             : Effect.fail(AcpError.AcpRequestError.methodNotFound(AGENT_METHODS.session_delete)),
+        ),
+      archiveSession: (payload) =>
+        Effect.suspend(() =>
+          negotiatedProtocolGeneration === 1
+            ? callRpc(
+                AcpRpcs.V1_AGENT_METHODS.session_archive,
+                rpc[AcpRpcs.V1_AGENT_METHODS.session_archive](payload),
+              )
+            : Effect.fail(
+                AcpError.AcpRequestError.methodNotFound(AcpRpcs.V1_AGENT_METHODS.session_archive),
+              ),
+        ),
+      unarchiveSession: (payload) =>
+        Effect.suspend(() =>
+          negotiatedProtocolGeneration === 1
+            ? callRpc(
+                AcpRpcs.V1_AGENT_METHODS.session_unarchive,
+                rpc[AcpRpcs.V1_AGENT_METHODS.session_unarchive](payload),
+              )
+            : Effect.fail(
+                AcpError.AcpRequestError.methodNotFound(AcpRpcs.V1_AGENT_METHODS.session_unarchive),
+              ),
         ),
       listProviders: (payload) =>
         negotiatedProtocolGeneration === 1

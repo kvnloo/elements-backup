@@ -11,6 +11,8 @@ export const V1_AGENT_METHODS = {
   authenticate: "authenticate",
   logout: "logout",
   session_load: "session/load",
+  session_archive: "session/archive",
+  session_unarchive: "session/unarchive",
   session_set_model: "session/set_model",
   session_set_mode: "session/set_mode",
 } as const;
@@ -225,6 +227,18 @@ const CompatDeleteSessionRpc = Rpc.make(AGENT_METHODS.session_delete, {
   error: AcpSchema.Error,
 });
 
+const CompatArchiveSessionV1Rpc = Rpc.make(V1_AGENT_METHODS.session_archive, {
+  payload: AcpSchemaV1.ArchiveSessionRequest,
+  success: AcpSchemaV1.ArchiveSessionResponse,
+  error: AcpSchemaV1.Error,
+});
+
+const CompatUnarchiveSessionV1Rpc = Rpc.make(V1_AGENT_METHODS.session_unarchive, {
+  payload: AcpSchemaV1.UnarchiveSessionRequest,
+  success: AcpSchemaV1.UnarchiveSessionResponse,
+  error: AcpSchemaV1.Error,
+});
+
 const CompatListProvidersRpc = Rpc.make(AGENT_METHODS.providers_list, {
   payload: AcpSchema.ListProvidersRequest,
   success: AcpSchema.ListProvidersResponse,
@@ -293,6 +307,8 @@ export const CompatAgentRpcs = RpcGroup.make(
   CompatResumeSessionRpc,
   CompatCloseSessionRpc,
   CompatDeleteSessionRpc,
+  CompatArchiveSessionV1Rpc,
+  CompatUnarchiveSessionV1Rpc,
   CompatListProvidersRpc,
   CompatSetProviderRpc,
   CompatDisableProviderRpc,

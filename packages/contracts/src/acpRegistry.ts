@@ -310,6 +310,7 @@ export const AcpRegistryProbeResult = Schema.Struct({
     canResume: Schema.Boolean,
     canLogout: Schema.Boolean,
     canDelete: Schema.Boolean,
+    canArchive: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
     canConfigureProviders: Schema.Boolean,
   }).pipe(
     Schema.withDecodingDefault(
@@ -319,6 +320,7 @@ export const AcpRegistryProbeResult = Schema.Struct({
         canResume: false,
         canLogout: false,
         canDelete: false,
+        canArchive: false,
         canConfigureProviders: false,
       }),
     ),
@@ -344,6 +346,8 @@ export const AcpRegistryOperationErrorReason = Schema.Literals([
   "session_import_failed",
   "session_delete_unsupported",
   "session_delete_failed",
+  "session_archive_unsupported",
+  "session_archive_failed",
   "session_list_unsupported",
   "session_resume_unsupported",
   "providers_unsupported",

@@ -365,6 +365,7 @@ function baseSnapshot(
             canLoad: input.probe.probe.sessionManagement.canLoad,
             canResume: input.probe.probe.sessionManagement.canResume,
             canDelete: input.probe.probe.sessionManagement.canDelete,
+            canArchive: input.probe.probe.sessionManagement.canArchive,
           },
           configurableProviders: input.probe.probe.sessionManagement.canConfigureProviders,
         }),
@@ -1360,6 +1361,20 @@ export const AcpRegistryDriver: ProviderDriver<AcpRegistrySettings, AcpRegistryD
             loadProbe("session_delete_failed").pipe(
               Effect.flatMap(({ deleteAcpRegistrySession }) =>
                 deleteAcpRegistrySession({
+                  instanceId,
+                  settings: effectiveConfig,
+                  cwd,
+                  environment: processEnvironment,
+                  sessionId,
+                }),
+              ),
+            ),
+          ).pipe(Effect.tap(() => sessionPages.forgetSession(sessionId))),
+        archiveSession: ({ cwd, sessionId }) =>
+          provideAcpManagementServices(
+            loadProbe("session_archive_failed").pipe(
+              Effect.flatMap(({ archiveAcpRegistrySession }) =>
+                archiveAcpRegistrySession({
                   instanceId,
                   settings: effectiveConfig,
                   cwd,

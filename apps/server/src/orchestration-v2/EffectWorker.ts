@@ -678,6 +678,13 @@ export const layerExecutor: Layer.Layer<
                   }),
               ),
             );
+          case "provider-native-sessions.release":
+            return resourceCleanup.releaseNativeSessions({
+              threadId: effect.threadId,
+              action: effect.request.action,
+              projectId: effect.request.projectId,
+              sessions: effect.request.sessions,
+            });
           case "preview.cleanup":
             return resourceCleanup.cleanupPreviews(effect.threadId).pipe(
               Effect.mapError(

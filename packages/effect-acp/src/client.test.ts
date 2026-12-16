@@ -695,6 +695,20 @@ it.layer(NodeServices.layer)("effect-acp client", (it) => {
       const resume = { sessionId: session.sessionId, cwd: process.cwd(), mcpServers };
       assert.deepEqual(yield* exchange(acp.agent.resumeSession(resume), "session/resume"), resume);
       assert.deepEqual(yield* exchange(acp.agent.loadSession(resume), "session/load"), resume);
+      assert.deepEqual(
+        yield* exchange(
+          acp.agent.archiveSession({ sessionId: session.sessionId }),
+          "session/archive",
+        ),
+        { sessionId: session.sessionId },
+      );
+      assert.deepEqual(
+        yield* exchange(
+          acp.agent.unarchiveSession({ sessionId: session.sessionId }),
+          "session/unarchive",
+        ),
+        { sessionId: session.sessionId },
+      );
       const selectModel = yield* acp.agent
         .setSessionModel({ sessionId: session.sessionId, modelId: "native-model" })
         .pipe(Effect.forkScoped);

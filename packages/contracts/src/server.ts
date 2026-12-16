@@ -312,6 +312,7 @@ export const ServerProvider = Schema.Struct({
       canLoad: Schema.Boolean,
       canResume: Schema.Boolean,
       canDelete: Schema.optional(Schema.Boolean),
+      canArchive: Schema.optional(Schema.Boolean),
     }),
   ),
   configurableProviders: Schema.optional(Schema.Boolean),

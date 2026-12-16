@@ -26,6 +26,10 @@ const __dirname = NodePath.dirname(NodeURL.fileURLToPath(import.meta.url));
 const mockAgentPath = NodePath.join(__dirname, "../../../scripts/acp-mock-agent.ts");
 const mockAgentCommand = process.execPath;
 const mockAgentArgs = [mockAgentPath];
+const lifecycleAgentPath = NodePath.join(
+  __dirname,
+  "../../../scripts/acp-session-lifecycle-agent.ts",
+);
 const mockRuntimeOptions = {
   spawn: { command: mockAgentCommand, args: mockAgentArgs },
   cwd: process.cwd(),
@@ -1125,6 +1129,62 @@ describe("AcpSessionRuntime", () => {
       Effect.ensuring(Effect.sync(() => NodeFS.rmSync(tempDir, { recursive: true, force: true }))),
     );
   });
+
+  it.effect.each([
+    {
+      capabilities: "list,archive",
+      sent: [
+        "initialize",
+        "session/unarchive",
+        "session/load",
+        "session/prompt",
+        "session/archive",
+      ],
+    },
+    { capabilities: "list", sent: ["initialize", "session/load", "session/prompt"] },
+  ])(
+    "unarchives before reopening and archives only when advertised ($capabilities)",
+    ({ capabilities, sent }) => {
+      const tempDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "acp-runtime-"));
+      const requestLogPath = NodePath.join(tempDir, "requests.ndjson");
+      return Effect.gen(function* () {
+        const runtime = yield* AcpSessionRuntime.make({
+          ...mockRuntimeOptions,
+          spawn: {
+            command: mockAgentCommand,
+            args: [lifecycleAgentPath],
+            env: {
+              T3_ACP_LIFECYCLE_CAPABILITIES: capabilities,
+              T3_ACP_REQUEST_LOG_PATH: requestLogPath,
+            },
+          },
+          resumeSessionId: "archived-session",
+        });
+        yield* runtime.start();
+        const prompt = yield* runtime.prompt({ prompt: [{ type: "text", text: "hi" }] });
+        expect(prompt.stopReason).toBe("end_turn");
+        const archived = yield* runtime.archiveSession("archived-session").pipe(Effect.result);
+        expect(Result.isSuccess(archived)).toBe(sent.includes("session/archive"));
+
+        const received = NodeFS.readFileSync(requestLogPath, "utf8")
+          .split("\n")
+          .filter((line) => line.length > 0)
+          .map((line) => JSON.parse(line) as { method: string; params?: { sessionId?: string } });
+        expect(received.map((message) => message.method)).toEqual(sent);
+        expect(
+          received
+            .filter((message) => message.method !== "initialize")
+            .every((message) => message.params?.sessionId === "archived-session"),
+        ).toBe(true);
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+        Effect.ensuring(
+          Effect.sync(() => NodeFS.rmSync(tempDir, { recursive: true, force: true })),
+        ),
+      );
+    },
+  );
 
   it.effect("fails startup when the agent never answers initialize", () =>
     Effect.gen(function* () {

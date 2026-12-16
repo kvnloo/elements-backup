@@ -47,6 +47,7 @@ const noSessionManagement = {
   canResume: false,
   canLogout: false,
   canDelete: false,
+  canArchive: false,
   canConfigureProviders: false,
 } as const;
 
@@ -163,6 +164,7 @@ describe("acpRegistrySnapshotReadiness", () => {
             canResume: true,
             canLogout: true,
             canDelete: true,
+            canArchive: false,
             canConfigureProviders: true,
           },
         },

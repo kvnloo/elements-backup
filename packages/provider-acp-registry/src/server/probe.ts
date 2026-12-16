@@ -367,6 +367,7 @@ export function acpRegistryProbeResult(
       canResume: started.initializeResult.agentCapabilities?.sessionCapabilities?.resume != null,
       canLogout: started.initializeResult.agentCapabilities?.auth?.logout != null,
       canDelete: started.initializeResult.agentCapabilities?.sessionCapabilities?.delete != null,
+      canArchive: started.initializeResult.agentCapabilities?.sessionCapabilities?.archive != null,
       canConfigureProviders: started.initializeResult.agentCapabilities?.providers != null,
     },
     ...configuration,
@@ -819,6 +820,7 @@ function managementFailure(
   operation:
     | "list"
     | "delete"
+    | "archive"
     | "providers_list"
     | "providers_set"
     | "providers_disable"
@@ -841,6 +843,13 @@ function managementFailure(
         cause: error,
       });
     }
+    if (operation === "archive") {
+      return new AcpRegistryOperationError({
+        reason: "session_archive_unsupported",
+        message: "The ACP agent does not advertise session archiving.",
+        cause: error,
+      });
+    }
     if (operation.startsWith("providers_")) {
       return new AcpRegistryOperationError({
         reason: "providers_unsupported",
@@ -859,14 +868,19 @@ function managementFailure(
   const failure =
     operation === "delete"
       ? { reason: "session_delete_failed" as const, message: "Could not delete the ACP session." }
-      : operation === "providers_list"
-        ? { reason: "providers_list_failed" as const, message: "Could not list ACP providers." }
-        : operation === "providers_set" || operation === "providers_disable"
-          ? {
-              reason: "provider_configuration_failed" as const,
-              message: "Could not update the ACP provider configuration.",
-            }
-          : undefined;
+      : operation === "archive"
+        ? {
+            reason: "session_archive_failed" as const,
+            message: "Could not archive the ACP session.",
+          }
+        : operation === "providers_list"
+          ? { reason: "providers_list_failed" as const, message: "Could not list ACP providers." }
+          : operation === "providers_set" || operation === "providers_disable"
+            ? {
+                reason: "provider_configuration_failed" as const,
+                message: "Could not update the ACP provider configuration.",
+              }
+            : undefined;
   return failure === undefined
     ? classified
     : new AcpRegistryOperationError({ ...failure, cause: error });
@@ -961,6 +975,28 @@ export const deleteAcpRegistrySession = Effect.fn("AcpRegistryProbe.deleteSessio
           ),
       }),
       Effect.mapError((error) => managementFailure("delete", error)),
+    ),
+);
+
+export const archiveAcpRegistrySession = Effect.fn("AcpRegistryProbe.archiveSession")(
+  function* (input: AcpRegistryManagementInput & { readonly sessionId: string }) {
+    const runtime = yield* makeAcpRegistryManagementRuntime(input);
+    yield* runtime.archiveSession(input.sessionId);
+  },
+  (effect) =>
+    effect.pipe(
+      Effect.scoped,
+      Effect.timeoutOrElse({
+        duration: MANAGEMENT_TIMEOUT,
+        orElse: () =>
+          Effect.fail(
+            new AcpRegistryOperationError({
+              reason: "session_archive_failed",
+              message: "The ACP session archive request timed out.",
+            }),
+          ),
+      }),
+      Effect.mapError((error) => managementFailure("archive", error)),
     ),
 );
 

@@ -258,6 +258,7 @@ import {
   ThreadForkServiceV2,
 } from "./ThreadForkService.ts";
 import { canShareGroup, newGroupFor } from "./threadGroups.ts";
+import { planNativeSessionRelease } from "./NativeSessionRelease.ts";
 import { planThreadDeletion } from "./ThreadDeletion.ts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as ServerSettings from "../serverSettings.ts";
@@ -6769,6 +6770,20 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           request: { type: "terminal.cleanup" },
         } satisfies PendingOrchestrationEffectV2,
       ]);
+      const release = planNativeSessionRelease({
+        commandId: command.commandId,
+        threadId: command.threadId,
+        projectId: thread.projectId,
+        action: "archive",
+        providerThreads: yield* projectionStore
+          .getRootProviderThreads(command.threadId)
+          .pipe(
+            Effect.mapError(
+              (cause) => new OrchestratorProjectionError({ threadId: command.threadId, cause }),
+            ),
+          ),
+      });
+      yield* Ref.update(effects, (existing) => [...existing, ...release]);
     }
   });
 
@@ -18325,6 +18340,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             planThreadDeletion({
               command: deletion,
               projection,
+              rootProviderThreads: yield* projectionStore
+                .getRootProviderThreads(deletion.threadId)
+                .pipe(mapDispatchError(command)),
               attachmentIds: yield* projectionStore
                 .getThreadAttachmentIds(deletion.threadId)
                 .pipe(mapDispatchError(command)),
