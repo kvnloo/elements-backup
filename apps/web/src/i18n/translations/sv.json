@@ -23530,5 +23530,15 @@
   ],
   "1d39176684bf17b3": "Det gick inte att infoga färdighetens instruktioner. Välj en fullständig, läsbar lokal färdighetsfil.",
   "215ec8bfe5df602c": "Infogar fortfarande färdighetens instruktioner i det här meddelandet.",
-  "3f03e263cdc77407": "Skicka igen när de visas i utkastet."
+  "3f03e263cdc77407": "Skicka igen när de visas i utkastet.",
+  "34f05c7cf31db3b3": [
+    "T3 Code sparar trådar utan projekt i ",
+    ["baseDir"],
+    ", som ligger i Git-repot på ",
+    ["repositoryRoot"],
+    ". För att skydda det repot är de här trådarna inaktiverade på den här datorn."
+  ],
+  "1d72c719e3ff8136": "Det går inte att starta en tråd utan ett projekt",
+  "3413968f32a12a5b": "Så åtgärdar du det",
+  "cdd62cfda13b358c": "Så åtgärdar du det"
 }

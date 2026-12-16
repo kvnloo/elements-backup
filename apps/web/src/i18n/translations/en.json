@@ -23389,5 +23389,15 @@
   ],
   "1d39176684bf17b3": "Couldn't insert skill instructions. Choose a complete, readable local skill file.",
   "215ec8bfe5df602c": "Still inserting skill instructions into this message.",
-  "3f03e263cdc77407": "Send again once they appear in the draft."
+  "3f03e263cdc77407": "Send again once they appear in the draft.",
+  "34f05c7cf31db3b3": [
+    "T3 Code keeps threads without a project in ",
+    ["baseDir"],
+    ", which is inside the Git repository at ",
+    ["repositoryRoot"],
+    ". To keep that repository safe, these threads are disabled on this machine."
+  ],
+  "1d72c719e3ff8136": "Can't start a thread without a project",
+  "3413968f32a12a5b": "How to fix",
+  "cdd62cfda13b358c": "How to fix"
 }

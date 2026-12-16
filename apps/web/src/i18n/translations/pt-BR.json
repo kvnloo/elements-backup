@@ -23702,5 +23702,15 @@
   ],
   "1d39176684bf17b3": "Não foi possível inserir as instruções da habilidade. Escolha um arquivo de habilidade local completo e legível.",
   "215ec8bfe5df602c": "Ainda inserindo as instruções da habilidade nesta mensagem.",
-  "3f03e263cdc77407": "Envie novamente quando elas aparecerem no rascunho."
+  "3f03e263cdc77407": "Envie novamente quando elas aparecerem no rascunho.",
+  "34f05c7cf31db3b3": [
+    "O T3 Code guarda threads sem projeto em ",
+    ["baseDir"],
+    ", que fica dentro do repositório Git em ",
+    ["repositoryRoot"],
+    ". Para proteger esse repositório, essas threads estão desativadas nesta máquina."
+  ],
+  "1d72c719e3ff8136": "Não é possível iniciar uma thread sem projeto",
+  "3413968f32a12a5b": "Como corrigir",
+  "cdd62cfda13b358c": "Como corrigir"
 }
