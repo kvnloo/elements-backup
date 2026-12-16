@@ -1,6 +1,6 @@
 import {
   AuthSettingsWriteScope,
-  codexMcpToolApprovalKey,
+  t3McpToolApprovalKey,
   isManagedSettingPath,
   mcpServerTransportSummary,
   suggestMcpServerName,
@@ -13,7 +13,11 @@ import {
   type ServerSettings,
 } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
-import { T3_TOOLS_TITLE, alwaysAllowedCount } from "@t3tools/client-runtime/state/shared-settings";
+import {
+  T3_TOOLS_TITLE,
+  alwaysAllowedCount,
+  toolApprovalProviderLabel,
+} from "@t3tools/client-runtime/state/shared-settings";
 import { FoldedSettingsSection } from "./FoldedSettingsSection";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { writeAgentMcpServerOff } from "@t3tools/client-runtime/state/server";
@@ -350,13 +354,11 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
         >
           {rememberedApprovals.map((approval) => {
             const checkout = checkouts.get(approval.projectId)?.label ?? approval.projectId;
-            const provider =
-              settings?.providerInstances[approval.instanceId]?.displayName ??
-              (approval.instanceId === "codex" ? "Codex" : approval.instanceId);
+            const provider = toolApprovalProviderLabel(settings, approval);
             const detail = [checkout, provider].join(" · ");
             return (
               <SettingsRow
-                key={codexMcpToolApprovalKey(approval)}
+                key={t3McpToolApprovalKey(approval)}
                 title={approval.tool}
                 description={detail}
                 control={

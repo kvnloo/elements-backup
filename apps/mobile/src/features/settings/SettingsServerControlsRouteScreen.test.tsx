@@ -1,6 +1,7 @@
 import {
   DEFAULT_SERVER_SETTINGS,
   ProjectId,
+  ProviderDriverKind,
   ProviderInstanceId,
   type ServerSettingsPatch,
 } from "@t3tools/contracts";
@@ -235,7 +236,13 @@ describe("SettingsServerControlsRouteScreen", () => {
       server: "t3-code-direct",
       tool: "delegate_task",
     } as const;
-    const second = { ...approval, projectId: ProjectId.make("second-checkout") };
+    const second = {
+      ...approval,
+      projectId: ProjectId.make("second-checkout"),
+      instanceId: ProviderInstanceId.make("antigravity"),
+      driver: ProviderDriverKind.make("antigravity"),
+      server: "t3-code",
+    } as const;
     remote.serverConfig.settings.codexMcpToolApprovals = [approval, second];
     mocks.targets = [environment("local", "Local"), remote];
     act(() => root.render(<SettingsThreadsRouteScreen />));
@@ -246,7 +253,7 @@ describe("SettingsServerControlsRouteScreen", () => {
     expect(container.textContent).not.toContain("delegate_task");
     act(() => header.click());
     const revoke = container.querySelector<HTMLButtonElement>(
-      'button[aria-label="Revoke approval for delegate_task · /work/second-checkout · Codex · Remote"]',
+      'button[aria-label="Revoke approval for delegate_task · /work/second-checkout · Antigravity · Remote"]',
     )!;
     await act(async () => revoke.click());
 

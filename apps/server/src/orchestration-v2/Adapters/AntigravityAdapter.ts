@@ -46,6 +46,7 @@ import { readAntigravityClientTextFile } from "../../provider/acp/AntigravityCli
 import { watchAntigravityPromptOutcome } from "../../provider/acp/AntigravityTurnOutcome.ts";
 import {
   antigravityApprovalOptions,
+  antigravityT3McpTool,
   antigravityApprovalPresentation,
   antigravitySwarmAddChildSessionId,
   antigravitySwarmAddModel,
@@ -369,6 +370,7 @@ export function makeAntigravityAcpAdapterFlavor(
     },
     permissionDisposition: antigravityPermissionDisposition,
     approvalOptions: antigravityApprovalOptions,
+    projectApprovalTool: antigravityT3McpTool,
     approvalPresentation: antigravityApprovalPresentation,
     extractPermissionQuestion: (request) => {
       const question = extractAntigravityUserInputQuestion(request);
