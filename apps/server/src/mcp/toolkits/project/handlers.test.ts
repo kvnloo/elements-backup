@@ -61,6 +61,10 @@ const clientLaunchHarness = (input: {
   readonly isScratchProject?: (projectId: ProjectId) => boolean;
   readonly onDeleteProject?: (projectId: ProjectId) => void;
   readonly importThread?: ThreadImportService.ThreadImportService["Service"]["importThread"];
+  /** Enables Thread groups on the MCP request scope. */
+  readonly threadGroups?: boolean;
+  /** Records orchestration command types dispatched by the handler. */
+  readonly threadDispatches?: Array<string>;
 }) => {
   const projectId = ProjectId.make("project:client-target");
   const modelSelection = {
@@ -147,6 +151,10 @@ const clientLaunchHarness = (input: {
                 },
           );
         },
+        dispatch: (command) => {
+          input.threadDispatches?.push(command.type);
+          return real.dispatch(command);
+        },
       }),
     ),
   ).pipe(Layer.provide(layerSupport));
@@ -187,6 +195,7 @@ const clientLaunchHarness = (input: {
               projectId: launch.projectId,
               title: launch.title,
               modelSelection: launch.modelSelection ?? modelSelection,
+              ...(launch.group === undefined ? {} : { group: launch.group }),
             }),
             resumed: false,
           });
@@ -268,6 +277,7 @@ const clientLaunchHarness = (input: {
           : undefined,
       issuedAt: 0,
       capabilities: new Set(["orchestration" as const]),
+      ...(input.threadGroups === undefined ? {} : { threadGroups: input.threadGroups }),
     }),
     DocumentText.layer.pipe(Layer.provideMerge(NodeServices.layer)),
   );
@@ -501,6 +511,40 @@ it.effect("a worker launched by a thread starts with that thread's tool override
       yield* call("t3_thread_launch", { projectId, title: "Worker", modelSelection });
 
       expect(launched[0]?.toolOverrides).toEqual(toolOverrides);
+    }),
+  ),
+);
+
+it.effect("a launch from a grouped parent carries its group on thread.create", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
+      const threadDispatches: Array<string> = [];
+      const group = { id: "workers", name: "Workers" };
+      const callerThread: OrchestrationV2ThreadShell = {
+        ...liveThreadShell(ThreadId.make("thread:parent"), {
+          runtimeMode: "full-access",
+          interactionMode: "default",
+        }),
+        projectId: ProjectId.make("project:client-target"),
+        providerInstanceId: ProviderInstanceId.make("claudeAgent"),
+        modelSelection: {
+          instanceId: ProviderInstanceId.make("claudeAgent"),
+          model: "claude-opus",
+        },
+        group,
+      };
+      const { projectId, call } = yield* clientLaunchHarness({
+        runtimeModeCeiling: "full-access",
+        launched,
+        callerThread,
+        threadGroups: true,
+        threadDispatches,
+      });
+      yield* call("t3_thread_launch", { projectId, title: "Worker", message: "Work" });
+
+      expect(launched[0]?.group).toEqual(group);
+      expect(threadDispatches).toEqual([]);
     }),
   ),
 );
