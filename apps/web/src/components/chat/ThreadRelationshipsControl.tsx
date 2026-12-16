@@ -87,6 +87,7 @@ import {
 import { serverEnvironment } from "../../state/server";
 import {
   applyProviderInstanceSettings,
+  brandProviderInstanceEntries,
   deriveProviderInstanceEntries,
   hasInstanceBadge,
 } from "../../providerInstances";
@@ -343,6 +344,13 @@ function RemoteSubagentRow(props: {
   const gt = useGT();
   const m = useMessages();
   const { remoteChild } = props.agent;
+  const remoteSettings = useAtomValue(
+    serverEnvironment.settingsValueAtom(remoteChild.environmentId),
+  );
+  const remoteDerived = props.provider ? deriveProviderInstanceEntries([props.provider]) : [];
+  const remoteProviderEntries = remoteSettings
+    ? brandProviderInstanceEntries(remoteDerived, remoteSettings)
+    : remoteDerived;
   const childRef = scopeThreadRef(remoteChild.environmentId, remoteChild.threadId);
   const childTitle = useQuietThreadShellSelector(childRef, selectShellTitle);
   const connected = useEnvironmentConnected(remoteChild.environmentId);
@@ -386,6 +394,7 @@ function RemoteSubagentRow(props: {
             // The task's own driver here is only a "remote" label.
             driver={props.provider?.driver}
             provider={props.provider}
+            providerEntries={remoteProviderEntries}
             anyInstanceBadge={props.anyInstanceBadge}
             fallbackIcon={BotIcon}
             status={status}
@@ -1017,6 +1026,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
         origin={agent.origin}
         modelSelection={agent.modelSelection}
         providers={providers}
+        providerEntries={providerEntries}
         driver={providerDriver}
         elapsed={<AgentElapsed agent={agent} />}
         status={parked ? "waiting" : agent.status}
