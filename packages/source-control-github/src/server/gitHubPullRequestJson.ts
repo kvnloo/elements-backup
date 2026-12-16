@@ -280,6 +280,9 @@ const RawWorkflowRunsSchema = Schema.Struct({
       pull_requests: Schema.optional(Schema.Array(Schema.Struct({ number: Schema.Int }))),
       name: Schema.optional(Schema.NullOr(Schema.String)),
       html_url: Schema.optional(Schema.NullOr(Schema.String)),
+      event: Schema.optional(Schema.String),
+      head_branch: Schema.optional(Schema.NullOr(Schema.String)),
+      conclusion: Schema.optional(Schema.NullOr(Schema.String)),
       status: Schema.optional(Schema.NullOr(Schema.String)),
     }),
   ),
@@ -454,8 +457,9 @@ export interface GitHubWorkflowRunApproval {
   readonly url: string | null;
 }
 
-export type GitHubUnfinishedWorkflowRun = GitHubWorkflowRunApproval & {
-  readonly status: "pending" | "action-required";
+export type GitHubWorkflowRunCheck = GitHubWorkflowRunApproval & {
+  readonly status: PullRequestCheckStatus;
+  readonly manualBranch?: string;
 };
 
 export interface GitHubPullRequestHead {
@@ -1363,26 +1367,33 @@ const UNFINISHED_WORKFLOW_RUN_STATUSES = new Set([
   "in_progress",
 ]);
 
-/** Workflow runs GitHub has not finished, which may have no check runs on the head yet. */
-export function decodeUnfinishedWorkflowRunsJson(
+/** GitHub may omit manually dispatched runs from the rollup even after completion. */
+export function decodeWorkflowRunChecksJson(
   raw: string,
 ): Result.Result<
-  ReadonlyArray<GitHubUnfinishedWorkflowRun & { readonly waitingNodeId?: string }>,
+  ReadonlyArray<GitHubWorkflowRunCheck & { readonly waitingNodeId?: string }>,
   DecodeFailure
 > {
   const decoded = decodeWorkflowRuns(raw);
   if (!Result.isSuccess(decoded)) return Result.fail(decoded.failure);
   return Result.succeed(
-    decoded.success.workflow_runs
-      .filter((run) => UNFINISHED_WORKFLOW_RUN_STATUSES.has(run.status ?? ""))
-      .map((run) => ({
-        pullRequestNumbers: run.pull_requests?.map((pr) => pr.number) ?? [],
-        id: run.id,
-        name: trimmed(run.name) ?? `Workflow run ${run.id}`,
-        url: trimmed(run.html_url),
-        status: "pending" as const,
-        ...(run.status === "waiting" && run.node_id ? { waitingNodeId: run.node_id } : {}),
-      })),
+    decoded.success.workflow_runs.flatMap((run) => {
+      const manual = run.event === "workflow_dispatch";
+      if (manual && !run.head_branch) return [];
+      const pending = UNFINISHED_WORKFLOW_RUN_STATUSES.has(run.status ?? "");
+      if (!pending && !(manual && run.status === "completed" && run.conclusion)) return [];
+      return [
+        {
+          pullRequestNumbers: run.pull_requests?.map((pr) => pr.number) ?? [],
+          id: run.id,
+          name: trimmed(run.name) ?? `Workflow run ${run.id}`,
+          url: trimmed(run.html_url),
+          status: toCheckStatus(run),
+          ...(manual && run.head_branch ? { manualBranch: run.head_branch } : {}),
+          ...(run.status === "waiting" && run.node_id ? { waitingNodeId: run.node_id } : {}),
+        },
+      ];
+    }),
   );
 }
 
