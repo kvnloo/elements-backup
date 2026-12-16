@@ -252,6 +252,7 @@ function isoOrNull(value: DateTime.Utc | null | undefined): string | null {
 function SubagentAvatar({
   driver,
   displayName,
+  acpRegistryAgentId,
   iconUrl,
   accentColor,
   showBadge,
@@ -261,6 +262,7 @@ function SubagentAvatar({
 }: {
   driver?: ProviderDriverKind | undefined;
   displayName?: string | undefined;
+  acpRegistryAgentId?: string | undefined;
   iconUrl?: string | undefined;
   accentColor?: string | undefined;
   showBadge: boolean;
@@ -285,6 +287,7 @@ function SubagentAvatar({
           driverKind={driver}
           displayName={displayName ?? driver}
           accentColor={accentColor}
+          acpRegistryAgentId={acpRegistryAgentId}
           acpRegistryIconUrl={iconUrl}
           showBadge={showBadge}
           badgePlacement={plain ? "inline" : "corner"}
@@ -355,16 +358,24 @@ export function EnvironmentSubagentAvatar({
   const anyInstanceBadge = useAtomValue(providersAtom, (providers) =>
     hasInstanceBadge(entries(providers)),
   );
+  const acpRegistryAgentId = useAtomValue(
+    providersAtom,
+    (providers) =>
+      entries(providers).find((entry) => entry.instanceId === providerInstanceId)
+        ?.acpRegistryAgentId,
+  );
   const iconUrl = useAtomValue(
     providersAtom,
     (providers) =>
-      providers?.find((provider) => provider.instanceId === providerInstanceId)?.iconUrl,
+      entries(providers).find((entry) => entry.instanceId === providerInstanceId)
+        ?.acpRegistryIconUrl,
   );
   return (
     <SubagentAvatar
       {...props}
       driver={providerDriver ?? (remote === undefined ? driver : undefined)}
       displayName={displayName}
+      acpRegistryAgentId={acpRegistryAgentId}
       iconUrl={iconUrl}
       accentColor={accentColor}
       showBadge={showBadge}
@@ -731,11 +742,16 @@ function SubagentTimelineTooltip(
   },
 ) {
   const environmentId = props.parentRef.environmentId;
+  const providerEnvironmentId = props.remote?.environmentId ?? environmentId;
   // Read providers only in the open popup to avoid per-row subscriptions.
   const providers =
-    useAtomValue(
-      serverEnvironment.providersValueAtom(props.remote?.environmentId ?? environmentId),
-    ) ?? EMPTY_SERVER_PROVIDERS;
+    useAtomValue(serverEnvironment.providersValueAtom(providerEnvironmentId)) ??
+    EMPTY_SERVER_PROVIDERS;
+  const settings = useAtomValue(serverEnvironment.settingsValueAtom(providerEnvironmentId));
+  const derivedProviders = deriveProviderInstanceEntries(providers);
+  const providerEntries = settings
+    ? brandProviderInstanceEntries(derivedProviders, settings)
+    : derivedProviders;
   const parent = useThreadShell(props.parentRef)?.source;
   const childRef = props.threadId
     ? scopeThreadRef(environmentId, props.threadId)
@@ -761,6 +777,7 @@ function SubagentTimelineTooltip(
       modelSelection={modelSelection}
       provider={providers.find((provider) => provider.instanceId === providerInstanceId)}
       providers={providers}
+      providerEntries={providerEntries}
       driver={props.remote === undefined ? props.driver : undefined}
       elapsed={props.elapsed}
       status={props.status}
