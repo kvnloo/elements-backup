@@ -802,6 +802,7 @@ function ChatsContent() {
   const now = useThreadListNow(threads, focused);
   const layoutTime = threadListLayoutTime({ threads, now, searchQuery: query });
   const workingShelfEnabled = preferences.workingShelfEnabled;
+  const waitingShelfEnabled = preferences.waitingShelfEnabled;
   const boringSidebarEnabled = preferences.boringSidebarEnabled;
   const activeReorderDisabled = workingShelfEnabled || boringSidebarEnabled;
   const [showAllFolderKeys, setShowAllFolderKeys] = useState<ReadonlySet<string>>(() => new Set());
@@ -934,6 +935,7 @@ function ChatsContent() {
         settledLimit: settledVisibleCount,
         now: layoutTime,
         workingShelfEnabled,
+        waitingShelfEnabled,
         workingShelfExpanded,
         projectFolders,
         inboxReturnAt: inbox.returnedAt,
@@ -958,6 +960,7 @@ function ChatsContent() {
       settledVisibleCount,
       layoutTime,
       workingShelfEnabled,
+      waitingShelfEnabled,
       workingShelfExpanded,
       projectFolders,
       inbox,
