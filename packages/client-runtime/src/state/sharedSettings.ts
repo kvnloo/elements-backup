@@ -1,8 +1,9 @@
-import type {
-  CodexMcpToolApproval,
-  EnvironmentId,
-  ProjectId,
-  ServerSettings,
+import {
+  ProviderDriverKind,
+  type T3McpToolApproval,
+  type EnvironmentId,
+  type ProjectId,
+  type ServerSettings,
 } from "@t3tools/contracts";
 import { msg } from "gt-i18n";
 import type { ProjectGroup } from "./projectGrouping.ts";
@@ -66,6 +67,16 @@ export function isSettingsScopeConfigPending(
 export const T3_TOOLS_TITLE = msg("T3 Code tools");
 export const alwaysAllowedCount = (count: number) => msg`${{ count }} always allowed`;
 
+export function toolApprovalProviderLabel(
+  settings: ServerSettings | null,
+  approval: T3McpToolApproval,
+) {
+  const { instanceId, driver = "codex" } = approval;
+  const provider = driver === "codex" ? "Codex" : driver === "antigravity" ? "Antigravity" : driver;
+  const name = settings?.providerInstances[instanceId]?.displayName ?? instanceId;
+  return name === driver || name === provider ? provider : `${name} (${provider})`;
+}
+
 export function projectToolApprovals(
   targets: readonly {
     readonly environment: { readonly environmentId: EnvironmentId; readonly label: string };
@@ -92,9 +103,7 @@ export function projectToolApprovals(
           local && local.length > 1
             ? local.find(({ project }) => project.id === approval.projectId)?.project.workspaceRoot
             : group?.label;
-        const provider =
-          settings.providerInstances[approval.instanceId]?.displayName ??
-          (approval.instanceId === "codex" ? "Codex" : approval.instanceId);
+        const provider = toolApprovalProviderLabel(settings, approval);
         return {
           approval,
           environmentId: environment.environmentId,
@@ -104,14 +113,25 @@ export function projectToolApprovals(
   );
 }
 
+export function revokeToolApprovalsPatch(approvals: readonly T3McpToolApproval[]) {
+  // Older servers stored Codex grants without a driver. Omitting it on revoke matches any driver.
+  return {
+    revokeCodexMcpToolApprovals: approvals.map((approval) =>
+      approval.driver === undefined
+        ? { ...approval, driver: ProviderDriverKind.make("codex") }
+        : approval,
+    ),
+  };
+}
+
 // Only revoke grants the user could see, even if another device saves one during the reset.
 export function revokeToolApprovalWrites(
   entries: readonly {
     readonly environmentId: EnvironmentId;
-    readonly approval: CodexMcpToolApproval;
+    readonly approval: T3McpToolApproval;
   }[],
 ) {
-  const byEnvironment = new Map<EnvironmentId, CodexMcpToolApproval[]>();
+  const byEnvironment = new Map<EnvironmentId, T3McpToolApproval[]>();
   for (const { environmentId, approval } of entries) {
     const approvals = byEnvironment.get(environmentId) ?? [];
     approvals.push(approval);
@@ -119,6 +139,6 @@ export function revokeToolApprovalWrites(
   }
   return Array.from(byEnvironment, ([environmentId, approvals]) => ({
     environmentId,
-    patch: { revokeCodexMcpToolApprovals: approvals },
+    patch: revokeToolApprovalsPatch(approvals),
   }));
 }
