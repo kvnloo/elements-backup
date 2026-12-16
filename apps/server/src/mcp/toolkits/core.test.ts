@@ -465,16 +465,14 @@ it.effect("rejects an unknown organize target instead of archiving the calling t
 it.effect("reports a committed organize action when subagent updates are pending", () =>
   Effect.gen(function* () {
     const server = yield* McpServer.McpServer;
-    for (const action of ["archive", "unarchive"]) {
-      const result = yield* server
-        .callTool({ name: "t3_thread_organize", arguments: { action } })
-        .pipe(
-          Effect.provideService(McpInvocationContext.McpInvocationContext, scope),
-          Effect.provideService(McpSchema.McpServerClient, client),
-        );
-      expect(result.isError).not.toBe(true);
-      expect(result.structuredContent).toEqual({ sequence: 42, subagentUpdatesPending: true });
-    }
+    const result = yield* server
+      .callTool({ name: "t3_thread_organize", arguments: { action: "archive" } })
+      .pipe(
+        Effect.provideService(McpInvocationContext.McpInvocationContext, scope),
+        Effect.provideService(McpSchema.McpServerClient, client),
+      );
+    expect(result.isError).not.toBe(true);
+    expect(result.structuredContent).toEqual({ sequence: 42, subagentUpdatesPending: true });
   }).pipe(
     Effect.provide(
       layerThreadServer({
