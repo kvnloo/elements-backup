@@ -957,6 +957,7 @@ const make = Effect.gen(function* () {
                 commandId,
                 commandType: request.operation,
                 sequence: result.sequence,
+                replayed: result.replayed === true,
                 cause,
               }),
           ),

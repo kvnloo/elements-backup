@@ -397,7 +397,7 @@ const layerProjectionReplayTest = ProjectionReplay.layer.pipe(
   ),
 );
 
-const layerTest = Layer.mergeAll(
+const runtimeTest = Layer.mergeAll(
   RuntimeLayer.layer,
   layerProjectionReplayTest,
   RuntimeLayer.layerEventSink,
@@ -414,10 +414,11 @@ const layerTest = Layer.mergeAll(
   Layer.provide(SqlitePersistence.layerMemory),
   Layer.provide(layerCheckpointStoreTest),
   Layer.provide(layerServerConfig),
-  Layer.provideMerge(ServerSettings.layerTest()),
   Layer.provide(layerTestProviderInstanceRegistry),
   Layer.provide(layerPlatformTest),
 );
+
+const layerTest = runtimeTest.pipe(Layer.provideMerge(ServerSettings.layerTest()));
 
 const layerLegacyImportTest = Layer.merge(RuntimeLayer.layer, layerProjectionReplayTest).pipe(
   Layer.provide(layerGitWorkflowTest),
@@ -5664,7 +5665,7 @@ describe("subagent lifecycle cascade", () => {
       projectId: ProjectId.make("project"),
       title: "Parent",
       modelSelection,
-      runtimeMode: "full-access",
+      runtimeMode: "approval-required",
       interactionMode: "default",
       branch: null,
       worktreePath: null,
@@ -5784,6 +5785,9 @@ describe("subagent lifecycle cascade", () => {
       lifecycle: string,
     ) {
       yield* rename(threadId, lifecycle);
+      using _discovery = vi
+        .spyOn(store, "listNestedThreadIds")
+        .mockReturnValue(Effect.fail(new ProjectionStore.ProjectionStoreReadError({ threadId })));
       const kept = yield* threads.dispatch({
         type: "thread.delete",
         commandId: CommandId.make(`unused-only:${lifecycle}:${threadId}`),
@@ -6140,7 +6144,23 @@ describe("subagent lifecycle cascade", () => {
           if (error._tag !== "OrchestratorCascadePendingError") return assert.fail(error.message);
           assert.equal(error.commandId, commandId);
           assert.equal(error.sequence, sequence);
+          assert.isTrue(error.replayed);
         });
+        {
+          using _sideChats = vi
+            .spyOn(store, "findThread")
+            .mockReturnValueOnce(
+              Effect.fail(new ProjectionStore.ProjectionStoreReadError({ threadId: side })),
+            );
+          yield* replay;
+        }
+        {
+          const sink = yield* EventSink.EventSinkV2;
+          using _events = vi
+            .spyOn(sink, "readByCommandId")
+            .mockReturnValueOnce(Stream.fail(new EventSink.EventSinkStreamError({})));
+          yield* replay;
+        }
         {
           using _job = vi
             .spyOn(f.outbox, "get")
@@ -6308,7 +6328,9 @@ describe("subagent lifecycle cascade", () => {
           });
         yield* setTask("running");
         const incomplete = yield* f.run("archive").pipe(Effect.flip);
-        assert.equal(incomplete._tag, "OrchestratorCascadePendingError");
+        if (incomplete._tag !== "OrchestratorCascadePendingError")
+          return assert.fail(incomplete.message);
+        assert.isFalse(incomplete.replayed);
         assert.equal(Option.getOrThrow(yield* receipt("archive:parent")).status, "accepted");
         assert.equal(yield* f.archived(parent, app, native, side, child), "10111");
         yield* f.drain;
@@ -6518,6 +6540,8 @@ describe("subagent lifecycle cascade", () => {
       const limit = { runtimeMode: "approval-required", interactionMode: "plan" } as const;
       for (const id of [parent, native, grandchild]) yield* f.set(id, limit);
       const { side, child } = yield* f.sideChatWithChild();
+      const caller = { ...limit, runtimeMode: "full-access" } as const;
+      for (const id of [side, app]) yield* f.set(id, caller);
       const allowed = ThreadId.make("allowed");
       const owned = ThreadId.make("allowed-child");
       yield* f.sideChat(parent, allowed);
@@ -6530,13 +6554,13 @@ describe("subagent lifecycle cascade", () => {
           relationshipToParent: "subagent",
         },
       });
-      yield* f.run("archive").pipe(Effect.provideService(DispatchModeLimit, limit));
+      yield* f.run("archive").pipe(Effect.provideService(DispatchModeLimit, caller));
       yield* f.set(app, limit);
       yield* f.drain;
       assert.equal(yield* f.archived(parent, side, child, allowed, app, grandchild), "100100");
       yield* f.set(app, { runtimeMode: "full-access" });
       yield* f.set(allowed, { interactionMode: "default" });
-      yield* f.run("unarchive").pipe(Effect.provideService(DispatchModeLimit, limit));
+      yield* f.run("unarchive").pipe(Effect.provideService(DispatchModeLimit, caller));
       yield* f.drain;
       assert.equal(yield* f.archived(parent, side, child, allowed, owned), "00011");
       yield* f.run("archive", side);
@@ -6547,12 +6571,27 @@ describe("subagent lifecycle cascade", () => {
       yield* f.run("unarchive", parent, "restore-again");
       yield* f.drain;
       assert.equal(yield* f.archived(parent, side, child, allowed, owned), "01100");
-      yield* f.run("delete").pipe(Effect.provideService(DispatchModeLimit, limit));
+      yield* f.run("delete").pipe(Effect.provideService(DispatchModeLimit, caller));
       assert.equal(
         yield* f.state("deletedAt", parent, native, app, grandchild, side, child),
         "110000",
       );
-    }).pipe(Effect.provide(layerTest)),
+    }).pipe(
+      Effect.provide(
+        runtimeTest.pipe(
+          Layer.provideMerge(
+            ServerSettings.layerTest(
+              {},
+              {
+                organization: "Acme",
+                lockedSettings: [],
+                limits: { maxRuntimeMode: "approval-required" },
+              },
+            ),
+          ),
+        ),
+      ),
+    ),
   );
 
   it.effect("retries a child restore when an earlier restore holds its derived ID", () =>

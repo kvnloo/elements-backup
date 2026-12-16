@@ -3211,6 +3211,11 @@ export const layerOrchestrationDispatchWsRpc = (options: {
                   Effect.tap((result) =>
                     result.replayed ? Effect.void : recordClientCommandAnalytics(command),
                   ),
+                  Effect.tapError((cause) =>
+                    cause._tag === "OrchestratorCascadePendingError" && !cause.replayed
+                      ? recordClientCommandAnalytics(command)
+                      : Effect.void,
+                  ),
                   Effect.map((result) => ({ sequence: result.sequence })),
                   Effect.mapError((cause) => {
                     if (cause._tag === "EnvironmentAuthorizationError") return cause;

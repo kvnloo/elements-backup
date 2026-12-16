@@ -294,6 +294,7 @@ export class OrchestratorCascadePendingError extends Schema.TaggedError<Orchestr
     commandId: CommandId,
     commandType: Schema.String,
     sequence: Schema.Number,
+    replayed: Schema.Boolean,
     cause: Schema.Defect(),
   },
 ) {
@@ -1985,6 +1986,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           maxRuntimeMode: managedPolicy.limits.maxRuntimeMode,
         };
 
+  const effectiveDispatchLimit = Effect.map(DispatchModeLimit, (limit) =>
+    narrowToCeiling(limit, runtimeModeCeiling),
+  );
+
   /** The driver when this provider runs `/goal` natively, else undefined. */
   const goalDriverFor = Effect.fn("Orchestrator.goalDriverFor")(function* (
     command: Pick<OrchestrationV2ServerCommand, "commandId" | "type">,
@@ -2260,7 +2265,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         .pipe(mapDispatchError({ commandId, type: operation }));
       if (CommandReceiptStore.supersedesCascade(latest, cutoff, commandId)) return [];
     }
-    const limit = yield* DispatchModeLimit;
+    const limit = yield* effectiveDispatchLimit;
     const request = {
       type: "subagent-threads.cascade",
       operation,
@@ -6869,7 +6874,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   // A parked steer is delivered later by the server, without the caller's limit, into a turn
   // whose modes are not recorded yet. Only a caller allowed any turn may park or rewrite one.
   const limitForbidsParkedSteer = Effect.gen(function* () {
-    const limit = narrowToCeiling(yield* DispatchModeLimit, runtimeModeCeiling);
+    const limit = yield* effectiveDispatchLimit;
     return (
       limit !== undefined &&
       exceededDispatchModeLimit(limit, {
@@ -6888,7 +6893,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         readonly interactionMode: ProviderInteractionMode;
       },
     ) {
-      const limit = narrowToCeiling(yield* DispatchModeLimit, runtimeModeCeiling);
+      const limit = yield* effectiveDispatchLimit;
       const exceeded = limit === undefined ? undefined : exceededDispatchModeLimit(limit, modes);
       if (limit === undefined || exceeded === undefined) return;
       const refusal = {
@@ -18270,6 +18275,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         break;
       }
       case "thread.delete": {
+        if (cascadeIds.length === 0) return { events: [], effects: [] };
         const now = yield* DateTime.now;
         const planDeletion = Effect.fn("Orchestrator.planDeletion")(function* (
           deletion: typeof command,
@@ -18298,41 +18304,24 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             }),
           );
         });
-        // Checked under the thread lock: a message sent since the client looked keeps the thread.
-        if (command.onlyIfUnused === true) {
-          const usage = yield* projectionStore
-            .getThreadRecords(command.threadId, ["runs", "messages"])
-            .pipe(
-              Effect.mapError(
-                (cause) => new OrchestratorProjectionError({ threadId: command.threadId, cause }),
-              ),
-            );
-          if (
-            usage.thread.deletedAt !== null ||
-            usage.runs.length > 0 ||
-            usage.messages.length > 0
-          ) {
-            return { events: [], effects: [] };
-          }
-        }
-        const plans = [yield* planDeletion(command)];
-        const threadIds = [command.threadId, ...cascadeIds];
-        for (const threadId of cascadeIds) {
-          plans.push(
-            yield* planDeletion({
-              ...command,
-              commandId: CommandId.make(`${command.commandId}:cascade:${threadId}`),
-              threadId,
-            }),
-          );
-        }
+        const plans = yield* Effect.forEach(cascadeIds, (threadId) =>
+          planDeletion(
+            threadId === command.threadId
+              ? command
+              : {
+                  ...command,
+                  commandId: CommandId.make(`${command.commandId}:cascade:${threadId}`),
+                  threadId,
+                },
+          ),
+        );
         return {
           events: plans.flatMap((plan) => plan.events),
           effects: plans.flatMap((plan) => plan.effects),
           // A continuation would hold off the purge, and a late title would bring text back.
           // A start still opening its session would attach it after the detach above ran.
           cancelUnsettledEffects: {
-            threadIds,
+            threadIds: cascadeIds,
             effectTypes: [
               "provider-runtime.continue",
               "thread-title.generate",
@@ -18362,7 +18351,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           command.type === "thread.unarchive"
             ? yield* commandReceipts.getLatestLifecycle(parent.id, ["thread.archive"])
             : null;
-        const limit = yield* DispatchModeLimit;
+        const limit = yield* effectiveDispatchLimit;
         for (const threadId of cascadeIds) {
           const sideChat = yield* findThread(threadId);
           if (!sideChat || (limit && exceededDispatchModeLimit(limit, sideChat))) continue;
@@ -18820,6 +18809,19 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     receipt.commandType !== command.type &&
     (receipt.commandType === "thread.archive" || receipt.commandType === "thread.unarchive");
 
+  const pendingReplay = (
+    command: Pick<DispatchCommand, "commandId" | "type">,
+    sequence: number,
+    cause: unknown,
+  ) =>
+    new OrchestratorCascadePendingError({
+      commandId: command.commandId,
+      commandType: command.type,
+      sequence,
+      replayed: true,
+      cause,
+    });
+
   const replayCommandReceipt = Effect.fn("orchestrationV2.dispatch.replayReceipt")(function* (
     command: OrchestrationV2ServerCommand,
     receipt: CommandReceiptStore.CommandReceiptV2,
@@ -18847,13 +18849,15 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     const storedEvents = yield* eventSink.readByCommandId({ commandId: command.commandId }).pipe(
       Stream.runCollect,
       Effect.map((events): ReadonlyArray<OrchestrationV2StoredEvent> => Array.from(events)),
-      Effect.mapError(
-        (cause) =>
-          new OrchestratorDispatchError({
-            commandId: command.commandId,
-            commandType: command.type,
-            cause,
-          }),
+      Effect.mapError((cause) =>
+        (command.type === "thread.archive" || command.type === "thread.unarchive") &&
+        receipt.commandType === command.type
+          ? pendingReplay(command, receipt.resultSequence, cause)
+          : new OrchestratorDispatchError({
+              commandId: command.commandId,
+              commandType: command.type,
+              cause,
+            }),
       ),
     );
     if (command.type === "queue.resume" || command.type === "queued-run.start") {
@@ -18872,8 +18876,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   });
 
   /**
-   * `cascadeIds` are the candidates a command can cascade to, read under their locks: side chats and
-   * subagents for a delete, side chats for an archive or unarchive.
+   * Delete passes all targets including the root, or an empty list to keep a used thread.
+   * Archive and restore pass only the locked side chats.
    */
   const dispatchCommandWithReceipt = Effect.fn("orchestrationV2.dispatch.withReceipt")(function* (
     command: DispatchCommand,
@@ -19352,17 +19356,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       return subagentCascades.length === 0 ? result : { ...result, subagentCascades };
     },
     (effect, command, _sideChatIds, result) =>
-      effect.pipe(
-        Effect.mapError(
-          (cause) =>
-            new OrchestratorCascadePendingError({
-              commandId: command.commandId,
-              commandType: command.type,
-              sequence: result.sequence,
-              cause,
-            }),
-        ),
-      ),
+      effect.pipe(Effect.mapError((cause) => pendingReplay(command, result.sequence, cause))),
   );
 
   const dispatchWithReceiptEffect: typeof dispatchCommandWithReceipt = (...args) => {
@@ -19445,11 +19439,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       if (command.type === "thread.delete") {
         // Delegation can add children until we hold their parent's lock. Keep every
         // ancestor locked through discovery and the single deletion commit.
-        const limit = yield* DispatchModeLimit;
+        const limit = yield* effectiveDispatchLimit;
         const queue = [command.threadId];
         const seen = new Set(queue);
         const reachable = new Set<ThreadId>();
-        const targets: ThreadId[] = [];
+        const targets = [command.threadId];
         let projectId: ProjectId | undefined;
         const visit = Effect.fn("Orchestrator.lockDeletionFamily")(function* (
           index: number,
@@ -19462,6 +19456,21 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               const thread = yield* findThread(id);
               if (!thread) return yield* visit(index + 1);
               if (id === command.threadId) {
+                if (command.onlyIfUnused) {
+                  const usage = yield* projectionStore
+                    .getThreadRecords(id, ["runs", "messages"])
+                    .pipe(
+                      Effect.mapError(
+                        (cause) => new OrchestratorProjectionError({ threadId: id, cause }),
+                      ),
+                    );
+                  if (
+                    usage.thread.deletedAt !== null ||
+                    usage.runs.length > 0 ||
+                    usage.messages.length > 0
+                  )
+                    return yield* dispatchWithReceiptEffect(command, []);
+                }
                 projectId = thread.projectId;
               } else {
                 const parentId = thread.lineage.parentThreadId;
@@ -19499,6 +19508,23 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       return yield* threadDispatch.withLock(
         command.threadId,
         liveSideChatIds(command.threadId).pipe(
+          // Discovery precedes normal receipt handling. Only pay for a separate lookup on failure.
+          Effect.catch((cause) =>
+            Effect.gen(function* () {
+              const receipt = Option.getOrUndefined(
+                yield* commandReceipts
+                  .getByCommandId(command.commandId)
+                  .pipe(mapDispatchError(command)),
+              );
+              if (
+                receipt?.status === "accepted" &&
+                receipt.threadId === command.threadId &&
+                receipt.commandType === command.type
+              )
+                return yield* pendingReplay(command, receipt.resultSequence, cause);
+              return yield* cause;
+            }),
+          ),
           Effect.flatMap((cascadeIds) =>
             cascadeIds.reduceRight(
               (locked, cascadeId) => threadDispatch.withLock(cascadeId, locked),
@@ -20356,7 +20382,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         Effect.gen(function* () {
           const job = Option.getOrUndefined(yield* effectOutbox.get(effectId));
           if (!job || job.status === "succeeded" || job.status === "cancelled") return;
-          yield* walk;
+          // A worker can resume a stored request after an administrator lowered the ceiling.
+          yield* Effect.provideService(walk, DispatchModeLimit, yield* effectiveDispatchLimit);
           yield* effectOutbox.succeed({ effectId, cascade: true });
         }),
       );

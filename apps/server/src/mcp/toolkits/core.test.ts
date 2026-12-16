@@ -35,6 +35,7 @@ import * as AssetSigner from "../../assets/AssetSigner.ts";
 import * as EventSink from "../../orchestration-v2/EventSink.ts";
 import {
   OrchestratorCommandRejectedError,
+  OrchestratorCascadePendingError,
   OrchestratorDispatchError,
   OrchestratorProjectionError,
   OrchestratorProviderSelectionBusyError,
@@ -460,6 +461,40 @@ it.effect("rejects an unknown organize target instead of archiving the calling t
     ),
   );
 });
+
+it.effect("reports a committed organize action when subagent updates are pending", () =>
+  Effect.gen(function* () {
+    const server = yield* McpServer.McpServer;
+    for (const action of ["archive", "unarchive"]) {
+      const result = yield* server
+        .callTool({ name: "t3_thread_organize", arguments: { action } })
+        .pipe(
+          Effect.provideService(McpInvocationContext.McpInvocationContext, scope),
+          Effect.provideService(McpSchema.McpServerClient, client),
+        );
+      expect(result.isError).not.toBe(true);
+      expect(result.structuredContent).toEqual({ sequence: 42, subagentUpdatesPending: true });
+    }
+  }).pipe(
+    Effect.provide(
+      layerThreadServer({
+        seedThreads: [McpToolAccessTestkit.liveThreadShell(threadId)],
+        wrapThreads: () => ({
+          dispatch: (command) =>
+            Effect.fail(
+              new OrchestratorCascadePendingError({
+                commandId: command.commandId,
+                commandType: command.type,
+                sequence: 42,
+                replayed: false,
+                cause: "private",
+              }),
+            ),
+        }),
+      }),
+    ),
+  ),
+);
 
 it.effect("snoozes a thread indefinitely when an agent gives no wake time", () => {
   const dispatched: Array<unknown> = [];
