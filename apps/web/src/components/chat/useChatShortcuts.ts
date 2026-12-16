@@ -159,7 +159,7 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
       ? event.target.closest("[data-split-pane]")
       : null;
     return (
-      !input.enabled ||
+      (!embedded && !input.enabled) ||
       (owner !== null && owner !== input.workspacePane.closest("[data-split-pane]"))
     );
   };
