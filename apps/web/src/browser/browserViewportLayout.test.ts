@@ -1,11 +1,27 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  BROWSER_VIEWPORT_RESIZE_RAIL_SIZE,
   resizeBrowserViewportFromRail,
+  resolveBrowserDeviceViewportLayout,
   resolveHiddenBrowserViewportFitScale,
+  resolveResponsiveBrowserViewportSize,
 } from "./browserViewportLayout";
 
 describe("resolveBrowserViewportLayout", () => {
+  it("keeps fitted device-toolbar resize rails clear of the 8px right panel handle", () => {
+    const container = { width: 540, height: 700 };
+    const size = resolveResponsiveBrowserViewportSize(container);
+    const layout = resolveBrowserDeviceViewportLayout(container, { _tag: "freeform", ...size });
+
+    const westRailLeft = layout.viewportX - BROWSER_VIEWPORT_RESIZE_RAIL_SIZE;
+    const eastRailRight =
+      layout.viewportX + layout.viewportWidth + BROWSER_VIEWPORT_RESIZE_RAIL_SIZE;
+    expect(layout.viewportScale).toBe(1);
+    expect(westRailLeft).toBe(8);
+    expect(container.width - eastRailRight).toBe(8);
+  });
+
   it("keeps the grabbed rail under the pointer across centered layout boundaries", () => {
     const available = { width: 1120, height: 818 };
     expect(
