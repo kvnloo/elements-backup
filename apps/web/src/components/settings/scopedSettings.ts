@@ -24,6 +24,8 @@ import {
   type ProjectSettingSource,
 } from "@t3tools/shared/projectSettings";
 import { applyServerSettingsPatch } from "@t3tools/shared/serverSettings";
+import { hostOverrideEntryKey, isSyncedServerSettingKey } from "@t3tools/contracts";
+import { touchedSyncedKeysForPatch } from "@t3tools/shared/settingsSync";
 import * as Equal from "effect/Equal";
 import * as Cause from "effect/Cause";
 import { Atom } from "effect/reactivity";
@@ -40,7 +42,10 @@ interface ScopedSettingsEnvironment {
   readonly connection: { readonly phase: EnvironmentConnectionPhase };
   readonly serverConfig: {
     readonly settings: ServerSettings;
-    readonly environment?: { readonly serverVersion: string };
+    readonly environment?: {
+      readonly serverVersion: string;
+      readonly capabilities?: { readonly settingsSync?: boolean };
+    };
   } | null;
 }
 
@@ -313,7 +318,11 @@ export function planScopedSettingsPatch(
   scope: ResolvedSettingsScope,
   environments: readonly ScopedSettingsEnvironment[],
   patch: ScopedSettingsPatch,
-  options?: { readonly deviceOnly?: boolean },
+  options?: {
+    readonly deviceOnly?: boolean;
+    readonly singleEnvironment?: boolean;
+    readonly hasMultipleEnvironments?: boolean;
+  },
   m: M = mSource,
 ) {
   const isProjectScope = scope.kind === "project" || scope.kind === "checkout";
@@ -389,41 +398,78 @@ export function planScopedSettingsPatch(
               return next as ProjectSettingsOverrides;
             })
         : scope.kind === "all" || scope.kind === "environment"
-          ? connectedEnvironments.flatMap((environment) => {
-              const previous = environment.serverConfig?.settings;
-              if (!previous) return [];
-              return [
-                {
-                  environmentId: environment.environmentId,
-                  label: environment.label,
-                  serverVersion: environment.serverConfig?.environment?.serverVersion,
-                  previous,
-                  patch: forDestination(
+          ? (() => {
+              const touchedSynced = touchedSyncedKeysForPatch(serverPatch);
+              const pinToEnvironment =
+                scope.kind === "environment" &&
+                options?.singleEnvironment !== true &&
+                (options?.hasMultipleEnvironments ?? environments.length > 1) &&
+                touchedSynced.length > 0 &&
+                serverPatch.settingsSyncLocalOverrides === undefined;
+              return connectedEnvironments.flatMap((environment) => {
+                const previous = environment.serverConfig?.settings;
+                if (!previous) return [];
+                let envPatch: ServerSettingsPatch = serverPatch;
+                if (
+                  (scope.kind === "environment" ||
+                    (options?.singleEnvironment === true && connectedEnvironments.length === 1)) &&
+                  touchedSynced.length > 0 &&
+                  serverPatch.settingsSyncLocalOverrides === undefined &&
+                  environment.serverConfig?.environment?.capabilities?.settingsSync === true &&
+                  previous.syncSettingsEnabled
+                ) {
+                  // Preserve explicit pin intent on multi-env edits OR when editing an already-pinned key (even single-env).
+                  const keysToPin = pinToEnvironment
+                    ? touchedSynced
+                    : touchedSynced.filter((key) => {
+                        const hostEntry =
+                          previous.syncedSettings[
+                            hostOverrideEntryKey(environment.environmentId, key)
+                          ];
+                        return hostEntry !== undefined && hostEntry.cleared !== true;
+                      });
+                  if (keysToPin.length > 0) {
+                    envPatch = {
+                      ...envPatch,
+                      settingsSyncLocalOverrides: Object.fromEntries(
+                        keysToPin.map((key) => [key, true]),
+                      ),
+                    };
+                  }
+                }
+                return [
+                  {
+                    environmentId: environment.environmentId,
+                    label: environment.label,
+                    serverVersion: environment.serverConfig?.environment?.serverVersion,
                     previous,
-                    previous.worktreeCleanup != null &&
-                      serverPatch.storageCleanup &&
-                      Object.keys(serverPatch.storageCleanup).some((key) =>
-                        key.startsWith("worktree"),
-                      )
-                      ? {
-                          ...serverPatch,
-                          worktreeCleanup: {
-                            mode: "custom",
-                            rules: {
-                              ...resolveWorktreeCleanup(previous, null),
-                              ...Object.fromEntries(
-                                Object.entries(serverPatch.storageCleanup).filter(([key]) =>
-                                  key.startsWith("worktree"),
+                    patch: forDestination(
+                      previous,
+                      previous.worktreeCleanup != null &&
+                        envPatch.storageCleanup &&
+                        Object.keys(envPatch.storageCleanup).some((key) =>
+                          key.startsWith("worktree"),
+                        )
+                        ? {
+                            ...envPatch,
+                            worktreeCleanup: {
+                              mode: "custom",
+                              rules: {
+                                ...resolveWorktreeCleanup(previous, null),
+                                ...Object.fromEntries(
+                                  Object.entries(envPatch.storageCleanup).filter(([key]) =>
+                                    key.startsWith("worktree"),
+                                  ),
                                 ),
-                              ),
+                              },
                             },
-                          },
-                        }
-                      : serverPatch,
-                  ),
-                },
-              ];
-            })
+                          }
+                        : envPatch,
+                    ),
+                  },
+                ];
+              });
+            })()
           : [];
   const hasClientWrite = Object.keys(clientPatch).length > 0;
   const hasWrite = hasClientWrite || serverWrites.length > 0;
@@ -613,6 +659,14 @@ function writeWasDropped(value: unknown, before: unknown, saved: unknown): boole
 function droppedSettingKeys(write: ScopedServerWrite, saved: ServerSettings | undefined) {
   if (saved === undefined) return [];
   return Object.entries(write.patch).flatMap(([key, value]) => {
+    if (key === "settingsSyncLocalOverrides" || key === "mergeSyncedSettings") return [];
+    if (
+      isSyncedServerSettingKey(key) &&
+      saved.syncedSettings[hostOverrideEntryKey(write.environmentId, key)]?.cleared !== true &&
+      saved.syncedSettings[hostOverrideEntryKey(write.environmentId, key)] !== undefined
+    ) {
+      return [];
+    }
     if (key === "backgroundActivity" && write.patch.backgroundActivity !== undefined) {
       // Servers normalize this object, so compare effective values rather than the raw patch.
       const before = resolveServerBackgroundActivitySettings(write.previous);

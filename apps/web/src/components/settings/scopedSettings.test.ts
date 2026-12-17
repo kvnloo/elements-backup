@@ -928,3 +928,87 @@ describe("model selection patches at project scope", () => {
     });
   });
 });
+
+describe("synced settings local override planning", () => {
+  const syncedEnv = (id: string) => ({
+    ...environment(id),
+    serverConfig: {
+      settings: { ...DEFAULT_SERVER_SETTINGS },
+      environment: { serverVersion: "0.0.0", capabilities: { settingsSync: true } },
+    },
+  });
+
+  it("pins a synced key as locally overridden when edited in single-environment scope across multiple environments", () => {
+    const a = syncedEnv("Laptop");
+    const b = syncedEnv("Server");
+    const envScope = resolveSettingsScope({ machine: a.environmentId }, [], [a, b]);
+    const plan = planScopedSettingsPatch(envScope, [a, b], { threadGroupsEnabled: true });
+    expect(plan.serverWrites.map(({ environmentId, patch }) => ({ environmentId, patch }))).toEqual(
+      [
+        {
+          environmentId: a.environmentId,
+          patch: {
+            threadGroupsEnabled: true,
+            settingsSyncLocalOverrides: { threadGroupsEnabled: true },
+          },
+        },
+      ],
+    );
+  });
+
+  it("preserves an existing local override when editing that key in a single-environment setup", () => {
+    const base = syncedEnv("Laptop");
+    const pinned = {
+      ...base,
+      serverConfig: {
+        ...base.serverConfig,
+        settings: {
+          ...DEFAULT_SERVER_SETTINGS,
+          syncedSettings: {
+            [`host:${encodeURIComponent(base.environmentId)}:threadGroupsEnabled`]: {
+              value: false,
+              stamp: { ms: 1000, counter: 0, envId: base.environmentId },
+            },
+          },
+        },
+      },
+    };
+    const singleScope = resolveSettingsScope({}, [], [pinned]);
+    const plan = planScopedSettingsPatch(
+      singleScope,
+      [pinned],
+      { threadGroupsEnabled: true },
+      { singleEnvironment: true, hasMultipleEnvironments: false },
+    );
+    expect(plan.serverWrites.map(({ environmentId, patch }) => ({ environmentId, patch }))).toEqual(
+      [
+        {
+          environmentId: pinned.environmentId,
+          patch: {
+            threadGroupsEnabled: true,
+            settingsSyncLocalOverrides: { threadGroupsEnabled: true },
+          },
+        },
+      ],
+    );
+  });
+
+  it("sends plain fleet writes to all environments so the server updates fleet defaults while preserving pinned host overrides", () => {
+    const a = syncedEnv("Laptop");
+    const b = syncedEnv("Server");
+    const allScope = resolveSettingsScope({}, [], [a, b]);
+    const plan = planScopedSettingsPatch(allScope, [a, b], { threadGroupsEnabled: true });
+    expect(plan.serverWrites.map(({ environmentId, patch }) => ({ environmentId, patch }))).toEqual(
+      [
+        {
+          environmentId: a.environmentId,
+          patch: { threadGroupsEnabled: true },
+        },
+        {
+          environmentId: b.environmentId,
+          patch: { threadGroupsEnabled: true },
+        },
+      ],
+    );
+  });
+});

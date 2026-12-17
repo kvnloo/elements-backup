@@ -147,4 +147,74 @@ describe("settingInheritanceLayers agent feedback", () => {
       ["built-in", "Off", false],
     ]);
   });
+
+  it("shows Synced layer for synced settings and Environment -> Synced -> Default when locally overridden", () => {
+    const settings = { ...DEFAULT_SERVER_SETTINGS, threadGroupsEnabled: true };
+    const syncedLayers = settingInheritanceLayers(
+      {
+        environmentId,
+        label: "Laptop",
+        projectId: null,
+        ...resolveProjectSettings(settings, projectId),
+      },
+      settings,
+      "threadGroupsEnabled",
+      undefined,
+      undefined,
+      { localOverride: false, hasFleetValue: true, fleetValue: true, unapplied: false },
+    );
+    expect(syncedLayers.map((layer) => [layer.key, layer.value, layer.effective])).toEqual([
+      ["synced", "On", true],
+      ["built-in", "Off", false],
+    ]);
+
+    const overriddenSettings = { ...DEFAULT_SERVER_SETTINGS, threadGroupsEnabled: false };
+    const overriddenLayers = settingInheritanceLayers(
+      {
+        environmentId,
+        label: "Laptop",
+        projectId: null,
+        ...resolveProjectSettings(overriddenSettings, projectId),
+      },
+      overriddenSettings,
+      "threadGroupsEnabled",
+      undefined,
+      undefined,
+      {
+        localOverride: true,
+        hasFleetValue: true,
+        fleetValue: true,
+        unapplied: false,
+      },
+    );
+    expect(overriddenLayers.map((layer) => [layer.key, layer.value, layer.effective])).toEqual([
+      ["environment", "Off", true],
+      ["synced", "On", false],
+      ["built-in", "Off", false],
+    ]);
+
+    const unappliedLayers = settingInheritanceLayers(
+      {
+        environmentId,
+        label: "Laptop",
+        projectId: null,
+        ...resolveProjectSettings(overriddenSettings, projectId),
+      },
+      overriddenSettings,
+      "threadGroupsEnabled",
+      undefined,
+      undefined,
+      {
+        localOverride: false,
+        hasFleetValue: true,
+        fleetValue: true,
+        unapplied: true,
+      },
+    );
+    expect(unappliedLayers.map((layer) => [layer.key, layer.value, layer.effective])).toEqual([
+      ["environment", "Off", true],
+      ["synced", "Not applied here", false],
+      ["built-in", "Off", false],
+    ]);
+  });
 });

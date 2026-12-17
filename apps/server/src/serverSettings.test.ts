@@ -2,6 +2,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   DEFAULT_SERVER_SETTINGS,
+  EnvironmentId,
   type ManagedPolicyDocument,
   ModelSelection,
   ProjectId,
@@ -33,6 +34,7 @@ import * as TestClock from "effect/testing/TestClock";
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
 import { sourceControlHostSecretName } from "./sourceControl/sourceControlHostSecrets.ts";
 import * as ServerConfig from "./config.ts";
+import * as ServerEnvironment from "./environment/ServerEnvironment.ts";
 import * as SqlitePersistence from "./persistence/Sqlite.ts";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import { redactConfiguredUrl } from "@t3tools/shared/httpObservability";
@@ -56,6 +58,7 @@ const decodeServerSettingsPatch = Schema.decodeUnknownEffect(ServerSettingsPatch
 const layerServerSettings = (policy?: ManagedPolicyDocument) =>
   ServerSettingsModule.layer.pipe(
     Layer.provide(ServerSecretStore.layer),
+    Layer.provide(ServerEnvironment.layerIdentity),
     Layer.provide(ManagedPolicy.layerTest(policy)),
     Layer.provideMerge(Layer.fresh(SqlitePersistence.layerMemory)),
     Layer.provideMerge(
@@ -70,6 +73,7 @@ const layerServerSettings = (policy?: ManagedPolicyDocument) =>
 const layerServerSettingsWithSecrets = () =>
   ServerSettingsModule.layer.pipe(
     Layer.provideMerge(ServerSecretStore.layer),
+    Layer.provide(ServerEnvironment.layerIdentity),
     Layer.provide(ManagedPolicy.layerTest()),
     Layer.provideMerge(Layer.fresh(SqlitePersistence.layerMemory)),
     Layer.provideMerge(
@@ -551,6 +555,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
     ).pipe(Layer.provide(ServerSecretStore.layer));
     const layerSettings = ServerSettingsModule.layer.pipe(
       Layer.provide(layerSecret),
+      Layer.provide(ServerEnvironment.layerIdentity),
       Layer.provide(ManagedPolicy.layerTest()),
       Layer.provideMerge(Layer.fresh(SqlitePersistence.layerMemory)),
       Layer.provideMerge(
@@ -648,7 +653,13 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       }).pipe(
         Effect.provide(
           Layer.fresh(ServerSettingsModule.layer).pipe(
-            Layer.provide(Layer.merge(ServerSecretStore.layer, ManagedPolicy.layerTest())),
+            Layer.provide(
+              Layer.mergeAll(
+                ServerSecretStore.layer,
+                ServerEnvironment.layerIdentity,
+                ManagedPolicy.layerTest(),
+              ),
+            ),
           ),
         ),
       );
@@ -2338,7 +2349,10 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
         ServerSettingsModule.ServerSettingsService.pipe(
           Effect.flatMap(use),
           Effect.provide(
-            ServerSettingsModule.layer.pipe(Layer.provide(ManagedPolicy.layerTest(document))),
+            ServerSettingsModule.layer.pipe(
+              Layer.provide(ServerEnvironment.layerIdentity),
+              Layer.provide(ManagedPolicy.layerTest(document)),
+            ),
           ),
         );
       const claudeId = ProviderInstanceId.make("claudeAgent");
@@ -2581,4 +2595,140 @@ it.effect("publishes edits made before the restored settings watch is registered
       assert.equal(Option.getOrThrow(published).responseStreamingMode, "paragraph");
     }).pipe(Effect.provide(settingsLayer));
   }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+);
+
+it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
+  "ServerSettingsService settings sync",
+  (it) => {
+    it.effect(
+      "stamps updates, resets, and hand-edits on disk and persists sync metadata across restarts",
+      () => {
+        const shared = ServerSecretStore.layer.pipe(
+          Layer.provideMerge(Layer.fresh(SqlitePersistence.layerMemory)),
+          Layer.provideMerge(
+            Layer.fresh(ServerConfig.layerTest(process.cwd(), { prefix: "t3code-settings-sync-" })),
+          ),
+        );
+        const makeService = ServerSettingsModule.layer.pipe(
+          Layer.provide(ServerEnvironment.layerIdentity),
+          Layer.provide(ManagedPolicy.layerTest()),
+        );
+        return Effect.gen(function* () {
+          const config = yield* ServerConfig.ServerConfig;
+          const fs = yield* FileSystem.FileSystem;
+
+          const firstSnapshot = yield* Effect.gen(function* () {
+            const service = yield* ServerSettingsModule.ServerSettingsService;
+            yield* TestClock.setTime(10_000);
+            yield* service.updateSettings({
+              threadGroupsEnabled: true,
+              snoozePresets: [{ kind: "after", minutes: 30 }],
+            });
+            const afterEdit = yield* service.getSettings;
+            assert.equal(afterEdit.syncedSettings.threadGroupsEnabled?.value, true);
+            assert.equal(afterEdit.syncedSettings.threadGroupsEnabled?.stamp.ms, 10_000);
+
+            // Reset back to default must stay stamped so offline peers cannot resurrect true.
+            yield* TestClock.setTime(20_000);
+            return yield* service.updateSettings({ threadGroupsEnabled: false });
+          }).pipe(Effect.provide(makeService));
+
+          assert.equal(firstSnapshot.syncedSettings.threadGroupsEnabled?.value, false);
+          assert.equal(firstSnapshot.syncedSettings.threadGroupsEnabled?.stamp.ms, 20_000);
+
+          // Hand-edit settings.json while offline / between boots and verify it gets stamped.
+          const onDisk = JSON.parse(yield* fs.readFileString(config.settingsPath)) as Record<
+            string,
+            unknown
+          >;
+          onDisk.snoozeLimitedThreads = true;
+          yield* fs.writeFileString(config.settingsPath, JSON.stringify(onDisk, null, 2));
+
+          const reloadedSnapshot = yield* Effect.gen(function* () {
+            const service = yield* ServerSettingsModule.ServerSettingsService;
+            yield* TestClock.setTime(30_000);
+            return yield* service.getSettings;
+          }).pipe(Effect.provide(makeService));
+
+          assert.equal(reloadedSnapshot.syncedSettings.threadGroupsEnabled?.value, false);
+          assert.equal(reloadedSnapshot.syncedSettings.threadGroupsEnabled?.stamp.ms, 20_000);
+          assert.equal(reloadedSnapshot.syncedSettings.snoozeLimitedThreads?.value, true);
+          assert.isAbove(reloadedSnapshot.syncedSettings.snoozeLimitedThreads?.stamp.ms ?? 0, 0);
+        }).pipe(Effect.provide(shared));
+      },
+    );
+
+    it.effect(
+      "respects managed policy locks, re-applies skipped models when ready, and honors syncSettingsEnabled=false",
+      () => {
+        const policy: ManagedPolicyDocument = {
+          schemaVersion: 1,
+          organization: "Example Corp",
+          settings: {
+            promptSuggestionsEnabled: { value: false, locked: true },
+          },
+        };
+        const settingsLayer = ServerSettingsModule.layer.pipe(
+          Layer.provide(ServerEnvironment.layerIdentity),
+          Layer.provide(ManagedPolicy.layerTest(policy)),
+          Layer.provide(ServerSecretStore.layer),
+          Layer.provide(Layer.fresh(SqlitePersistence.layerMemory)),
+          Layer.provideMerge(
+            Layer.fresh(
+              ServerConfig.layerTest(process.cwd(), { prefix: "t3code-settings-sync-merge-" }),
+            ),
+          ),
+        );
+        return Effect.gen(function* () {
+          const service = yield* ServerSettingsModule.ServerSettingsService;
+          const peerEnv = EnvironmentId.make("peer-env");
+          const settings = yield* service.updateSettings(
+            {
+              mergeSyncedSettings: {
+                threadGroupsEnabled: {
+                  value: true,
+                  stamp: { ms: 50_000, counter: 0, envId: peerEnv },
+                },
+                promptSuggestionsEnabled: {
+                  value: true,
+                  stamp: { ms: 50_000, counter: 1, envId: peerEnv },
+                },
+                defaultModelSelection: {
+                  value: { instanceId: "missing-provider", model: "missing-model" },
+                  stamp: { ms: 50_000, counter: 2, envId: peerEnv },
+                },
+              },
+            },
+            { isModelAvailable: () => false },
+          );
+          assert.equal(settings.threadGroupsEnabled, true);
+          assert.equal(settings.promptSuggestionsEnabled, false);
+          assert.isNull(settings.defaultModelSelection);
+
+          // Once the model becomes available, reapplySyncedSettings applies it without another merge.
+          const reapplied = yield* service.reapplySyncedSettings({
+            isModelAvailable: () => true,
+          });
+          assert.deepEqual(reapplied, ["defaultModelSelection"]);
+          const settingsAfter = yield* service.getSettings;
+          assert.deepEqual(settingsAfter.defaultModelSelection, {
+            instanceId: ProviderInstanceId.make("missing-provider"),
+            model: "missing-model",
+          });
+
+          // Turning syncSettingsEnabled off ignores subsequent incoming merges.
+          yield* service.updateSettings({ syncSettingsEnabled: false });
+          const afterOptOut = yield* service.updateSettings({
+            mergeSyncedSettings: {
+              hideTaggedThreads: {
+                value: true,
+                stamp: { ms: 80_000, counter: 0, envId: peerEnv },
+              },
+            },
+          });
+          assert.equal(afterOptOut.hideTaggedThreads, false);
+        }).pipe(Effect.provide(settingsLayer));
+      },
+    );
+  },
 );
