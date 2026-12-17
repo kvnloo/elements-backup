@@ -299,6 +299,9 @@ export function applyProviderInstanceMutation(
     ...cleared,
     providerInstances,
     projectSettingsOverrides,
+    codexMcpToolApprovals: settings.codexMcpToolApprovals.filter(
+      (approval) => approval.instanceId !== mutation.instanceId,
+    ),
     favorites:
       settings.favorites?.filter((favorite) => favorite.provider !== mutation.instanceId) ?? null,
     providerModelPreferences:

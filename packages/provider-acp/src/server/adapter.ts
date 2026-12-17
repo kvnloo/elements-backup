@@ -4,6 +4,7 @@ import {
   type ChatAttachment,
   type T3McpToolApproval,
   hasT3McpToolApproval,
+  t3McpToolApprovalKey,
   type MessageId,
   type ModelSelection,
   type OrchestrationV2ConversationMessage,
@@ -1867,7 +1868,7 @@ function selectPermissionOptionId(
   switch (decision) {
     case "acceptForSession":
       return optionIdOfKind("allow_always") ?? optionIdOfKind("allow_once");
-    // Only T3 saves project approvals. A stale response can approve at most this call.
+    // Only T3 saves project approvals.
     case "acceptAlways":
     case "accept":
       return optionIdOfKind("allow_once");
@@ -2586,7 +2587,7 @@ type PendingRuntimeRequest = {
   | {
       readonly type: "approval";
       readonly decision: Deferred.Deferred<ProviderApprovalDecision>;
-      readonly saveApproval: Effect.Effect<void>;
+      readonly saveApproval: Effect.Effect<void> | undefined;
     }
   | {
       readonly type: "user_input";
@@ -2751,6 +2752,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           );
         });
   const driver = flavor.driver;
+  const approvalSaves = new Map<string, Fiber.Fiber<void>>();
   const continuationRequests = options.continuationRequests;
 
   const readCapabilities = Effect.gen(function* () {
@@ -6778,6 +6780,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           context: ActiveAcpTurn,
           notice: {
             readonly severity: string;
+            readonly sessionScoped?: boolean;
             readonly title: string;
             readonly description?: string;
           },
@@ -6786,6 +6789,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           const now = yield* DateTime.now;
           yield* emitProviderEvent({
             type: "turn_item.updated",
+            ...(notice.sessionScoped ? { sessionScoped: true } : {}),
             driver,
             turnItem: {
               id: providerTurnItemId(nativeItemId),
@@ -8127,17 +8131,26 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           };
           const saveApproval =
             projectApproval === undefined
-              ? Effect.void
-              : host.settings.rememberToolApproval(projectApproval).pipe(
-                  Effect.catchTags({
-                    ServerSettingsError: () =>
-                      emitNotice(context, {
-                        severity: "warning",
-                        title: "Tool approval not saved",
-                        description: `Approved ${projectApproval.tool} for this call only. T3 Code couldn't save the project approval and will ask again next time.`,
-                      }),
-                  }),
-                );
+              ? undefined
+              : Effect.gen(function* () {
+                  const key = t3McpToolApprovalKey(projectApproval);
+                  const save = yield* host.settings.rememberToolApproval(projectApproval).pipe(
+                    Effect.catchTags({
+                      ServerSettingsError: () =>
+                        emitNotice(context, {
+                          sessionScoped: true,
+                          severity: "warning",
+                          title: "Tool approval not saved",
+                          description: `Approved ${projectApproval.tool} for this call only. T3 Code couldn't save the project approval and will ask again next time.`,
+                        }),
+                    }),
+                    Effect.forkIn(sessionScope, { startImmediately: true }),
+                  );
+                  approvalSaves.set(key, save);
+                  save.addObserver(() => {
+                    if (approvalSaves.get(key) === save) approvalSaves.delete(key);
+                  });
+                });
           yield* Ref.update(pendingRuntimeRequests, (current) => {
             const updated = new Map(current);
             updated.set(String(requestId), {
@@ -9094,7 +9107,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                 if (!(yield* awaitRequestTurn(handlerGeneration)))
                   return { outcome: { outcome: "cancelled" } } as const;
               }
-              const admitted = yield* runRuntimeCallbackAtGeneration(
+              const admit = runRuntimeCallbackAtGeneration(
                 handlerGeneration,
                 Effect.gen(function* () {
                   const context = followsAgentWorkState
@@ -9127,6 +9140,8 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                     once !== undefined &&
                     approvalOptions !== undefined
                   ) {
+                    const saving = approvalSaves.get(t3McpToolApprovalKey(projectApproval));
+                    if (saving) return { _tag: "Saving" as const, saving };
                     const remembered = yield* host.settings.get.pipe(
                       Effect.map((settings) => hasT3McpToolApproval(settings, projectApproval)),
                       Effect.orElseSucceed(() => false),
@@ -9159,11 +9174,17 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                   };
                 }),
               );
-              if (Option.isNone(admitted)) {
+              let admitted = Option.getOrUndefined(yield* admit);
+              while (admitted?._tag === "Saving") {
+                // Release the callback permit while settings are written so Stop can still run.
+                yield* Fiber.await(admitted.saving);
+                admitted = Option.getOrUndefined(yield* admit);
+              }
+              if (admitted === undefined) {
                 return yield* Effect.never;
               }
-              if (admitted.value._tag === "Immediate") {
-                const response = admitted.value.response;
+              if (admitted._tag === "Immediate") {
+                const response = admitted.response;
                 const checked = yield* runRuntimeCallbackAtGeneration(
                   handlerGeneration,
                   Effect.gen(function* () {
@@ -9186,7 +9207,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                 decision: pendingDecision,
                 approvalOptions: offeredOptions,
                 requestId,
-              } = admitted.value.pending;
+              } = admitted.pending;
               const parsedPermission = parsePermissionRequest(params);
               const answered = yield* Deferred.await(pendingDecision).pipe(
                 Effect.ensuring(
@@ -13278,21 +13299,31 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                             driver,
                             detail: `ACP approval request ${requestInput.requestId} requires a decision`,
                           })
-                        : yield* Deferred.succeed(pending.decision, requestInput.decision);
+                        : yield* Deferred.succeed(
+                            pending.decision,
+                            requestInput.decision === "acceptAlways" && !pending.saveApproval
+                              ? "decline"
+                              : requestInput.decision,
+                          );
                   if (!settled) {
                     return yield* new ProviderAdapter.ProviderAdapterProtocolError({
                       driver,
                       detail: `ACP runtime request ${requestInput.requestId} was already resolved`,
                     });
                   }
+                  // Queue the write in decision order so a revocation during acknowledgement wins.
+                  // Waiting for it here would block Stop behind this response in the outbox.
+                  if (
+                    pending.type === "approval" &&
+                    requestInput.decision === "acceptAlways" &&
+                    pending.saveApproval
+                  ) {
+                    yield* pending.saveApproval;
+                  }
                   yield* awaitNativeResponseAcknowledgements([
                     [pending.transportRequestId, pending.nativeResponseAcknowledgement],
                   ]);
                   yield* Deferred.await(pending.nativeResponseAcknowledgement);
-                  // The outbox serializes Stop behind this response, even after we release the permit.
-                  if (pending.type === "approval" && requestInput.decision === "acceptAlways") {
-                    yield* Effect.forkIn(pending.saveApproval, sessionScope);
-                  }
                 }).pipe(Effect.ensuring(runtimeTransitionPermit.release(1)));
               }),
             ).pipe(
