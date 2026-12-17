@@ -36,6 +36,7 @@ import { registerCommands } from "../../shortcuts/dispatcher";
 import { useQuietThreadShell } from "../../state/entities";
 import { useEnvironmentIdentities, useEnvironmentMachines } from "../../state/environments";
 import { readKnownTerminalLabel } from "../../state/terminalSessions";
+import { hasPendingKeys, usePendingKeyOwners } from "../chat/pendingKeys";
 import { environmentThreadShells } from "../../state/threads";
 import { markdownProseDirection } from "../../textDirection";
 import {
@@ -145,6 +146,7 @@ function createRecentThreadSwitcher(router: AnyRouter, registry: AtomRegistry.At
       if (session.promotedTo != null) continue;
       if (
         composerDraftHasUserContent(draftStore.draftsByThreadKey[draftKey]) ||
+        hasPendingKeys(draftKey) ||
         readKnownTerminalLabel(registry, session.environmentId, session.threadId) !== null
       ) {
         listed.push({ key: draftVisitKey(DraftId.make(draftKey)), createdAt: session.createdAt });
@@ -601,15 +603,17 @@ function RecentDraftRow(props: {
   const { draftId, index, view, dispatch } = props;
   const session = useComposerDraftStore((store) => store.draftThreadsByThreadKey[draftId] ?? null);
   const composer = useComposerDraftStore((store) => store.draftsByThreadKey[draftId] ?? null);
+  const hasPendingKey = usePendingKeyOwners().has(draftId);
   const gt = useGT();
   const resolve = useMessages();
   if (session === null || session.promotedTo != null) return null;
-  const terminalLabel = draftTerminalLabel(session, props.draftTerminalLabels);
-  if (!composerDraftHasUserContent(composer) && terminalLabel === null) return null;
+  const fallbackLabel =
+    draftTerminalLabel(session, props.draftTerminalLabels) ?? (hasPendingKey ? gt`API key` : null);
+  if (!composerDraftHasUserContent(composer) && fallbackLabel === null) return null;
   const current = index === 0 && !view.open.covered;
   const project = props.projectByKey.get(`${session.environmentId}:${session.projectId}`) ?? null;
   const environmentLabel = props.environmentLabelById.get(session.environmentId) ?? null;
-  const preview = resolveDraftRowPreview(composer, terminalLabel, gt, resolve);
+  const preview = resolveDraftRowPreview(composer, fallbackLabel, gt, resolve);
   const spoken = [
     preview,
     project?.title,
