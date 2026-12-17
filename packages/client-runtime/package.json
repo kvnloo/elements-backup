@@ -568,6 +568,10 @@
       "types": "./src/iconSearch.ts",
       "default": "./src/iconSearch.ts"
     },
+    "./lucide-icon": {
+      "types": "./src/lucideIcon.ts",
+      "default": "./src/lucideIcon.ts"
+    },
     "./thread-group-editor": {
       "types": "./src/threadGroupEditor.ts",
       "default": "./src/threadGroupEditor.ts"
