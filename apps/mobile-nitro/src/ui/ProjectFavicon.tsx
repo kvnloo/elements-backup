@@ -15,7 +15,7 @@ import { Image, Text, View } from "nitro-ui-renderer";
 import { ImageLoader } from "nitro-ui-renderer/hybrids";
 
 import { projectFaviconUrlAtom } from "../state/assets.ts";
-import { Icon } from "./Icon.tsx";
+import { lucideProjectSvg } from "@t3tools/shared/lucideProjectIcon";
 import { appAtomRegistry } from "../state/registry.ts";
 import { projectChipColors, useTheme } from "./theme.ts";
 import { rasterizeSvg } from "./uikit.ts";
@@ -26,8 +26,21 @@ const SVG_PIXEL_SIZE = 144;
 
 type ProjectIcon = NonNullable<EnvironmentProject["projectIcon"]>;
 
-// apps/mobile's resolveProjectIconSymbol: the lucide icons it draws as a symbol, not a monogram.
-const SYMBOL_BY_LUCIDE_NAME = new Map([["message-square-dashed", "text.bubble"]]);
+const lucideImages = new Map<string, ImageLoader>();
+
+function lucideImage(name: string, color: string) {
+  const key = `${name}:${color}`;
+  const cached = lucideImages.get(key);
+  if (cached) return cached;
+  const svg = lucideProjectSvg(name);
+  if (!svg) return null;
+  const loader = new ImageLoader(
+    () => rasterizeSvg(svg.replaceAll("currentColor", color), SVG_PIXEL_SIZE),
+    { allowCaching: true },
+  );
+  lucideImages.set(key, loader);
+  return loader;
+}
 
 class FaviconLoadError extends Schema.TaggedError<FaviconLoadError>()("FaviconLoadError", {
   cause: Schema.Defect(),
@@ -294,16 +307,12 @@ function ProjectGlyph(props: {
     props.title,
     icon !== null && "color" in icon ? icon.color : undefined,
   );
-  const symbol = icon?.kind === "lucide" ? SYMBOL_BY_LUCIDE_NAME.get(icon.name) : undefined;
-  if (symbol !== undefined) {
-    return (
-      <Icon
-        name={symbol}
-        size={size}
-        color={colors.foreground}
-        {...(opacity === undefined ? {} : { opacity })}
-      />
-    );
+  if (icon?.kind === "lucide") {
+    const image = lucideImage(icon.name, colors.foreground);
+    if (image) {
+      const { imageLayout, imageStyle } = sizeMetrics(size, opacity);
+      return <Image image={image} resizeMode="contain" layout={imageLayout} style={imageStyle} />;
+    }
   }
   if (icon?.kind === "emoji") {
     return (
