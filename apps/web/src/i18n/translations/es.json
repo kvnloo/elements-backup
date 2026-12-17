@@ -23708,4 +23708,8 @@
   "c626556267b04869": "No se envió el dictado. Guarda de forma segura o elimina las claves del borrador original y vuelve a enviarlo.",
   "215ec8bfe5df602c": "Aún se están insertando las instrucciones de la habilidad en este mensaje.",
   "3f03e263cdc77407": "Vuelve a enviar cuando aparezcan en el borrador."
+,
+  "3a8b8dd72caa4be6": "Si el escritorio lo admite, al cerrar la ventana T3 Code se oculta en la bandeja del sistema y los agentes siguen ejecutándose. Sin bandeja, cerrar sigue saliendo de la app. Sal de la app desde el menú de la bandeja.",
+  "bdec1421e8e57926": "Cerrar en la bandeja",
+  "bb997e2df7d25714": "minimizar ocultar bandeja del sistema área de notificación fondo cerrar salir windows linux"
 }

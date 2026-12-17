@@ -23545,4 +23545,8 @@
   "c626556267b04869": "Dikteringen skickades inte. Spara nycklarna säkert eller ta bort dem från det ursprungliga utkastet och skicka igen.",
   "215ec8bfe5df602c": "Infogar fortfarande färdighetens instruktioner i det här meddelandet.",
   "3f03e263cdc77407": "Skicka igen när de visas i utkastet."
+,
+  "3a8b8dd72caa4be6": "När skrivbordet stödjer det döljs T3 Code i systemfältet när fönstret stängs och agenterna fortsätter köra. Utan ett fält avslutar stängning fortfarande appen. Avsluta appen från fältmenyn.",
+  "bdec1421e8e57926": "Stäng till fältet",
+  "bb997e2df7d25714": "minimera dölj systemfält aviseringsområde bakgrund stäng avsluta windows linux"
 }

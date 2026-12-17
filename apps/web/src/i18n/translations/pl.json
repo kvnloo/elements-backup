@@ -25411,4 +25411,8 @@
   "c626556267b04869": "Nie wysłano podyktowanej wiadomości. Zabezpiecz lub usuń klucze w pierwotnej wersji roboczej i wyślij ponownie.",
   "215ec8bfe5df602c": "Nadal trwa wstawianie instrukcji umiejętności do tej wiadomości.",
   "3f03e263cdc77407": "Wyślij ponownie, gdy pojawią się w wersji roboczej."
+,
+  "3a8b8dd72caa4be6": "Gdy środowisko pulpitu to obsługuje, zamknięcie okna ukrywa T3 Code w zasobniku systemowym, a agenci dalej działają. Bez zasobnika zamknięcie nadal kończy aplikację. Zakończ aplikację z menu zasobnika.",
+  "bdec1421e8e57926": "Zamknij do zasobnika",
+  "bb997e2df7d25714": "minimalizuj ukryj zasobnik systemowy obszar powiadomień tło zamknij wyjdź windows linux"
 }
