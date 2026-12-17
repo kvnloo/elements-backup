@@ -1,4 +1,4 @@
-import { ClientSettingsSchema } from "@t3tools/contracts";
+import { ClientSettingsSchema, type SparseClientSettings } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
@@ -12,11 +12,25 @@ const decodeClientSettingsDocument = Schema.decodeEffect(
 );
 const decodeClientSettingsValue = Schema.decodeUnknownEffect(ClientSettingsSchema);
 
-/** Decodes the file's `{ settings: {...} }` document or its flat legacy shape. */
-export const decodeClientSettingsJson = Effect.fnUntraced(function* (raw: string) {
+const decodeClientSettingsFile = Effect.fnUntraced(function* (raw: string) {
   const document = yield* decodeClientSettingsDocument(raw);
   // Select the shape before validation so invalid legacy settings cannot become defaults.
-  return yield* decodeClientSettingsValue(
-    Object.hasOwn(document, "settings") ? document.settings : document,
+  const source = Object.hasOwn(document, "settings") ? document.settings : document;
+  return { source, settings: yield* decodeClientSettingsValue(source) };
+});
+
+/** Decodes the file's `{ settings: {...} }` document or its flat legacy shape. */
+export const decodeClientSettingsJson = Effect.fnUntraced(function* (raw: string) {
+  return (yield* decodeClientSettingsFile(raw)).settings;
+});
+
+/** Validates the file like `decodeClientSettingsJson`, keeping only the keys it sets, as written. */
+export const decodeDeclaredClientSettingsJson = Effect.fnUntraced(function* (raw: string) {
+  const { source } = yield* decodeClientSettingsFile(raw);
+  const declared: SparseClientSettings = Object.fromEntries(
+    Object.entries(source as Record<string, unknown>).filter(([key]) =>
+      Object.hasOwn(ClientSettingsSchema.fields, key),
+    ),
   );
+  return declared;
 });
