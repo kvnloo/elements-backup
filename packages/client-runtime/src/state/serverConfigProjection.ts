@@ -198,6 +198,9 @@ export function expandServerConfigStreamEvent(
             type: "settingsUpdated",
             payload: {
               settings: applyServerSettingsWirePatch(currentConfig.settings, event.payload),
+              ...(event.payload.settingsSync === undefined
+                ? {}
+                : { settingsSync: event.payload.settingsSync }),
             },
           };
     default:
@@ -273,11 +276,20 @@ export function applyServerConfigProjection(
     case "settingsUpdated":
       return Option.map(current, (projection) => {
         const settings = reuseUnchanged(projection.config.settings, event.payload.settings);
+        const settingsSync =
+          event.payload.settingsSync === undefined
+            ? projection.config.settingsSync
+            : reuseUnchanged(projection.config.settingsSync, event.payload.settingsSync);
         return {
           config:
-            settings === projection.config.settings
+            settings === projection.config.settings &&
+            settingsSync === projection.config.settingsSync
               ? projection.config
-              : { ...projection.config, settings },
+              : {
+                  ...projection.config,
+                  settings,
+                  ...(settingsSync === undefined ? {} : { settingsSync }),
+                },
           latestEvent: event,
           source: "live",
         };

@@ -150,15 +150,41 @@ function useRunScopedPlan() {
 
 export function useUpdateScopedSettings() {
   const m = useMessages();
-  const { scope, environments, deviceOnly } = useSettingsScope();
+  const { scope, environments, allEnvironments, deviceOnly, singleEnvironment } =
+    useSettingsScope();
   const run = useRunScopedPlan();
   /** `onFailed` runs when any target rejects or drops the patch, so a draft can fall back. */
   return (patch: ScopedSettingsPatch, options?: { readonly onFailed?: () => void }) =>
     run(
       environments,
-      (current) => planScopedSettingsPatch(scope, current, patch, { deviceOnly }, m),
+      (current) =>
+        planScopedSettingsPatch(
+          scope,
+          current,
+          patch,
+          {
+            deviceOnly,
+            singleEnvironment,
+            hasMultipleEnvironments: (allEnvironments ?? environments).length > 1,
+          },
+          m,
+        ),
       options?.onFailed,
     );
+}
+
+export function useSetSettingsSyncLocalOverride() {
+  const persistServer = useAtomCommand(serverEnvironment.updateSettings);
+  return (
+    environmentIds: readonly EnvironmentId[],
+    keys: readonly (keyof ServerSettings)[],
+    keepLocal: boolean,
+  ) => {
+    const settingsSyncLocalOverrides = Object.fromEntries(keys.map((key) => [key, keepLocal]));
+    for (const environmentId of environmentIds) {
+      void persistServer({ environmentId, input: { patch: { settingsSyncLocalOverrides } } });
+    }
+  };
 }
 
 export function useClearScopedSettings() {

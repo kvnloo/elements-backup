@@ -613,6 +613,8 @@ export class EnvironmentServers extends Context.Service<
     ) => Stream.Stream<ReadonlyArray<FetchedWorkspaceSnapshot>>;
     /** Monotonic token bumped on explicit environment removal to reject late refresh replies. */
     readonly registrationToken: (environmentId: EnvironmentId) => Effect.Effect<number>;
+    /** Live settings-sync digests for connected sync-capable environments currently subscribed. */
+    readonly liveSyncDigests: SubscriptionRef.SubscriptionRef<ReadonlyMap<EnvironmentId, string>>;
     /** Keeps the machine lists and workspace snapshot a cwd refresh loaded. */
     readonly recordProviderRefresh: (
       environmentId: EnvironmentId,
@@ -630,6 +632,22 @@ const make = Effect.fn("EnvironmentServers.make")(function* (
   const subscription = explicitSubscription ?? (yield* ServerConfigSubscription);
   const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
   const sessions = yield* EnvironmentSessions.EnvironmentSessions;
+  const liveSyncDigests = yield* SubscriptionRef.make<ReadonlyMap<EnvironmentId, string>>(
+    new Map(),
+  );
+  const updateLiveSyncDigest = (environmentId: EnvironmentId, digest: string | undefined) =>
+    SubscriptionRef.update(liveSyncDigests, (current) => {
+      if (digest === undefined) {
+        if (!current.has(environmentId)) return current;
+        const next = new Map(current);
+        next.delete(environmentId);
+        return next;
+      }
+      if (current.get(environmentId) === digest) return current;
+      const next = new Map(current);
+      next.set(environmentId, digest);
+      return next;
+    });
   const registrationTokens = new Map<EnvironmentId, number>();
   interface FetchedLists {
     readonly machineCatalogs: SubscriptionRef.SubscriptionRef<ReadonlyArray<FetchedMachineCatalog>>;
@@ -726,6 +744,23 @@ const make = Effect.fn("EnvironmentServers.make")(function* (
         Stream.runForEach((next) => SubscriptionRef.set(config, next)),
         Effect.forkScoped,
       );
+      yield* Effect.addFinalizer(() => updateLiveSyncDigest(environmentId, undefined));
+      yield* Stream.zipLatest(
+        SubscriptionRef.changes(projection),
+        sessions.transportSession(environmentId),
+      ).pipe(
+        Stream.map(([current, session]) =>
+          Option.isSome(session) &&
+          Option.isSome(current) &&
+          current.value.source === "live" &&
+          current.value.config.environment.capabilities.settingsSync === true
+            ? current.value.config.settingsSync?.digest
+            : undefined,
+        ),
+        Stream.changes,
+        Stream.runForEach((digest) => updateLiveSyncDigest(environmentId, digest)),
+        Effect.forkScoped,
+      );
       return { projection, config };
     }),
     idleTimeToLive: IDLE_TIME_TO_LIVE,
@@ -811,6 +846,7 @@ const make = Effect.fn("EnvironmentServers.make")(function* (
         ),
       ),
     registrationToken,
+    liveSyncDigests,
     recordProviderRefresh,
   });
 });

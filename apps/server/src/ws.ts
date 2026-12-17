@@ -339,6 +339,7 @@ import { isDirectRouteRequest, isTailscalePeerRequest } from "./auth/utils.ts";
 import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
 import { isNetworkPath } from "@t3tools/shared/path";
 import * as RelayClient from "@t3tools/shared/relayClient";
+import { isSyncedModelAvailableOnEnvironment } from "@t3tools/shared/settingsSync";
 import {
   parseSocketAckWindow,
   SOCKET_ACK_WINDOW_QUERY_PARAM,
@@ -545,7 +546,13 @@ const withLateConfigDiscovery = <E, R>(
           case "providerStatuses":
             return [{ ...current, providers: event.payload.providers }, [event]];
           case "settingsUpdatedWithLabel": {
-            const updated = { ...current, settings: event.event.payload.settings };
+            const updated = {
+              ...current,
+              settings: event.event.payload.settings,
+              ...(event.event.payload.settingsSync === undefined
+                ? {}
+                : { settingsSync: event.event.payload.settingsSync }),
+            };
             if (event.label === current.environment.label) return [updated, [event.event]];
             // Clients read the environment's label from snapshots, so a rename resends one.
             const next = {
@@ -898,16 +905,18 @@ const withCompactServerConfigStream = (options: {
         }
         case "settingsUpdated": {
           const nextSettings = event.payload.settings;
+          const settingsSync = event.payload.settingsSync;
           if (!options.sparseSettings || lastSentSettings === undefined) {
             return [nextSettings, [event]];
           }
+          const wirePatch = diffServerSettingsWire(lastSentSettings, nextSettings);
           return [
             nextSettings,
             [
               {
                 version: 1,
                 type: "settingsPatched",
-                payload: diffServerSettingsWire(lastSentSettings, nextSettings),
+                payload: settingsSync === undefined ? wirePatch : { ...wirePatch, settingsSync },
               },
             ],
           ];
@@ -1230,6 +1239,8 @@ const SERVER_CONFIG_WS_RPC_TAGS = [
   WS_METHODS.subscribeServerConfig,
   WS_METHODS.serverGetSettings,
   WS_METHODS.serverUpdateSettings,
+  WS_METHODS.serverGetSyncedSettings,
+  WS_METHODS.serverMergeSyncedSettings,
   WS_METHODS.serverUpsertKeybinding,
   WS_METHODS.serverRemoveKeybinding,
   WS_METHODS.serverRefreshProviders,
@@ -2409,6 +2420,7 @@ export const layerServerConfigWsRpc = (options: {
             ),
           },
           settings,
+          settingsSync: yield* serverSettings.getSyncSummary,
           ...(serverSettings.managedPolicy === undefined
             ? {}
             : { managedPolicy: serverSettings.managedPolicy }),
@@ -2462,14 +2474,46 @@ export const layerServerConfigWsRpc = (options: {
                 )
               : undefined;
             const nextPatch = { ...patch, ...(deviceHosts ? { deviceHosts } : {}) };
+            const needsModelCheck = Object.values(patch.settingsSyncLocalOverrides ?? {}).some(
+              (override) => override === false,
+            );
+            const updateOptions = needsModelCheck
+              ? yield* Effect.all([serverSettings.getSettings, providerRegistry.getProviders]).pipe(
+                  Effect.map(([currentSettings, providers]) => ({
+                    isModelAvailable: (
+                      key: Parameters<typeof isSyncedModelAvailableOnEnvironment>[0],
+                      selection: Parameters<typeof isSyncedModelAvailableOnEnvironment>[1],
+                    ) =>
+                      isSyncedModelAvailableOnEnvironment(
+                        key,
+                        selection,
+                        currentSettings,
+                        providers,
+                      ),
+                  })),
+                )
+              : undefined;
             const settings = yield* providerInstanceMutation === undefined
-              ? serverSettings.updateSettings(nextPatch)
+              ? serverSettings.updateSettings(nextPatch, updateOptions)
               : serverSettings.updateProviderInstance(providerInstanceMutation, nextPatch);
             const redacted = ServerSettings.redactServerSettingsForClient(settings, settingsClient);
             return sparseResult === true &&
               settingsDefaultsDigest === SERVER_SETTINGS_DEFAULTS_DIGEST
               ? { ...redacted, sparseWire: true as const }
               : redacted;
+          }),
+        [WS_METHODS.serverGetSyncedSettings]: (_input) => serverSettings.getSyncedSettings,
+        [WS_METHODS.serverMergeSyncedSettings]:
+          /* Request instrumentation already owns the span; keep this helper in that context. */
+          Effect.fnUntraced(function* ({ entries }) {
+            const [currentSettings, providers] = yield* Effect.all([
+              serverSettings.getSettings,
+              providerRegistry.getProviders,
+            ]);
+            return yield* serverSettings.mergeSyncedSettings(entries, {
+              isModelAvailable: (key, selection) =>
+                isSyncedModelAvailableOnEnvironment(key, selection, currentSettings, providers),
+            });
           }),
         [WS_METHODS.serverUpsertKeybinding]:
           /* Request instrumentation already owns the span; keep this helper in that context. */
@@ -2747,14 +2791,31 @@ export const layerServerConfigWsRpc = (options: {
                     )
                   : Stream.empty;
               const settingsUpdates = settingsChanges.pipe(
-                Stream.map((settings) =>
-                  ServerSettings.redactServerSettingsForClient(settings, settingsClient),
+                Stream.mapEffect((settings) =>
+                  serverSettings.getSyncSummary.pipe(
+                    Effect.map((settingsSync) => ({
+                      version: 1 as const,
+                      type: "settingsUpdated" as const,
+                      payload: {
+                        settings: ServerSettings.redactServerSettingsForClient(
+                          settings,
+                          settingsClient,
+                        ),
+                        settingsSync,
+                      },
+                    })),
+                    Effect.orElseSucceed(() => ({
+                      version: 1 as const,
+                      type: "settingsUpdated" as const,
+                      payload: {
+                        settings: ServerSettings.redactServerSettingsForClient(
+                          settings,
+                          settingsClient,
+                        ),
+                      },
+                    })),
+                  ),
                 ),
-                Stream.map((settings) => ({
-                  version: 1 as const,
-                  type: "settingsUpdated" as const,
-                  payload: { settings },
-                })),
               );
 
               const liveUpdates = Stream.merge(

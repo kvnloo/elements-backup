@@ -42,6 +42,7 @@ import {
   SparseServerSettings,
   decodeSparseServerSettings,
 } from "./settings.ts";
+import { SettingsSyncSummary } from "./settingsSync.ts";
 import { DesktopUpdateChannelSchema } from "./ipc.ts";
 
 const KeybindingsMalformedConfigIssue = Schema.Struct({
@@ -1129,6 +1130,8 @@ export const ServerConfig = Schema.Struct({
   directEndpoints: Schema.optionalKey(ForwardCompatibleArray(ServerDirectEndpoint)),
   observability: ServerObservability,
   settings: ServerSettingsFullWire,
+  /** Digest and local-override summary for leaderless settings sync; absent on older servers. */
+  settingsSync: Schema.optionalKey(SettingsSyncSummary),
   /** Present when an administrator's policy file manages this environment. */
   managedPolicy: Schema.optionalKey(ManagedPolicySummary),
   shellResumeCompletionMarker: Schema.optionalKey(Schema.Boolean),
@@ -1296,6 +1299,7 @@ export type ServerConfigProviderStatusDeltasPayload =
 
 export const ServerConfigSettingsUpdatedPayload = Schema.Struct({
   settings: ServerSettingsFullWire,
+  settingsSync: Schema.optionalKey(SettingsSyncSummary),
 });
 export type ServerConfigSettingsUpdatedPayload = typeof ServerConfigSettingsUpdatedPayload.Type;
 

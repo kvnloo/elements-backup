@@ -321,8 +321,11 @@ const layerProviderEventLoggers = Layer.effect(
 
 const layerPtyAdapter = NodePtyAdapter.layer;
 
+const layerServerEnvironmentIdentity = ServerEnvironment.layerIdentity;
+
 const layerServerSettings = ServerSettings.layer.pipe(
   Layer.provide(ServerSecretStore.layer),
+  Layer.provide(layerServerEnvironmentIdentity),
   Layer.provideMerge(ManagedPolicy.layer),
   Layer.provideMerge(SqlitePersistence.layerConfig),
 );
@@ -630,6 +633,7 @@ const layerProjectFaviconResolver = ProjectFaviconResolver.layer.pipe(
 const layerServerEnvironment = ServerEnvironment.layer.pipe(
   Layer.provide(ServerSecretStore.layer),
   Layer.provide(layerServerSettings),
+  Layer.provideMerge(layerServerEnvironmentIdentity),
 );
 
 const layerAuth = EnvironmentAuth.layer.pipe(

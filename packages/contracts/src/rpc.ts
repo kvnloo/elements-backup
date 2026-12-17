@@ -456,6 +456,11 @@ import {
   TextGeneratorError,
 } from "./settings.ts";
 import {
+  ServerMergeSyncedSettingsInput,
+  ServerMergeSyncedSettingsResult,
+  SettingsSyncSnapshot,
+} from "./settingsSync.ts";
+import {
   WorkflowAnswerInput,
   WorkflowRequestError,
   WorkflowDefinitionChangeResult,
@@ -669,6 +674,8 @@ export const WS_METHODS = {
   peerLinksPairLink: "peerLinks.pairLink",
   serverGetSettings: "server.getSettings",
   serverUpdateSettings: "server.updateSettings",
+  serverGetSyncedSettings: "server.getSyncedSettings",
+  serverMergeSyncedSettings: "server.mergeSyncedSettings",
   serverDiscoverSourceControl: "server.discoverSourceControl",
   serverCheckSecretSource: "server.checkSecretSource",
   serverSearchAcpRegistry: "server.searchAcpRegistry",
@@ -1187,6 +1194,18 @@ const WsServerUpdateSettingsRpc = Rpc.make(WS_METHODS.serverUpdateSettings, {
     settingsDefaultsDigest: Schema.optionalKey(TrimmedNonEmptyString),
   }),
   success: ServerSettingsUpdateResult,
+  error: Schema.Union([ServerSettingsError, EnvironmentAuthorizationError]),
+});
+
+const WsServerGetSyncedSettingsRpc = Rpc.make(WS_METHODS.serverGetSyncedSettings, {
+  payload: Schema.Struct({}),
+  success: SettingsSyncSnapshot,
+  error: Schema.Union([ServerSettingsError, EnvironmentAuthorizationError]),
+});
+
+const WsServerMergeSyncedSettingsRpc = Rpc.make(WS_METHODS.serverMergeSyncedSettings, {
+  payload: ServerMergeSyncedSettingsInput,
+  success: ServerMergeSyncedSettingsResult,
   error: Schema.Union([ServerSettingsError, EnvironmentAuthorizationError]),
 });
 
@@ -2796,6 +2815,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerGetSettingsRpc,
   WsServerReclaimDatabaseSpaceRpc,
   WsServerUpdateSettingsRpc,
+  WsServerGetSyncedSettingsRpc,
+  WsServerMergeSyncedSettingsRpc,
   WsPeerLinksListRpc,
   WsPeerLinksNamesRpc,
   WsThreadHandoffOptionsRpc,

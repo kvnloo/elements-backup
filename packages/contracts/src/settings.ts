@@ -1,3 +1,4 @@
+import { SettingsSyncSummary } from "./settingsSync.ts";
 import { ReadAloudPreference } from "./readAloud.ts";
 import { EasDeviceHostConfigs, SimlockDeviceHostConfigs, SshDeviceHostConfigs } from "./device.ts";
 import {
@@ -1783,6 +1784,7 @@ export type SparseServerSettings = typeof SparseServerSettings.Type;
 export const ServerSettingsWirePatch = Schema.Struct({
   set: SparseServerSettings,
   reset: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
+  settingsSync: Schema.optionalKey(SettingsSyncSummary),
 });
 export type ServerSettingsWirePatch = typeof ServerSettingsWirePatch.Type;
 
@@ -2485,6 +2487,8 @@ export const ServerSettingsPatch = Schema.Struct({
     Schema.Struct({ projectId: ProjectId, name: McpServerName }),
   ),
   disabledSkills: Schema.optionalKey(DisabledSkills),
+  /** Marks synced keys as kept local to this environment (true) or following synced values (false). */
+  settingsSyncLocalOverrides: Schema.optionalKey(Schema.Record(Schema.String, Schema.Boolean)),
 });
 export type ServerSettingsPatch = typeof ServerSettingsPatch.Type;
 

@@ -441,6 +441,16 @@ function makeMutableServerSettingsService(
       start: Effect.void,
       ready: Effect.void,
       getSettings: Ref.get(settingsRef),
+      getSyncSummary: Effect.succeed({ digest: "", localOverrides: [] }),
+      getSyncedSettings: Effect.succeed({ digest: "", entries: {}, localOverrides: [] }),
+      mergeSyncedSettings: () =>
+        Effect.succeed({
+          digest: "",
+          changed: false,
+          appliedKeys: [],
+          skippedUnavailableModelKeys: [],
+          preservedLegacyKeys: [],
+        }),
       updateSettings: (patch) =>
         Effect.gen(function* () {
           const current = yield* Ref.get(settingsRef);
