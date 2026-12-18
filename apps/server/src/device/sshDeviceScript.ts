@@ -303,7 +303,7 @@ async function start() {
   };
   try {
     fs.writeFileSync(script, bootstrap.toString() + '\nconst finish = ' + finish.toString() + ';\nbootstrap().then(value => finish({ value }), error => finish({ error: error.message }));', { mode: 0o600 });
-    const quote = value => "'" + value.replaceAll("'", "''") + "'";
+    const quote = value => "'" + value.replace(/['\u2018-\u201b]/g, "$&$&") + "'";
     const command = '"' + process.execPath + '" "' + script + '"';
     const launchScript = "$ErrorActionPreference = 'Stop'\n" +
       "$startup = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ ShowWindow = [uint16]0; CreateFlags = [uint32]1024; EnvironmentVariables = [string[]]@([Environment]::GetEnvironmentVariables().GetEnumerator() | ForEach-Object { $_.Key + '=' + $_.Value }) }\n" +
