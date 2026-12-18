@@ -6096,23 +6096,67 @@ describe("subagent lifecycle cascade", () => {
       using _discovery = vi
         .spyOn(store, "listNestedThreadIds")
         .mockReturnValue(Effect.fail(new ProjectionStore.ProjectionStoreReadError({ threadId })));
-      const kept = yield* threads.dispatch({
+      const close = {
         type: "thread.delete",
         commandId: CommandId.make(`unused-only:${lifecycle}:${threadId}`),
         threadId,
         onlyIfUnused: true,
-      });
+      } as const;
+      const kept = yield* threads.dispatch(close);
       assert.isEmpty(kept.storedEvents);
+      using _usage = vi
+        .spyOn(store, "getThreadRecords")
+        .mockReturnValueOnce(
+          Effect.fail(new ProjectionStore.ProjectionStoreReadError({ threadId })),
+        );
+      const replay = yield* threads.dispatch(close);
+      assert.isTrue(replay.replayed);
+      assert.equal(replay.sequence, kept.sequence);
     });
+    const nodeId = NodeId.make("delegation");
+    const setTask = (
+      threadId: ThreadId,
+      childThreadId: ThreadId,
+      status: "running" | "completed",
+    ) =>
+      store.apply({
+        id: EventId.make(`delegation:${status}`),
+        type: "subagent.updated",
+        threadId,
+        nodeId,
+        driver,
+        providerInstanceId: modelSelection.instanceId,
+        occurredAt: now,
+        payload: {
+          id: nodeId,
+          threadId,
+          runId: null,
+          parentNodeId: NodeId.make("root"),
+          origin: "app_owned",
+          createdBy: "agent",
+          driver,
+          providerInstanceId: modelSelection.instanceId,
+          providerThreadId: null,
+          childThreadId,
+          nativeTaskRef: null,
+          prompt: "Review",
+          title: null,
+          model: null,
+          status,
+          result: null,
+          startedAt: now,
+          completedAt: status === "running" ? null : now,
+          updatedAt: now,
+        },
+      });
     const sideChatWithChild = Effect.fn("test.sideChatWithChild")(function* (
-      projectId = base.projectId,
+      source = parent,
+      name = "side",
     ) {
-      const side = ThreadId.make("side");
-      const child = ThreadId.make("side-child");
-      yield* sideChat(parent, side);
-      yield* set(side, { projectId });
+      const side = ThreadId.make(name);
+      const child = ThreadId.make(`${name}-child`);
+      yield* sideChat(source, side);
       yield* set(child, {
-        projectId,
         lineage: { rootThreadId: parent, parentThreadId: side, relationshipToParent: "subagent" },
       });
       return { side, child };
@@ -6134,6 +6178,7 @@ describe("subagent lifecycle cascade", () => {
       rename,
       renameAndKeep,
       sideChatWithChild,
+      setTask,
     };
   });
   const receipt = (id: string) =>
@@ -6447,12 +6492,16 @@ describe("subagent lifecycle cascade", () => {
           );
         }
         const { sequence } = yield* f.commit("archive");
-        const replay = Effect.gen(function* () {
-          const error = yield* f.run("archive").pipe(Effect.flip);
+        const replay = Effect.fn("test.replayArchive")(function* (
+          threadId = parent,
+          expected = sequence,
+        ) {
+          const error = yield* f.run("archive", threadId).pipe(Effect.flip);
           if (error._tag !== "OrchestratorCascadePendingError") return assert.fail(error.message);
-          assert.equal(error.commandId, commandId);
-          assert.equal(error.sequence, sequence);
+          assert.equal(error.commandId, CommandId.make(`archive:${threadId}`));
+          assert.equal(error.sequence, expected);
           assert.isTrue(error.replayed);
+          assert.isTrue(error.unverified);
         });
         {
           using _sideChats = vi
@@ -6460,14 +6509,15 @@ describe("subagent lifecycle cascade", () => {
             .mockReturnValueOnce(
               Effect.fail(new ProjectionStore.ProjectionStoreReadError({ threadId: side })),
             );
-          yield* replay;
+          yield* replay();
         }
         {
           const sink = yield* EventSink.EventSinkV2;
+          const childless = yield* f.run("archive", grandchild);
           using _events = vi
             .spyOn(sink, "readByCommandId")
             .mockReturnValueOnce(Stream.fail(new EventSink.EventSinkStreamError({})));
-          yield* replay;
+          yield* replay(grandchild, childless.sequence);
         }
         {
           using _job = vi
@@ -6475,7 +6525,7 @@ describe("subagent lifecycle cascade", () => {
             .mockReturnValueOnce(
               Effect.fail(new EffectOutbox.EffectOutboxError({ operation: "get" })),
             );
-          yield* replay;
+          yield* replay();
         }
         {
           const { getByCommandId } = receipts;
@@ -6488,7 +6538,7 @@ describe("subagent lifecycle cascade", () => {
                   )
                 : getByCommandId(id),
             );
-          yield* replay;
+          yield* replay();
         }
         assert.equal((yield* f.run("archive")).sequence, sequence);
         assert.equal(yield* f.archived(parent, side, child), "111");
@@ -6577,15 +6627,13 @@ describe("subagent lifecycle cascade", () => {
     () =>
       Effect.gen(function* () {
         const f = yield* fixture;
-        const side = ThreadId.make("side");
-        const child = ThreadId.make("side-child");
-        yield* f.sideChat(app, side);
-        yield* f.set(child, {
-          lineage: { rootThreadId: parent, parentThreadId: side, relationshipToParent: "subagent" },
-        });
+        const { side, child } = yield* f.sideChatWithChild(app);
+        const busy = yield* f.sideChatWithChild(app, "busy");
+        yield* f.setTask(busy.side, busy.child, "running");
         yield* f.run("archive");
         yield* f.drain;
         assert.equal(yield* f.archived(parent, app, side, child), "1111");
+        assert.equal(yield* f.archived(busy.side, busy.child), "00");
         yield* f.commit("unarchive");
         yield* f.commit("unarchive", side);
         yield* TestClock.adjust("1 second");
@@ -6600,45 +6648,13 @@ describe("subagent lifecycle cascade", () => {
     (recovery) =>
       Effect.gen(function* () {
         const f = yield* fixture;
-        const store = yield* ProjectionStore.ProjectionStoreV2;
         const { side, child } = yield* f.sideChatWithChild();
-        const nodeId = NodeId.make("delegation");
-        const setTask = (status: "running" | "completed") =>
-          store.apply({
-            id: EventId.make(`delegation:${status}`),
-            type: "subagent.updated",
-            threadId: app,
-            nodeId,
-            driver,
-            providerInstanceId: modelSelection.instanceId,
-            occurredAt: f.now,
-            payload: {
-              id: nodeId,
-              threadId: app,
-              runId: null,
-              parentNodeId: NodeId.make("root"),
-              origin: "app_owned",
-              createdBy: "agent",
-              driver,
-              providerInstanceId: modelSelection.instanceId,
-              providerThreadId: null,
-              childThreadId: grandchild,
-              nativeTaskRef: null,
-              prompt: "Review",
-              title: null,
-              model: null,
-              status,
-              result: null,
-              startedAt: f.now,
-              completedAt: status === "running" ? null : f.now,
-              updatedAt: f.now,
-            },
-          });
-        yield* setTask("running");
+        yield* f.setTask(app, grandchild, "running");
         const incomplete = yield* f.run("archive").pipe(Effect.flip);
         if (incomplete._tag !== "OrchestratorCascadePendingError")
           return assert.fail(incomplete.message);
         assert.isFalse(incomplete.replayed);
+        assert.isNotTrue(incomplete.unverified);
         assert.equal(Option.getOrThrow(yield* receipt("archive:parent")).status, "accepted");
         assert.equal(yield* f.archived(parent, app, native, side, child), "10111");
         yield* f.drain;
@@ -6660,7 +6676,7 @@ describe("subagent lifecycle cascade", () => {
           yield* f.drain;
           assert.equal((yield* f.cascade).status, "pending");
         }
-        yield* setTask("completed");
+        yield* f.setTask(app, grandchild, "completed");
         if (recovery === "restore") {
           yield* f.commit("unarchive");
           assert.equal((yield* f.outbox.reconcileAfterProcessLoss).requeued, 0);

@@ -304,13 +304,16 @@ export class OrchestratorCascadePendingError extends Schema.TaggedError<Orchestr
     commandType: Schema.String,
     sequence: Schema.Number,
     replayed: Schema.Boolean,
+    unverified: Schema.optional(Schema.Boolean),
     cause: Schema.Defect(),
   },
 ) {
   override get message(): string {
-    return this.commandType === "thread.archive"
-      ? "The parent thread was archived. Some subagent updates are still pending."
-      : "The parent thread was restored. Some subagent updates are still pending.";
+    const action = this.commandType === "thread.archive" ? "archived" : "restored";
+    const detail = this.unverified
+      ? "Subagent updates could not be verified."
+      : "Some subagent updates are still pending.";
+    return `The parent thread was ${action}. ${detail}`;
   }
 }
 
@@ -19017,6 +19020,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       commandType: command.type,
       sequence,
       replayed: true,
+      unverified: true,
       cause,
     });
 
@@ -19651,6 +19655,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           return yield* threadDispatch.withLock(
             id,
             Effect.gen(function* () {
+              if (id === command.threadId && command.onlyIfUnused) {
+                const receipt = yield* commandReceipts
+                  .getByCommandId(command.commandId)
+                  .pipe(mapDispatchError(command));
+                if (Option.isSome(receipt))
+                  return yield* replayCommandReceipt(command, receipt.value);
+              }
               const thread = yield* findThread(id);
               if (!thread) return yield* visit(index + 1);
               if (id === command.threadId) {
