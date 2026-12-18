@@ -298,6 +298,10 @@ function automaticFallbackSelections(
       ? Math.max(...left)
       : Math.min(...left);
   };
+  const sourceModel =
+    exhausted.models.find(
+      (item) => item.slug === selection.model || item.aliases?.includes(selection.model),
+    )?.slug ?? selection.model;
   const resolveAccountKey = accountKeyResolver(providers.map(nativeReport));
   const excludedLogins = new Set(
     providers.flatMap((entry) => {
@@ -318,10 +322,11 @@ function automaticFallbackSelections(
         return [];
       }
       const sameDriver = entry.driver === exhausted.driver;
-      // A saved default can name an alias of the model another account advertises.
+      // An alias names a model per account (each account's own default), so match on the
+      // model it resolves to on the exhausted account.
       const sameModel = sameDriver
         ? entry.models.find(
-            (item) => item.slug === selection.model || item.aliases?.includes(selection.model),
+            (item) => item.slug === sourceModel || item.aliases?.includes(sourceModel),
           )
         : undefined;
       const fallbackModel = sameModelOnly
@@ -335,7 +340,15 @@ function automaticFallbackSelections(
           if (left === null) return [];
           const keepsModel = model === sameModel;
           const candidate: ModelSelection = keepsModel
-            ? { ...selection, instanceId: entry.instanceId }
+            ? {
+                ...selection,
+                instanceId: entry.instanceId,
+                // Send the concrete slug where this account resolves the alias elsewhere.
+                model:
+                  model.slug === selection.model || model.aliases?.includes(selection.model)
+                    ? selection.model
+                    : model.slug,
+              }
             : { instanceId: entry.instanceId, model: model.slug };
           return [{ candidate, sameDriver, keepsModel, left }];
         },
