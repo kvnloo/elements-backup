@@ -124,7 +124,7 @@ it.effect("preserves shell metacharacters and newlines in remote arguments", () 
 it.each(["success", "worker failure", "worker exit"] as const)(
   "Windows agent-start relays the isolated worker's %s and cleans up the bootstrap",
   async (scenario) => {
-    const home = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-ssh-O'Neil-O’Brien-"));
+    const home = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-ssh-O'Neil-‘O’Brien‚‛-"));
     const execPath = "C:\\Program Files\\nodejs\\node.exe";
     const owner = "test-owner";
     const state = NodePath.join(home, ".t3/device/hosts", owner);
@@ -168,6 +168,7 @@ it.each(["success", "worker failure", "worker exit"] as const)(
                     "EnvironmentVariables = [string[]]@([Environment]::GetEnvironmentVariables()",
                   );
                   expect(launchScript).toContain("ProcessStartupInformation = $startup");
+                  expect(launchScript).toContain("t3-ssh-O''Neil-‘‘O’’Brien‚‚‛‛-");
                   expect(launchScript).toContain(`CurrentDirectory = ${psQuote(home)}`);
                   expect([command, ...args].join(" ").length + 1).toBeLessThan(30000);
                   launches++;
