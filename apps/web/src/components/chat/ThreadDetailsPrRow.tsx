@@ -34,10 +34,11 @@ import {
   useEnvironmentQuerySelector,
 } from "~/state/query";
 
+import { pullRequestCheckNeedsAction } from "@t3tools/client-runtime/pull-request-checks";
 import {
   buildFixFindingsHandoff,
   buildResolveConflictsPrompt,
-  classifyPullRequestChecks,
+  pullRequestChecksState,
   describePullRequestChecks,
   isPullRequestConflicting,
   resolvePullRequestMergeMethod,
@@ -46,7 +47,6 @@ import {
 } from "../pullRequest/pullRequestDetail.logic";
 import { PullRequestChecksPopover } from "../pullRequest/PullRequestChecksPopover";
 import {
-  pullRequestChecksState,
   PullRequestCheckStatusIcon,
   PullRequestDiffStat,
   resolvePullRequestState,
@@ -200,8 +200,8 @@ export function ThreadDetailsPrRow({
     setConfirmingMerge(false);
   }
   const conflicting = isPullRequestConflicting(detail);
-  const checksState = detail === null ? "none" : classifyPullRequestChecks(detail.checks);
-  const checksRollup = detail === null ? null : pullRequestChecksState(detail.checks);
+  const checksState =
+    detail === null ? null : pullRequestChecksState(detail.checks, detail.provider);
   const selectedMergeMethod = resolvePullRequestMergeMethod(
     allowedPullRequestMergeMethods(detail),
     null,
@@ -370,19 +370,23 @@ export function ThreadDetailsPrRow({
                     {detail.baseBranch} ← {detail.headBranch}
                   </div>
                 </div>
-                {detail.state === "open" && checksState !== "none" ? (
+                {detail.state === "open" && detail.checks.length > 0 ? (
                   <div className="flex min-w-0 items-center gap-2">
                     <PullRequestCheckStatusIcon
                       status={
                         checksState === "failing"
                           ? "failure"
                           : checksState === "pending"
-                            ? "pending"
+                            ? detail.checks.some((check) =>
+                                pullRequestCheckNeedsAction(check, detail.provider),
+                              )
+                              ? "action-required"
+                              : "pending"
                             : "success"
                       }
                     />
                     <div className="min-w-0 truncate text-foreground/75">
-                      {describePullRequestChecks(detail.checks, m)}
+                      {describePullRequestChecks(detail.checks, m, detail.provider)}
                     </div>
                   </div>
                 ) : null}
@@ -549,7 +553,7 @@ export function ThreadDetailsPrRow({
       </SharedTooltipTrigger>
     ) : null;
 
-  const showChecks = detail !== null && checksRollup !== null && !conflicting && !detail.isDraft;
+  const showChecks = detail !== null && checksState !== null && !conflicting && !detail.isDraft;
   const openRow = (text: string, part: "row" | "primary" | "heading") => (
     <SharedTooltipTrigger
       {...rowTooltip}
@@ -590,10 +594,11 @@ export function ThreadDetailsPrRow({
         <div className="flex min-h-9 min-w-0 flex-wrap items-center justify-end gap-x-2 pe-1">
           <div className="flex min-w-0 grow basis-36 flex-col">
             {openRow(detail.title, "heading")}
-            {showChecks && checksRollup !== null ? (
+            {showChecks && checksState !== null ? (
               <PullRequestChecksPopover
-                checksState={checksRollup}
+                checksState={checksState}
                 checks={detail.checks}
+                provider={detail.provider}
                 variant="summary"
                 render={<ThreadDetailsControl part="checks" />}
               />

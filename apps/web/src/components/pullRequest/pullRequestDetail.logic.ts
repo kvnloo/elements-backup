@@ -11,6 +11,7 @@ import { GITHUB_ALERT_MARKER } from "@t3tools/shared/markdownGithubAlerts";
 import { scriptNumber } from "@t3tools/shared/markdownClipboard";
 import { graphemeCutIndex, trimCutPrefix } from "@t3tools/shared/String";
 import { expandGithubEmojiAliases } from "@t3tools/client-runtime/pull-request-markdown";
+import { pullRequestCheckNeedsAction } from "@t3tools/client-runtime/pull-request-checks";
 
 import { isMarkdownHardBreak, markdownHtmlComments, markdownTree } from "~/markdown/wordsHast";
 import { PREVIEW_BLOCK_TAGS } from "./pullRequestMarkdown.logic";
@@ -30,7 +31,7 @@ import {
   type PullRequestActor,
   type PullRequestBaseComparison,
   type PullRequestCheck,
-  type PullRequestChecksState as ContractPullRequestChecksState,
+  type PullRequestChecksState,
   type PullRequestComment,
   type PullRequestActivity,
   type PullRequestCommit,
@@ -108,7 +109,7 @@ export function resolvePullRequestPrimaryControl(input: {
   readonly state: PullRequestState;
   readonly isDraft: boolean;
   readonly mergeability: PullRequestMergeability;
-  readonly checksState: ContractPullRequestChecksState | null;
+  readonly checksState: PullRequestChecksState | null;
   readonly autoMergeEnabled: boolean | undefined;
   readonly hasMergeMethod: boolean;
   readonly canMerge: boolean;
@@ -323,31 +324,36 @@ export function isPullRequestConflicting(
   return detail?.state === "open" && detail.mergeability === "conflicting";
 }
 
-export type PullRequestChecksState = "none" | "pending" | "failing" | "passing";
-
-export function classifyPullRequestChecks(
+export function pullRequestChecksState(
   checks: ReadonlyArray<PullRequestCheck>,
-): PullRequestChecksState {
-  if (checks.length === 0) return "none";
+  provider: SourceControlProviderKind | undefined,
+): PullRequestChecksState | null {
   if (checks.some((check) => check.status === "failure" || check.status === "cancelled")) {
     return "failing";
   }
-  if (checks.some((check) => check.status === "pending" || check.status === "action-required")) {
+  if (
+    checks.some(
+      (check) => check.status === "pending" || pullRequestCheckNeedsAction(check, provider),
+    )
+  ) {
     return "pending";
   }
-  return "passing";
+  return checks.some((check) => check.status === "success") ? "passing" : null;
 }
 
 export function describePullRequestChecks(
   checks: ReadonlyArray<PullRequestCheck>,
   resolve: MessageResolver = mSource,
+  provider?: SourceControlProviderKind,
 ): string {
   if (checks.length === 0) return resolve(msg("No checks reported"));
   const failed = checks.filter(
     (check) => check.status === "failure" || check.status === "cancelled",
   ).length;
   const pending = checks.filter((check) => check.status === "pending").length;
-  const actionRequired = checks.filter((check) => check.status === "action-required").length;
+  const actionRequired = checks.filter((check) =>
+    pullRequestCheckNeedsAction(check, provider),
+  ).length;
   const passed = checks.filter((check) => check.status === "success").length;
   const parts: string[] = [];
   const total = checks.length;
@@ -370,27 +376,37 @@ export function describePullRequestChecks(
   return parts.join(" · ");
 }
 
-export function groupPullRequestChecks(checks: ReadonlyArray<PullRequestCheck>) {
+export function groupPullRequestChecks(
+  checks: ReadonlyArray<PullRequestCheck>,
+  provider?: SourceControlProviderKind,
+) {
   return {
-    attention: checks.filter((check) =>
-      ["failure", "cancelled", "action-required"].includes(check.status),
+    attention: checks.filter(
+      (check) =>
+        check.status === "failure" ||
+        check.status === "cancelled" ||
+        pullRequestCheckNeedsAction(check, provider),
     ),
     running: checks.filter((check) => check.status === "pending"),
-    completed: checks.filter((check) => ["success", "skipped", "neutral"].includes(check.status)),
+    completed: checks.filter(
+      (check) =>
+        ["success", "skipped", "neutral"].includes(check.status) &&
+        !pullRequestCheckNeedsAction(check, provider),
+    ),
   };
 }
 
 type ThreadPanelPullRequestAction = "resolve" | "ready" | "fix" | "merge";
 
 export function resolveThreadPanelPullRequestAction(
-  detail: (PullRequestActionableDetail & Pick<PullRequestDetail, "checks">) | null,
+  detail: (PullRequestActionableDetail & Pick<PullRequestDetail, "checks" | "provider">) | null,
 ): ThreadPanelPullRequestAction | null {
   if (detail === null || detail.state !== "open") return null;
   if (isPullRequestConflicting(detail)) return "resolve";
   if (detail.isDraft) {
     return canPerformPullRequestAction(detail, "ready") ? "ready" : null;
   }
-  const checks = classifyPullRequestChecks(detail.checks);
+  const checks = pullRequestChecksState(detail.checks, detail.provider);
   if (checks === "failing") return "fix";
   if (checks === "pending") return null;
   return canPerformPullRequestAction(detail, "merge") &&

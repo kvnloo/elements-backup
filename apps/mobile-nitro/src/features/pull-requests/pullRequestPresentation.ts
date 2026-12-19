@@ -1,3 +1,4 @@
+import { pullRequestCheckNeedsAction } from "@t3tools/client-runtime/pull-request-checks";
 import type {
   PullRequestAction,
   PullRequestActivity,
@@ -131,11 +132,11 @@ export const isFailingCheck = (check: PullRequestCheck) =>
 
 /** apps/mobile's pullRequestChecksSummary: the row's title and its trailing count. */
 export function pullRequestChecksSummary(
-  checks: ReadonlyArray<PullRequestCheck>,
+  { checks, provider }: Pick<PullRequestDetail, "checks" | "provider">,
   resolve: MessageResolver,
 ) {
   const failed = checks.filter(isFailingCheck).length;
-  const required = checks.filter((c) => c.status === "action-required").length;
+  const required = checks.filter((check) => pullRequestCheckNeedsAction(check, provider)).length;
   const pending = checks.filter((c) => c.status === "pending").length;
   const passed = checks.filter((c) => c.status === "success").length;
   const total = checks.length;

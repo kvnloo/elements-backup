@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { preferredPullRequestMergeAction } from "@t3tools/client-runtime/pull-request-checks";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import type {
@@ -284,7 +285,7 @@ function ChecksRow(props: { readonly pr: PullRequestDetail }) {
   const { expanded, toggleExpanded, action } = useOverview();
   const { pr } = props;
   const open = expanded.has("checks");
-  const checks = pullRequestChecksSummary(pr.checks, m);
+  const checks = pullRequestChecksSummary(pr, m);
   const definition = sourceControlClients.get(pr.provider);
   const shown = pr.checks.filter((check) => check.placeholder !== true);
   return (
@@ -655,6 +656,10 @@ function MergeControls(props: { readonly pr: PullRequestDetail }) {
       (stack.stack ? stackAutoMerge && scope !== null && scope.reason === null : canMergeSingle)) &&
     permissions.canWrite &&
     canPerformPullRequestAction(pr, autoAction);
+  const canTriggerAutoMerge = !pr.mergeQueue && method !== undefined && canAutoMerge;
+  const primaryAction = preferredPullRequestMergeAction(pr, canTriggerAutoMerge);
+  const primaryLabel = primaryAction === "enable-auto-merge" ? m(msg("Enable auto-merge")) : label;
+  const canTriggerPrimary = primaryAction === "enable-auto-merge" ? canTriggerAutoMerge : canMerge;
 
   const perform = async (
     action: "merge" | "enable-auto-merge" | "disable-auto-merge",
@@ -783,7 +788,7 @@ function MergeControls(props: { readonly pr: PullRequestDetail }) {
   };
   const working = busy || stateAction.busy;
   const loading = working || (!status?.action && checkingStack);
-  const enabled = status?.action ? !stateAction.busy : canMerge && status === null;
+  const enabled = status?.action ? !stateAction.busy : canTriggerPrimary && status === null;
   const menu = status?.final
     ? []
     : [
@@ -794,7 +799,19 @@ function MergeControls(props: { readonly pr: PullRequestDetail }) {
           on: id === method,
           disabled: !canMerge && !canAutoMerge,
         })),
-        ...(canAutoMerge
+        ...(primaryAction === "enable-auto-merge" && canMerge
+          ? [
+              {
+                id: "merge-now",
+                title: label,
+                group: "",
+                on: false,
+                systemImage: PR_ACTION_ICONS.merge,
+                disabled: false,
+              },
+            ]
+          : []),
+        ...(canAutoMerge && primaryAction !== autoAction
           ? [
               {
                 id: autoAction,
@@ -824,7 +841,7 @@ function MergeControls(props: { readonly pr: PullRequestDetail }) {
           onPress={() => {
             if (!enabled) return;
             if (status?.action) void stateAction.perform(status.action);
-            else confirm("merge");
+            else confirm(primaryAction);
           }}
           layout={{
             flex: 1,
@@ -843,7 +860,11 @@ function MergeControls(props: { readonly pr: PullRequestDetail }) {
           {loading ? (
             <ActivityIndicator layout={{ width: 16, height: 16 }} />
           ) : (
-            <Icon name={status?.icon ?? "arrow.triangle.merge"} size={16} color={iconColor} />
+            <Icon
+              name={status?.icon ?? PR_ACTION_ICONS[primaryAction]}
+              size={16}
+              color={iconColor}
+            />
           )}
           <Text
             fontSize={14}
@@ -857,7 +878,7 @@ function MergeControls(props: { readonly pr: PullRequestDetail }) {
               ? m(msg("Working…"))
               : !permissions.connected
                 ? m(msg("Reconnect to merge"))
-                : (status?.label ?? label)}
+                : (status?.label ?? primaryLabel)}
           </Text>
         </Pressable>
         {menu.length > 0 ? (
@@ -883,7 +904,8 @@ function MergeControls(props: { readonly pr: PullRequestDetail }) {
                   if (selected) {
                     setSelectedMethod(selected);
                     void savePreferences({ pullRequestMergeMethod: selected });
-                  } else if (id === autoAction && canAutoMerge) confirm(autoAction);
+                  } else if (id === "merge-now" && canMerge) confirm("merge");
+                  else if (id === autoAction && canAutoMerge) confirm(autoAction);
                 }}
               />
             ) : null}
