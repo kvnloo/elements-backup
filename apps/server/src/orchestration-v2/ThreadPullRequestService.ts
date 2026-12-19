@@ -360,7 +360,6 @@ export const make = Effect.gen(function* () {
           if (
             first.branch !== null &&
             canonicalRepositoryKey !== null &&
-            !request.refresh &&
             isRepositoryInCooldown(canonicalRepositoryKey, nowMs)
           ) {
             return finishBackfill(group);
@@ -376,9 +375,9 @@ export const make = Effect.gen(function* () {
                     { refresh: request.refresh, confirmTerminal: false },
                   )
                   .pipe(
-                    Effect.tap(() =>
+                    Effect.tap((found) =>
                       Effect.sync(() => {
-                        if (canonicalRepositoryKey !== null) {
+                        if (found !== null && canonicalRepositoryKey !== null) {
                           missingRepositoryCooldowns.delete(canonicalRepositoryKey);
                         }
                       }),
