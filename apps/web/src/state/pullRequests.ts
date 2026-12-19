@@ -59,10 +59,10 @@ import {
   type EnvironmentPullRequestStat,
 } from "../components/pullRequest/pullRequestList.logic";
 import {
+  pullRequestChecksState,
   readPullRequestDetailSnapshot,
   writePullRequestDetailSnapshot,
 } from "../components/pullRequest/pullRequestDetail.logic";
-import { pullRequestChecksState } from "../components/pullRequest/pullRequestPresentation";
 import { useGuideRunStore } from "../components/pullRequest/guide/guideRunStore";
 import { formatEnvironmentQueryError } from "./query";
 import { environmentProjects } from "./projects";
@@ -564,7 +564,7 @@ export const pullRequestEnvironment = createPullRequestEnvironmentAtoms(connecti
       observePullRequestSummary(
         registry,
         checkoutObservationKey(registry, environmentId, input),
-        { ...detail, checksState: pullRequestChecksState(detail.checks) },
+        { ...detail, checksState: pullRequestChecksState(detail.checks, detail.provider) },
         at,
       );
     }),
@@ -576,7 +576,13 @@ export const pullRequestEnvironment = createPullRequestEnvironmentAtoms(connecti
         checkoutObservationKey(registry, environmentId, input),
         (current) =>
           observePullRequestChecks(current, {
-            checksState: pullRequestChecksState(checks.checks),
+            checksState: pullRequestChecksState(
+              checks.checks,
+              current.metadata?.summary.provider ??
+                projectRepositoryIdentity((atom) => registry.get(atom), environmentId, input)
+                  ?.provider ??
+                (input.host ? sourceControlClients.findByPublicHost(input.host)?.kind : undefined),
+            ),
             readAt: checks.observedAt,
             observedAt,
           }),

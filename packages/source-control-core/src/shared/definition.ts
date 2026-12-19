@@ -382,6 +382,8 @@ export interface SourceControlDefinition {
   readonly isRepositoryRelativePath?: (path: string) => boolean;
   /** True when the host's change request activity carries no review verdicts, so who approved is unknown. */
   readonly omitsReviewVerdicts?: boolean;
+  /** A required neutral check has finished but does not satisfy this host's merge policy. */
+  readonly requiredNeutralChecksBlockMerge?: boolean;
   /** Where the host lists a change request's checks. Absent means the change request's own page. */
   readonly changeRequestChecksUrl?: (changeRequestUrl: string) => string;
   readonly changeRequestArtifactsUrl?: (changeRequestUrl: string) => string | null;
