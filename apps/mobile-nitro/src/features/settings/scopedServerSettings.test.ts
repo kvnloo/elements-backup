@@ -1,3 +1,4 @@
+import { planAutoSettleSettingsSync } from "@t3tools/client-runtime/state/shared-settings";
 import { describe, expect, it } from "@effect/vitest";
 import {
   DEFAULT_SERVER_SETTINGS,
@@ -11,7 +12,6 @@ import {
 
 import {
   clampAutoSettleDays,
-  planAutoSettleSettingsSync,
   planMobileScopedSettingsClear,
   planMobileScopedSettingsPatch,
   resolveMobileSettingsTargets,
@@ -107,17 +107,9 @@ describe("scopedServerSettings", () => {
     expect(uniformMobileSetting(targets, "sidebarAutoSettleOnMerge")).toBe(true);
     expect(uniformMobileSetting(targets, "sidebarAutoSettleAfterDays")).toBeNull();
 
-    const sync = planAutoSettleSettingsSync(
-      { environmentId: envA, projectId: null, settings: targets[0]!.settings },
-      targets.map((t) => ({
-        environmentId: t.environment.environmentId,
-        projectId: t.projectId,
-        label: t.environment.label,
-        settings: t.settings,
-      })),
-    );
+    const sync = planAutoSettleSettingsSync(targets[0]!.settings, targets);
     expect(sync.patch).toEqual({ sidebarAutoSettleAfterDays: 7, sidebarAutoSettleOnMerge: true });
-    expect(sync.mismatches.map((m) => m.label)).toEqual(["Linux"]);
+    expect(sync.mismatches.map((m) => m.environment.label)).toEqual(["Linux"]);
   });
 
   it("toggles environment filter and clamps auto-settle days", () => {

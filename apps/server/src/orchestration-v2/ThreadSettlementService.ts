@@ -11,6 +11,7 @@ import {
   isDelegatedAppThread,
   isOrchestrationV2WorkActive,
   type RunId,
+  type ServerSettings as ServerSettingsValues,
   type ThreadId,
   type ThreadPullRequestSnapshot,
   type OrchestrationV2DomainEvent,
@@ -226,6 +227,7 @@ function pullRequestSettles(
 export function isAutoSettlementCandidate(
   thread: Omit<ProjectionStore.ProjectionSettlementCandidate, "latestResumingMessageAt">,
   nowMs: number,
+  includePinned = false,
 ): boolean {
   if (thread.archivedAt !== null || thread.settledOverride === "settled") return false;
   if (
@@ -234,7 +236,8 @@ export function isAutoSettlementCandidate(
   ) {
     return false;
   }
-  if (thread.pinnedAt != null || thread.autoSettleDisabledAt != null) return false;
+  if (thread.autoSettleDisabledAt != null) return false;
+  if (thread.pinnedAt != null && !includePinned) return false;
   if (thread.pendingRuntimeRequest !== null) return false;
   // A guest is waiting on the owner; settling would hide the Request.
   if ((thread.pendingGuestMessageCount ?? 0) > 0) return false;
@@ -277,6 +280,7 @@ export function resolveAutoSettlementAt(input: {
   readonly nowMs: number;
   readonly autoSettleAfterDays: number | null;
   readonly autoSettleOnMerge: boolean;
+  readonly autoSettlePinnedOnMerge?: boolean;
   readonly autoSettleKeepPullRequests?: boolean;
 }): DateTime.Utc | null {
   const { thread } = input;
@@ -292,13 +296,14 @@ export function resolveAutoSettlementAt(input: {
   } else if (links.length > 0) {
     pullRequest = latestOwnedPullRequest(thread, links) ?? input.pullRequest;
   }
-  if (!isAutoSettlementCandidate(thread, input.nowMs)) return null;
+  const includePinned = input.autoSettlePinnedOnMerge === true && pullRequest?.state === "merged";
+  if (!isAutoSettlementCandidate(thread, input.nowMs, includePinned)) return null;
   const activityAtMs = threadActivityAtMs(thread);
   if (pullRequest !== null && pullRequestSettles(thread, pullRequest, input.autoSettleOnMerge)) {
     return DateTime.makeUnsafe(activityAtMs);
   }
-  // Snooze defers inactivity settlement only; a finished pull request still settles the thread.
-  if (isSnoozed(thread, input.nowMs)) return null;
+  // A merge that predates a resuming message must not fall through to inactivity for a pin.
+  if (thread.pinnedAt != null || isSnoozed(thread, input.nowMs)) return null;
   const hasPullRequest =
     links.length > 0 ||
     pullRequest !== null ||
@@ -324,7 +329,16 @@ class ThreadSettlementServiceV2 extends Context.Service<
   }
 >()("t3/orchestration-v2/ThreadSettlementService/ThreadSettlementServiceV2") {}
 
-function autoSettlementConfigured(settings: import("@t3tools/contracts").ServerSettings): boolean {
+function autoSettlementRules(settings: ServerSettingsValues) {
+  return {
+    autoSettleOnMerge: settings.sidebarAutoSettleOnMerge,
+    autoSettlePinnedOnMerge: settings.sidebarAutoSettlePinnedOnMerge,
+    autoSettleAfterDays: settings.sidebarAutoSettleAfterDays,
+    autoSettleKeepPullRequests: settings.sidebarAutoSettleKeepPullRequests,
+  };
+}
+
+function autoSettlementConfigured(settings: ServerSettingsValues): boolean {
   if (settings.sidebarAutoSettleOnMerge || settings.sidebarAutoSettleAfterDays !== null) {
     return true;
   }
@@ -335,15 +349,17 @@ function autoSettlementConfigured(settings: import("@t3tools/contracts").ServerS
   );
 }
 
-function autoSettlementSettingsKey(settings: import("@t3tools/contracts").ServerSettings): string {
+function autoSettlementSettingsKey(settings: ServerSettingsValues): string {
   return JSON.stringify([
     settings.sidebarAutoSettleOnMerge,
+    settings.sidebarAutoSettlePinnedOnMerge,
     settings.sidebarAutoSettleAfterDays,
     settings.sidebarAutoSettleKeepPullRequests,
     Object.entries(settings.projectSettingsOverrides)
       .filter(
         ([, entry]) =>
           entry.sidebarAutoSettleOnMerge !== undefined ||
+          entry.sidebarAutoSettlePinnedOnMerge !== undefined ||
           entry.sidebarAutoSettleAfterDays !== undefined ||
           entry.sidebarAutoSettleKeepPullRequests !== undefined,
       )
@@ -351,6 +367,7 @@ function autoSettlementSettingsKey(settings: import("@t3tools/contracts").Server
       .map(([projectId, entry]) => [
         projectId,
         entry.sidebarAutoSettleOnMerge ?? "inherit",
+        entry.sidebarAutoSettlePinnedOnMerge ?? "inherit",
         entry.sidebarAutoSettleAfterDays === undefined
           ? "inherit"
           : entry.sidebarAutoSettleAfterDays,
@@ -410,13 +427,21 @@ export const make = Effect.gen(function* () {
     const completedRunId = threadId === undefined ? undefined : completedRunIds.get(threadId);
     if (threadId !== undefined) completedRunIds.delete(threadId);
     const settlesWithoutTimer = (thread: ProjectionStore.ProjectionSettlementCandidate) =>
-      isDelegatedAppThread(thread) ||
-      (thread.latestRunQuiet === true && thread.latestRunId === completedRunId);
+      thread.pinnedAt == null &&
+      (isDelegatedAppThread(thread) ||
+        (thread.latestRunQuiet === true && thread.latestRunId === completedRunId));
     // A thread that is not a candidate now (still running) must not keep a merged PR's quiet entry.
     if (mergedPullRequest !== null) yield* pauseQuietReads();
     const settings = yield* settingsService.getSettings;
     const automaticSettlementEnabled = autoSettlementConfigured(settings);
-    const threads = yield* projections.getSettlementCandidates(threadId);
+    const includePinned =
+      (settings.sidebarAutoSettleOnMerge && settings.sidebarAutoSettlePinnedOnMerge) ||
+      Object.values(settings.projectSettingsOverrides).some(
+        (entry) =>
+          (entry.sidebarAutoSettleOnMerge ?? settings.sidebarAutoSettleOnMerge) &&
+          (entry.sidebarAutoSettlePinnedOnMerge ?? settings.sidebarAutoSettlePinnedOnMerge),
+      );
+    const threads = yield* projections.getSettlementCandidates(threadId, { includePinned });
     if (threads.length === 0) return;
     let projectShells = threadId === undefined ? yield* projectStore.listShells() : [];
     const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
@@ -427,7 +452,7 @@ export const make = Effect.gen(function* () {
     const candidates = threads.filter(
       (thread) =>
         (automaticSettlementEnabled || settlesWithoutTimer(thread)) &&
-        isAutoSettlementCandidate(thread, nowMs),
+        isAutoSettlementCandidate(thread, nowMs, includePinned),
     );
 
     // Runs per candidate thread, thousands per sweep on busy servers; the sweep owns the span.
@@ -458,9 +483,7 @@ export const make = Effect.gen(function* () {
           thread,
           pullRequest,
           nowMs: DateTime.toEpochMillis(decisionNow),
-          autoSettleAfterDays: currentSettings.sidebarAutoSettleAfterDays,
-          autoSettleOnMerge: currentSettings.sidebarAutoSettleOnMerge,
-          autoSettleKeepPullRequests: currentSettings.sidebarAutoSettleKeepPullRequests,
+          ...autoSettlementRules(currentSettings),
         });
         if (settledAt === null) return thread;
         // A terminal still running a program keeps its thread open; a later sweep settles it.
@@ -494,14 +517,19 @@ export const make = Effect.gen(function* () {
       (thread) => {
         if (settlesWithoutTimer(thread)) return settleThread(thread, null);
         const projectSettings = resolveProjectSettings(settings, thread.projectId).settings;
+        if (
+          thread.pinnedAt != null &&
+          (!projectSettings.sidebarAutoSettleOnMerge ||
+            !projectSettings.sidebarAutoSettlePinnedOnMerge)
+        ) {
+          return Effect.succeed(null);
+        }
         // Skip no-op decisions; actual settlement still reads fresh settings before dispatch.
         const settledAt = resolveAutoSettlementAt({
           thread,
           pullRequest: null,
           nowMs,
-          autoSettleAfterDays: projectSettings.sidebarAutoSettleAfterDays,
-          autoSettleOnMerge: projectSettings.sidebarAutoSettleOnMerge,
-          autoSettleKeepPullRequests: projectSettings.sidebarAutoSettleKeepPullRequests,
+          ...autoSettlementRules(projectSettings),
         });
         if (settledAt === null) return Effect.succeed(thread);
         if (
@@ -615,9 +643,7 @@ export const make = Effect.gen(function* () {
             thread,
             pullRequest,
             nowMs: DateTime.toEpochMillis(decisionNow),
-            autoSettleAfterDays: settings.sidebarAutoSettleAfterDays,
-            autoSettleOnMerge: settings.sidebarAutoSettleOnMerge,
-            autoSettleKeepPullRequests: settings.sidebarAutoSettleKeepPullRequests,
+            ...autoSettlementRules(settings),
           }) !== null
         );
       });

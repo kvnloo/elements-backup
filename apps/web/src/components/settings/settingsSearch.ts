@@ -79,6 +79,7 @@ export interface SettingsSearchItem {
   readonly agentFeedbackOnly?: boolean;
   readonly textGeneratorsOnly?: boolean;
   readonly secondary?: boolean;
+  readonly pinnedOnMergeOnly?: boolean;
   readonly requiresThreadAutoSettlement?: boolean;
 }
 
@@ -89,6 +90,7 @@ export interface SettingsSearchAvailability {
   readonly hasProviderSettingsEnvironment: boolean;
   readonly canManageLocalBackend: boolean;
   readonly isWslSettingsRowVisible: boolean;
+  readonly hasPinnedOnMergeEnvironment?: boolean;
   readonly hasThreadAutoSettlement: boolean;
   readonly managedTunnelActive?: boolean;
   readonly hasPeerLinkHost?: boolean;
@@ -851,6 +853,15 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/threads",
     searchTerms: [msg("pull request merge closed automatically sidebar")],
     requiresThreadAutoSettlement: true,
+    scope: "project-defaults",
+  },
+  {
+    id: "auto-settle-pinned-on-merge",
+    title: msg("Auto-settle pinned threads on merge"),
+    to: "/settings/threads",
+    searchTerms: [msg("pull request merge closed automatically sidebar")],
+    requiresThreadAutoSettlement: true,
+    pinnedOnMergeOnly: true,
     scope: "project-defaults",
   },
   {
@@ -1824,6 +1835,7 @@ export function getSettingsSearchTargetScope(targetId: string) {
         title: item.title,
         scope: item.scope ?? SETTINGS_CATEGORY_SCOPES[item.to],
         ...(item.requiresThreadAutoSettlement ? { requiresThreadAutoSettlement: true } : {}),
+        ...(item.pinnedOnMergeOnly ? { pinnedOnMergeOnly: true } : {}),
         ...(item.agentFeedbackOnly ? { agentFeedbackOnly: true } : {}),
       }
     : null;
@@ -1912,6 +1924,7 @@ export function filterAvailableSettingsSearchItems(
       (!item.localEnvironmentOnly || !availability.localEnvironmentDisabled) &&
       (!item.primaryEnvironmentOnly || availability.hasPrimaryEnvironment === true) &&
       (!item.wslAvailableOnly || availability.isWslSettingsRowVisible) &&
+      (!item.pinnedOnMergeOnly || availability.hasPinnedOnMergeEnvironment === true) &&
       (!item.requiresThreadAutoSettlement || availability.hasThreadAutoSettlement) &&
       (!item.managedTunnelOnly || availability.managedTunnelActive === true) &&
       (!item.peerLinksOnly || availability.hasPeerLinkHost === true) &&
