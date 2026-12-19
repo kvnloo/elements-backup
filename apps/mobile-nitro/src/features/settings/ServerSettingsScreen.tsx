@@ -1,6 +1,7 @@
 import {
   T3_TOOLS_TITLE,
   alwaysAllowedCount,
+  planAutoSettleSettingsSync,
   projectToolApprovals,
   revokeToolApprovalWrites,
   supportsSharedSettingsSync,
@@ -54,7 +55,6 @@ import {
 import {
   clampAutoSettleDays,
   managedSettingReason,
-  planAutoSettleSettingsSync,
   planMobileScopedSettingsClear,
   planServerSettingsWrites,
   resolveMobileSettingsTargets,
@@ -77,6 +77,7 @@ const PAGE_PROJECT_KEYS: Record<ServerSettingsPage, readonly ProjectScopedServer
     "responseStreamingMode",
     "enableAgentBrowserAccess",
     "sidebarAutoSettleOnMerge",
+    "sidebarAutoSettlePinnedOnMerge",
     "sidebarAutoSettleAfterDays",
   ],
   "source-control": ["defaultAutoPull", "removeAgentCreditsOnMerge"],
@@ -610,19 +611,7 @@ export function ServerSettingsScreen() {
   const autoSettleSync =
     autoSettleRef === null
       ? null
-      : planAutoSettleSettingsSync(
-          {
-            environmentId: autoSettleRef.environment.environmentId,
-            projectId: autoSettleRef.projectId,
-            settings: autoSettleRef.settings,
-          },
-          autoSettleTargets.map((target) => ({
-            environmentId: target.environment.environmentId,
-            projectId: target.projectId,
-            label: target.environment.label,
-            settings: target.settings,
-          })),
-        );
+      : planAutoSettleSettingsSync(autoSettleRef.settings, autoSettleTargets);
 
   const choices = <K extends keyof ServerSettings>(
     key: K,
@@ -775,6 +764,22 @@ export function ServerSettingsScreen() {
                   disabled={disabledFor("sidebarAutoSettleOnMerge")}
                   onChange={(value) => write({ sidebarAutoSettleOnMerge: value })}
                 />
+                {autoSettleSync?.supportsPinnedOnMerge ? (
+                  <ToggleRow
+                    title={m(msg("Auto-settle pinned threads on merge"))}
+                    description={m(
+                      msg(
+                        "Merging a pull request unpins and settles the thread. Inactivity and closing without merging leave it pinned.",
+                      ),
+                    )}
+                    value={autoSettleRef.settings.sidebarAutoSettlePinnedOnMerge}
+                    disabled={
+                      !autoSettleRef.settings.sidebarAutoSettleOnMerge ||
+                      disabledFor("sidebarAutoSettlePinnedOnMerge")
+                    }
+                    onChange={(value) => write({ sidebarAutoSettlePinnedOnMerge: value })}
+                  />
+                ) : null}
                 <ToggleRow
                   title={m(msg("Auto-settle inactive threads"))}
                   value={afterDays !== null}
@@ -815,13 +820,17 @@ export function ServerSettingsScreen() {
                     {m(msg("Auto-settle defaults differ"))}
                   </Text>
                   <Text fontSize={14} color={theme.secondary} numberOfLines={0}>
-                    {autoSettleSync.mismatches.map((mismatch) => mismatch.label).join(", ")}
+                    {autoSettleSync.mismatches
+                      .map((mismatch) => mismatch.environment.label)
+                      .join(", ")}
                   </Text>
                   <Button
                     label={m(msg("Apply auto-settle defaults"))}
                     tone="secondary"
                     disabled={
                       disabledFor("sidebarAutoSettleOnMerge") ||
+                      (autoSettleSync.supportsPinnedOnMerge &&
+                        disabledFor("sidebarAutoSettlePinnedOnMerge")) ||
                       disabledFor("sidebarAutoSettleAfterDays")
                     }
                     onPress={() => write(autoSettleSync.patch)}
