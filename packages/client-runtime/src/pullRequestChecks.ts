@@ -1,4 +1,39 @@
-import type { PullRequestCheck, PullRequestChecks, PullRequestDetail } from "@t3tools/contracts";
+import type {
+  PullRequestCheck,
+  PullRequestChecks,
+  PullRequestDetail,
+  SourceControlProviderKind,
+} from "@t3tools/contracts";
+import { sourceControlClients } from "./sourceControlClients.ts";
+
+function isBlockingNeutralCheck(
+  check: PullRequestCheck,
+  provider: SourceControlProviderKind | undefined,
+) {
+  return (
+    check.status === "neutral" &&
+    check.required === true &&
+    sourceControlClients.get(provider).requiredNeutralChecksBlockMerge === true
+  );
+}
+
+export function pullRequestCheckNeedsAction(
+  check: PullRequestCheck,
+  provider: SourceControlProviderKind | undefined,
+) {
+  return check.status === "action-required" || isBlockingNeutralCheck(check, provider);
+}
+
+export function preferredPullRequestMergeAction(
+  pr: Pick<PullRequestDetail, "provider" | "checks" | "autoMergeEnabled">,
+  canAutoMerge: boolean,
+) {
+  return canAutoMerge &&
+    pr.autoMergeEnabled === false &&
+    pr.checks.some((check) => isBlockingNeutralCheck(check, pr.provider))
+    ? "enable-auto-merge"
+    : "merge";
+}
 
 export function resolvePullRequestDetailChecks(
   detail: PullRequestDetail | null,
