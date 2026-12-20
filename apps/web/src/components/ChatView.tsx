@@ -62,6 +62,7 @@ import { useProjectScriptEditing } from "./chat/useProjectScriptEditing";
 import { RightPanelSurfaceContent } from "./chat/RightPanelSurfaceContent";
 import {
   filterNonRolledBackSubagentShells,
+  filterOwnedSubagentShells,
   hasAnyThreadSubagents,
   partitionProjectionSubagents,
 } from "@t3tools/client-runtime/state/thread-subagents";
@@ -2476,12 +2477,16 @@ export default function ChatView(props: ChatViewProps) {
     rawChildSubagentShells,
     rolledBackOnlyChildThreadIds,
   );
+  const ownedChildSubagentShells =
+    activeThreadId === null
+      ? childSubagentShells
+      : filterOwnedSubagentShells(childSubagentShells, activeThreadId);
   const reopenedRemoteTasks = useReopenedRemoteTasks(subagentsOwnerRef);
   const hasActiveSubagents = hasActiveFamilySubagents({
     projectedSubagents,
     pendingSubagentTasks,
     runningSubagentCount: activeThreadShell?.runningSubagentCount ?? 0,
-    childSubagentShells,
+    childSubagentShells: ownedChildSubagentShells,
     reopenedRemoteTaskIds: reopenedRemoteTasks,
   });
   const subagentsSurfaceAvailable =
@@ -2504,8 +2509,13 @@ export default function ChatView(props: ChatViewProps) {
     const rolledBack = partitionProjectionSubagents(
       runs && subagents ? { runs, subagents } : null,
     ).rolledBackOnlyChildThreadIds;
+    const nonRolledBack = filterNonRolledBackSubagentShells(rawChildSubagentShells, rolledBack);
+    const owned =
+      activeThreadId === null
+        ? nonRolledBack
+        : filterOwnedSubagentShells(nonRolledBack, activeThreadId);
     const next = new Map<ThreadId, "approval" | "user_input">();
-    for (const shell of filterNonRolledBackSubagentShells(rawChildSubagentShells, rolledBack)) {
+    for (const shell of owned) {
       const request = subagentRequest(shell);
       if (request) next.set(shell.id, request);
     }
@@ -2522,7 +2532,7 @@ export default function ChatView(props: ChatViewProps) {
     isServerThread && !embedded
       ? deriveProactiveSubagentsKey({
           subagents: projectedSubagents,
-          childSubagentShells,
+          childSubagentShells: ownedChildSubagentShells,
           reopenedRemoteTaskIds: reopenedRemoteTasks,
         })
       : { key: null, activeKey: null };

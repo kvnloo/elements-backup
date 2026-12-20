@@ -18,6 +18,7 @@ import {
   isMovedThreadId,
   isOlderSettledThreadShell,
   OrchestrationProjectShell as ProjectShellSchema,
+  subagentShellOwnerThreadId,
 } from "@t3tools/contracts";
 import { turnItemCanChangeUserWait } from "@t3tools/shared/agentAwareness";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
@@ -300,12 +301,13 @@ function subagentChainIds<Row extends Pick<OrchestrationV2ThreadShell, "id" | "l
 }
 
 function hiddenChildAncestorIds(
-  threads: ReadonlyArray<Pick<OrchestrationV2ThreadShell, "lineage">>,
+  threads: ReadonlyArray<Pick<OrchestrationV2ThreadShell, "lineage" | "taskOwnerThreadId">>,
 ) {
   const ancestorIds = new Set<string>();
   for (const thread of threads) {
     if (isListedThreadLineage(thread.lineage)) continue;
     if (thread.lineage.parentThreadId !== null) ancestorIds.add(thread.lineage.parentThreadId);
+    if (thread.taskOwnerThreadId !== undefined) ancestorIds.add(thread.taskOwnerThreadId);
     ancestorIds.add(thread.lineage.rootThreadId);
   }
   return ancestorIds;
@@ -1142,9 +1144,9 @@ export function shellStreamItemFromThreadShell(input: {
   };
 }
 
-/** Where a client's walk from a row goes next: its parent, or nowhere once the row is listed. */
+/** Where a client's walk from a row goes next: its task owner/parent, or nowhere once the row is listed. */
 const nextInWalk = (thread: OrchestrationV2ThreadShell) =>
-  isListedThreadLineage(thread.lineage) ? null : thread.lineage.parentThreadId;
+  isListedThreadLineage(thread.lineage) ? null : subagentShellOwnerThreadId(thread);
 
 /** A live child row's walk must reach its listed ancestor to show what it is doing there. */
 const needsChain = (thread: OrchestrationV2ThreadShell) =>
