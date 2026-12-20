@@ -39,6 +39,7 @@ import {
   type OrchestrationV2PendingBackgroundTask,
   OrchestrationV2ProviderThread,
   ProviderDriverKind,
+  ProviderInstanceId,
   ProviderSessionId,
   ProviderTurnId,
   RunAttemptId,
@@ -4983,6 +4984,38 @@ describe("ClaudeAdapter MCP apps, startup status & elicitations", () => {
                 ["relayed", false],
                 ["direct", true],
               ],
+            );
+          }),
+        ).pipe(Effect.provide(layerAdapterTest));
+
+        // A late report after the thread switched instance is judged by the provider alone
+        yield* Effect.scoped(
+          Effect.gen(function* () {
+            const sessions = yield* McpProviderSessions.McpProviderSessions;
+            const h = yield* makeClaudeHarness({
+              query: {
+                mcp: {
+                  mcpServerStatus: Effect.succeed([{ name: "relayed", status: "needs-auth" }]),
+                },
+              },
+            });
+            yield* sessions.set(
+              makeMcpSession(h.threadId, {
+                providerInstanceId: ProviderInstanceId.make("codex"),
+                gatewaySignInRequired: () => Effect.succeed(false),
+              }),
+            );
+            yield* h.startTurn("Read the logs");
+            yield* h.claude.emitAndWait(
+              F.init({ mcp_servers: [{ name: "relayed", status: "needs-auth" }] }),
+            );
+            yield* h.finishTurn();
+            assert.deepEqual(
+              (yield* sessions.startupFailures).map(({ name, signIn }) => [
+                name,
+                signIn !== undefined,
+              ]),
+              [["relayed", true]],
             );
           }),
         ).pipe(Effect.provide(layerAdapterTest));
