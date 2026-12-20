@@ -1053,7 +1053,12 @@ describe("V2 environment commands", () => {
             runId,
             subagentId,
           },
-          { type: "thread.stop", commandId: "lineage-stop", threadId: childThreadId },
+          {
+            type: "thread.stop",
+            commandId: "lineage-stop",
+            threadId: childThreadId,
+            delegatedTask: { parentThreadId: v2ThreadId, taskId: subagentId },
+          },
         ]);
       }).pipe(Effect.provide(layerTestRandom)),
   );
