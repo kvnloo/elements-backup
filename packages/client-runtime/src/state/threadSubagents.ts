@@ -1,6 +1,7 @@
 import * as DateTime from "effect/DateTime";
 import {
   isOrchestrationV2WorkActive,
+  subagentShellOwnerThreadId,
   type EnvironmentId,
   type NodeId,
   type OrchestrationV2Subagent,
@@ -327,6 +328,44 @@ export interface SubagentShellTimingSource {
   readonly latestRunStartedAt?: DateTime.Utc | null | undefined;
   readonly latestRunCompletedAt?: DateTime.Utc | null | undefined;
   readonly updatedAt?: DateTime.Utc | null | undefined;
+  readonly lineage?:
+    | Pick<OrchestrationV2ThreadShell["lineage"], "parentThreadId" | "relationshipToParent">
+    | undefined;
+  readonly taskOwnerThreadId?: ThreadId | undefined;
+}
+
+/** Whether a subagent shell's active or latest run belongs to `ownerThreadId`. */
+export function subagentShellMatchesOwner(
+  shell: Pick<SubagentShellTimingSource, "lineage" | "taskOwnerThreadId">,
+  ownerThreadId: ThreadId,
+): boolean {
+  if (shell.taskOwnerThreadId !== undefined) {
+    return shell.taskOwnerThreadId === ownerThreadId;
+  }
+  if (shell.lineage?.relationshipToParent === "subagent" && shell.lineage.parentThreadId !== null) {
+    return shell.lineage.parentThreadId === ownerThreadId;
+  }
+  return true;
+}
+
+/** Subagent shells whose current ownership chain (`taskOwnerThreadId ?? lineage.parentThreadId`) reaches `ownerThreadId`. */
+export function filterOwnedSubagentShells<
+  Shell extends Pick<OrchestrationV2ThreadShell, "id" | "lineage" | "taskOwnerThreadId">,
+>(shells: ReadonlyArray<Shell>, ownerThreadId: ThreadId): ReadonlyArray<Shell> {
+  if (shells.length === 0) return shells;
+  const byId = new Map(shells.map((shell) => [shell.id, shell] as const));
+  return shells.filter((shell) => {
+    const seen = new Set<ThreadId>();
+    let current: Shell | undefined = shell;
+    while (current !== undefined && !seen.has(current.id)) {
+      seen.add(current.id);
+      const parentId = subagentShellOwnerThreadId(current);
+      if (parentId === ownerThreadId) return true;
+      if (parentId === null) return false;
+      current = byId.get(parentId);
+    }
+    return false;
+  });
 }
 
 export function resolveShellReconciledSubagentTiming(
@@ -365,7 +404,8 @@ export function reconcileProjectedSubagentWithShell(
   if (
     childShell === null ||
     subagent.workflow !== undefined ||
-    isActiveSubagentStatus(subagent.status)
+    isActiveSubagentStatus(subagent.status) ||
+    !subagentShellMatchesOwner(childShell, subagent.threadId)
   ) {
     return subagent;
   }
@@ -553,7 +593,7 @@ export function filterNonRolledBackSubagentShells(
     while (current !== undefined && !seen.has(current.id)) {
       if (rolledBackOnlyChildThreadIds.has(current.id)) return false;
       seen.add(current.id);
-      const parentId: ThreadId | null = current.lineage.parentThreadId;
+      const parentId: ThreadId | null = subagentShellOwnerThreadId(current);
       current = parentId === null ? undefined : byId.get(parentId);
     }
     return true;
@@ -608,7 +648,7 @@ export function hasAnyThreadSubagents(input: {
     (shell) =>
       shell.id !== input.currentThreadId &&
       !rolledBackOnlyChildThreadIds.has(shell.id) &&
-      shell.lineage.parentThreadId === input.currentThreadId &&
+      subagentShellOwnerThreadId(shell) === input.currentThreadId &&
       shell.lineage.relationshipToParent === "subagent" &&
       shell.lineage.sideChat !== true,
   );
@@ -709,28 +749,34 @@ export function deriveThreadSubagentsOverview(input: {
     ) {
       continue;
     }
-    const parentId = shell.lineage.parentThreadId;
+    const parentId = subagentShellOwnerThreadId(shell);
     if (parentId === null || parentId === shell.id) continue;
     const list = childSubagentsByParentId.get(parentId);
     if (list) list.push(shell);
     else childSubagentsByParentId.set(parentId, [shell]);
   }
 
-  // Mark every active shell and its ancestors so settled ancestors of live sub-subagents stay in primaryRows.
+  // Mark every active shell owned by currentThreadId's subtree and its ancestors so settled ancestors stay in primaryRows.
   const activeSubtreeThreadIds = new Set<ThreadId>();
   for (const shell of shellsById.values()) {
     if (!isSubagentShellActive(shell)) continue;
+    const path: ThreadId[] = [];
+    const seen = new Set<ThreadId>();
     let current: OrchestrationV2ThreadShell | undefined = shell;
-    while (current !== undefined && !activeSubtreeThreadIds.has(current.id)) {
-      activeSubtreeThreadIds.add(current.id);
-      const parentId: ThreadId | null = current.lineage.parentThreadId;
-      if (parentId === null || parentId === input.currentThreadId) break;
-      const parentShell = shellsById.get(parentId);
-      if (parentShell === undefined) {
-        activeSubtreeThreadIds.add(parentId);
+    let reachesCurrent = false;
+    while (current !== undefined && !seen.has(current.id)) {
+      seen.add(current.id);
+      path.push(current.id);
+      const parentId: ThreadId | null = subagentShellOwnerThreadId(current);
+      if (parentId === input.currentThreadId) {
+        reachesCurrent = true;
         break;
       }
-      current = parentShell;
+      if (parentId === null) break;
+      current = shellsById.get(parentId);
+    }
+    if (reachesCurrent) {
+      for (const id of path) activeSubtreeThreadIds.add(id);
     }
   }
 
@@ -864,6 +910,8 @@ export function deriveThreadSubagentsOverview(input: {
     const { childThreadId, projected } = params;
     if (childThreadId !== null) visited.add(childThreadId);
     const childShell = childThreadId === null ? null : (shellsById.get(childThreadId) ?? null);
+    const shellOwned =
+      childShell !== null && subagentShellMatchesOwner(childShell, params.parentThreadId);
     const workflowGroup =
       params.workflowGroup !== undefined
         ? params.workflowGroup
@@ -892,10 +940,11 @@ export function deriveThreadSubagentsOverview(input: {
         ? reconciled.completedAt
         : (childShell?.latestRunCompletedAt ?? null);
     const updatedAt =
-      childShell?.updatedAt ??
+      (shellOwned ? childShell.updatedAt : null) ??
       completedAt ??
       reconciled?.updatedAt ??
       reconciled?.startedAt ??
+      childShell?.updatedAt ??
       null;
 
     const childNodes: OverviewTreeNode[] = [];
@@ -905,7 +954,7 @@ export function deriveThreadSubagentsOverview(input: {
       const node = buildLocalNode(nested, params.depth + 1);
       if (node !== null) childNodes.push(node);
     }
-    if (childThreadId !== null) {
+    if (childThreadId !== null && (childShell === null || shellOwned)) {
       for (const nestedShell of childSubagentsByParentId.get(childThreadId) ?? []) {
         if (!visited.has(nestedShell.id)) {
           childNodes.push(
@@ -949,8 +998,8 @@ export function deriveThreadSubagentsOverview(input: {
           dateTimeMillis(startedAt),
           dateTimeMillis(completedAt),
           dateTimeMillis(reconciled?.updatedAt),
-          dateTimeMillis(childShell?.updatedAt),
-          dateTimeMillis(childShell?.createdAt),
+          shellOwned ? dateTimeMillis(childShell?.updatedAt) : 0,
+          projected === null || shellOwned ? dateTimeMillis(childShell?.createdAt) : 0,
         ),
       },
       children: childNodes,
@@ -1033,14 +1082,17 @@ export function deriveThreadSubagentsOverview(input: {
   const quickSortTimeMs = (
     projected: Subagent | null,
     childShell: OrchestrationV2ThreadShell | null,
-  ): number =>
-    Math.max(
+  ): number => {
+    const shellOwned =
+      childShell !== null && subagentShellMatchesOwner(childShell, input.currentThreadId);
+    return Math.max(
       dateTimeMillis(projected?.startedAt),
       dateTimeMillis(projected?.completedAt),
       dateTimeMillis(projected?.updatedAt),
-      dateTimeMillis(childShell?.updatedAt),
-      dateTimeMillis(childShell?.createdAt),
+      shellOwned ? dateTimeMillis(childShell?.updatedAt) : 0,
+      projected === null || shellOwned ? dateTimeMillis(childShell?.createdAt) : 0,
     );
+  };
 
   type RootCandidate =
     | {
@@ -1302,7 +1354,10 @@ export function deriveThreadSubagentsOverview(input: {
         countUnmaterializedLocal(nested, seenEntries, seenThreads);
       }
     }
-    if (entry.childThreadId !== null) {
+    if (
+      entry.childThreadId !== null &&
+      (childShell === null || subagentShellMatchesOwner(childShell, input.currentThreadId))
+    ) {
       countUnmaterializedShellDescendants(entry.childThreadId, seenThreads, true);
     }
     if (workflowGroup !== null) {
