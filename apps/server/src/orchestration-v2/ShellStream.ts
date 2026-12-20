@@ -210,7 +210,7 @@ function buildActiveShellSnapshot(input: {
 
 type ShellTrimRow = Pick<
   OrchestrationV2ThreadShell,
-  "id" | "projectId" | "lineage" | "settledOverride" | "settledAt"
+  "id" | "projectId" | "lineage" | "taskOwnerThreadId" | "settledOverride" | "settledAt"
 > & { readonly hasRemoteTasks?: boolean };
 
 /**
@@ -243,6 +243,7 @@ function shellTrimFacts(rows: ReadonlyArray<ShellTrimRow>): ShellTrimFacts {
     if (row.lineage.relationshipToParent === "subagent") {
       subagentThreadIds.add(row.id);
       if (row.lineage.parentThreadId) subagentParentIds.add(row.lineage.parentThreadId);
+      if (row.taskOwnerThreadId) subagentParentIds.add(row.taskOwnerThreadId);
     } else if (
       isListedThreadLineage(row.lineage) &&
       row.settledOverride === "settled" &&
@@ -265,6 +266,7 @@ function shellTrimFacts(rows: ReadonlyArray<ShellTrimRow>): ShellTrimFacts {
     }
     if (row.lineage.relationshipToParent === "subagent" && subagentParentIds.has(row.id)) {
       if (row.lineage.parentThreadId) nestedSubagentAncestorIds.add(row.lineage.parentThreadId);
+      if (row.taskOwnerThreadId) nestedSubagentAncestorIds.add(row.taskOwnerThreadId);
       nestedSubagentAncestorIds.add(row.lineage.rootThreadId);
     }
   }
@@ -281,10 +283,9 @@ function shellTrimFacts(rows: ReadonlyArray<ShellTrimRow>): ShellTrimFacts {
  * The subagents `keep` picks and every subagent above them, so a walk from a kept child to the
  * row that badges it never meets a gap.
  */
-function subagentChainIds<Row extends Pick<OrchestrationV2ThreadShell, "id" | "lineage">>(
-  rows: ReadonlyArray<Row>,
-  keep: (row: Row) => boolean,
-): ReadonlySet<string> {
+function subagentChainIds<
+  Row extends Pick<OrchestrationV2ThreadShell, "id" | "lineage" | "taskOwnerThreadId">,
+>(rows: ReadonlyArray<Row>, keep: (row: Row) => boolean): ReadonlySet<string> {
   let byId: Map<string, Row> | undefined;
   const kept = new Set<string>();
   for (const row of rows) {
@@ -293,7 +294,7 @@ function subagentChainIds<Row extends Pick<OrchestrationV2ThreadShell, "id" | "l
     let current: Row | undefined = row;
     while (current?.lineage.relationshipToParent === "subagent" && !kept.has(current.id)) {
       kept.add(current.id);
-      const parentId: string | null = current.lineage.parentThreadId;
+      const parentId: string | null = subagentShellOwnerThreadId(current);
       current = parentId === null ? undefined : byId.get(parentId);
     }
   }

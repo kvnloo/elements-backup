@@ -119,6 +119,7 @@ import {
   ProviderInteractionMode,
   resolveIdleCompaction,
   RuntimeMode,
+  subagentShellOwnerThreadId,
 } from "@t3tools/contracts";
 import {
   canResumeThread,
@@ -1122,7 +1123,7 @@ export default function ChatView(props: ChatViewProps) {
     canResumeThread(serverProjection, resumableRunId, hasHeldQueuedRuns);
   const parentSubagentThreadId =
     activeThread?.lineage.relationshipToParent === "subagent"
-      ? activeThread.lineage.parentThreadId
+      ? subagentShellOwnerThreadId(serverThread?.source ?? activeThread)
       : null;
   const parentSubagentEnvironmentId = activeThread?.environmentId ?? null;
   const parentSubagentThreadRef = (() => {
