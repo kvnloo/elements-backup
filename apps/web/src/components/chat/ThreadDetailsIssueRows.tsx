@@ -10,12 +10,14 @@ import {
   type ScopedThreadRef,
   type ThreadIssueLink,
 } from "@t3tools/contracts";
+import { formatCount } from "@t3tools/shared/usageFormat";
 import { msg, part, plural, T, useGT, useLocale, useMessages } from "gt-react";
 import { ArrowUpRightIcon, MessageSquareIcon } from "lucide-react";
 import { memo, type ComponentProps, type MouseEvent, type ReactNode } from "react";
 
 import { useOpenLink } from "~/browser/useOpenLink";
 import { toastManager } from "~/components/ui/toast";
+import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { cn } from "~/lib/utils";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { useThreadIssueLinks } from "~/state/entities";
@@ -68,6 +70,7 @@ function LinkedIssueRow({
 }) {
   const gt = useGT();
   const locale = useLocale();
+  const formattingLocale = useFormattingLocale();
   const offersIssues = useAtomValue(
     environmentPresentations.serverConfigsAtom,
     (configs) => configs.get(threadRef.environmentId)?.environment.capabilities.issues === true,
@@ -115,7 +118,7 @@ function LinkedIssueRow({
         className="inline-flex shrink-0 items-center gap-0.5 tabular-nums"
       >
         <MessageSquareIcon aria-hidden className="size-3" />
-        <span aria-hidden>{detail.commentCount}</span>
+        <span aria-hidden>{formatCount(detail.commentCount, formattingLocale)}</span>
       </span>
     ) : null;
   const assignedActors = detail?.assignees ?? [];

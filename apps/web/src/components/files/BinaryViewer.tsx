@@ -143,6 +143,7 @@ export default function BinaryViewer(props: {
   const activeEntryIdRef = useRef<number | null>(null);
   const archiveHeaderRef = useRef<HTMLDivElement | null>(null);
   const archiveListRef = useRef<HTMLDivElement | null>(null);
+  const archiveMemberScrollTopRef = useRef(0);
   const send = (request: BinaryWorkerRequest) => {
     setBusy(true);
     setError(null);
@@ -325,9 +326,11 @@ export default function BinaryViewer(props: {
                 if (selectedPath) setSelectedPath(null);
                 else setFolder(nextFolder);
               });
-              if (reachesRoot) {
-                archiveListRef.current?.focus({ preventScroll: true });
-              }
+              // The list unmounts while a member is open, so restore where the user left it;
+              // a parent folder is a new listing and starts at the top.
+              const list = archiveListRef.current;
+              if (list) list.scrollTop = selectedPath ? archiveMemberScrollTopRef.current : 0;
+              if (reachesRoot) list?.focus({ preventScroll: true });
             }}
           >
             <ChevronLeftIcon className="size-3.5" />
@@ -467,6 +470,8 @@ export default function BinaryViewer(props: {
                         flushSync(() => {
                           if (item.directory) setFolder(`${item.path}/`);
                           else {
+                            archiveMemberScrollTopRef.current =
+                              archiveListRef.current?.scrollTop ?? 0;
                             const id = ++nextEntryIdRef.current;
                             activeEntryIdRef.current = id;
                             setSelectedPath(item.path);
@@ -474,6 +479,9 @@ export default function BinaryViewer(props: {
                             send({ type: "entry", id, path: item.entryPath });
                           }
                         });
+                        if (item.directory && archiveListRef.current) {
+                          archiveListRef.current.scrollTop = 0;
+                        }
                         archiveHeaderRef.current
                           ?.querySelector<HTMLElement>("button:not(:disabled)")
                           ?.focus({ preventScroll: true });
