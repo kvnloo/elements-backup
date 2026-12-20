@@ -520,7 +520,6 @@ function resolveThreadListItemTimeLabel(
     variant === "slim" && !snoozed ? resolveSettledThreadTimestamp(thread) : null;
   return formatCompactRelativeTime(
     settledTimestamp ?? resolveThreadActivityTimestamp(thread) ?? thread.createdAt,
-    undefined,
     resolve,
   );
 }
