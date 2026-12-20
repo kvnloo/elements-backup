@@ -2274,7 +2274,9 @@ export function deriveMessagesTimelineRows(
   const compactedRunIds = new Set<RunId>();
   const pendingResumeCompactionAgeByRunId = new Map<RunId, string>();
   const resumeCompactionAgeByEntryId = new Map<string, string>();
-  for (const entry of timelineEntries) {
+  const voiceLabelsByEntryId = new Map<string, string>();
+  // Hidden work still separates a recording from a later compaction.
+  for (const [index, entry] of input.timelineEntries.entries()) {
     if (
       entry.kind === "message" &&
       entry.message.runId !== null &&
@@ -2284,6 +2286,13 @@ export function deriveMessagesTimelineRows(
     } else if (entry.kind === "work" && entry.entry.runId) {
       if (timelineEntryIsCompaction(entry)) {
         compactedRunIds.add(entry.entry.runId);
+        const previous = input.timelineEntries[index - 1];
+        const voiceLabel = voiceCompactionLabel(
+          entry.entry.structuredPayload,
+          previous?.kind === "message" ? previous.projectedItem?.item : undefined,
+          resolve,
+        );
+        if (voiceLabel) voiceLabelsByEntryId.set(entry.id, voiceLabel);
         const age = pendingResumeCompactionAgeByRunId.get(entry.entry.runId);
         if (age !== undefined) {
           resumeCompactionAgeByEntryId.set(entry.id, age);
@@ -2489,12 +2498,7 @@ export function deriveMessagesTimelineRows(
       )
         continue;
       const compaction = timelineEntry.entry.structuredPayload;
-      const previous = timelineEntries[index - 1];
-      const voiceLabel = voiceCompactionLabel(
-        compaction,
-        previous?.kind === "message" ? previous.projectedItem?.item : undefined,
-        resolve,
-      );
+      const voiceLabel = voiceLabelsByEntryId.get(timelineEntry.id);
       const compactionRunId = timelineEntry.entry.runId;
       const title = compactionTitle(compactionRunId, timelineEntry.id);
       const reason = compactionRunId == null ? undefined : compactionRuns.get(compactionRunId);
