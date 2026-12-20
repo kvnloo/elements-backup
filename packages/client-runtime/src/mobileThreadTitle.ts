@@ -1,4 +1,6 @@
 import { graphemeCutIndex } from "@t3tools/shared/String";
+import { msg, type M } from "gt-i18n";
+import type { EnvironmentThreadShell } from "./state/models.ts";
 
 // With a title menu UIKit moves the whole trailing group into More before it
 // truncates either label. It sizes each label by its first line, but exposes
@@ -32,4 +34,22 @@ export function iosThreadMenuTitle(
     title: menuLine(title, width - 26, 18),
     subtitle: menuLine(subtitle, width, 12),
   };
+}
+
+export type MobileThreadLinkTitle = string | { readonly settledTitle: string };
+
+export function mobileThreadLinkTitle(
+  shell: Pick<EnvironmentThreadShell, "title" | "settledOverride">,
+): MobileThreadLinkTitle {
+  return shell.settledOverride === "settled" ? { settledTitle: shell.title } : shell.title;
+}
+
+export function formatMobileThreadLinkTitle(
+  value: MobileThreadLinkTitle,
+  fallback: string,
+  resolve: M,
+): string {
+  return typeof value === "string"
+    ? value
+    : resolve(msg`Thread, ${{ title: value.settledTitle.trim() || fallback }}, settled`);
 }

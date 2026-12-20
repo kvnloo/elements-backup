@@ -1,4 +1,8 @@
 import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
+import {
+  formatMobileThreadLinkTitle,
+  type MobileThreadLinkTitle,
+} from "@t3tools/client-runtime/mobile-thread-title";
 import { normalizeMarkdownLinkDestination } from "@t3tools/shared/markdownLinks";
 import {
   flattenThemeColor,
@@ -69,7 +73,10 @@ export function messageChipColor(theme: Theme, accent: string, textColor: string
  * What a linked thread is called: its title, the localized "Thread" while its title is unknown,
  * or the machine only the message's environment reaches it on.
  */
-export type ThreadLinkTitle = string | { readonly fallback: true } | { readonly machine: string };
+export type ThreadLinkTitle =
+  | MobileThreadLinkTitle
+  | { readonly fallback: true }
+  | { readonly machine: string };
 
 export const FALLBACK_THREAD_TITLE: ThreadLinkTitle = { fallback: true };
 
@@ -92,6 +99,9 @@ export function liveThreadLinkMarkdown(
     (ref, label) => {
       const title = titles.get(threadLinkKey(ref));
       if (title === undefined || typeof title === "string") return title;
+      if ("settledTitle" in title) {
+        return formatMobileThreadLinkTitle(title, label?.trim() || ref.threadId, resolve);
+      }
       // A thread only the message's environment can reach keeps its written name.
       if ("machine" in title) {
         return label?.trim() || resolve(msg`Thread on ${{ label: title.machine }}`);

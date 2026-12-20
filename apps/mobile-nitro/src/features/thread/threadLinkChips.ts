@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { offersLinkedEnvironments } from "@t3tools/client-runtime/link-request";
+import { mobileThreadLinkTitle } from "@t3tools/client-runtime/mobile-thread-title";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { threadLinkRefs } from "@t3tools/shared/threadLinks";
 import * as Schema from "effect/Schema";
@@ -30,12 +31,11 @@ export { hasThreadLinks } from "@t3tools/shared/threadLinks";
 const decodeThreadKey = Schema.decodeUnknownSync(Schema.Tuple([EnvironmentId, ThreadId]));
 const decodeTitlesKey = Schema.decodeUnknownSync(Schema.Array(Schema.String));
 
-// A thread this app has not listed (omitted, archived) needs only a metadata lookup.
 const threadTitleAtom = Atom.family((key: string) => {
   const [environmentId, threadId] = decodeThreadKey(JSON.parse(key));
   return Atom.make((get): ThreadLinkTitle | null => {
-    const shell = get(environmentThreadShells.threadShellAtom({ environmentId, threadId }));
-    if (shell !== null) return shell.title;
+    const shell = get(environmentThreadShells.linkedThreadShellAtom({ environmentId, threadId }));
+    if (shell !== null) return mobileThreadLinkTitle(shell);
     const titles = get(
       orchestrationEnvironment.threadLinkMetadata({
         environmentId,
@@ -60,7 +60,10 @@ const threadLinkTitlesAtom = Atom.family((key: string) => {
     const titles = new Map<string, ThreadLinkTitle>();
     for (const ref of refs) {
       const title = get(threadTitleAtom(ref.refKey));
-      if (typeof title !== "string" && ref.environmentId !== environmentId) {
+      if (
+        (title === null || title === FALLBACK_THREAD_TITLE) &&
+        ref.environmentId !== environmentId
+      ) {
         // Read only for a thread on another machine that has no title here: the machines the
         // message's environment links to, whose threads it can still open.
         const machine = offersLinkedEnvironments(
