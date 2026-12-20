@@ -560,11 +560,13 @@ function RenderedEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
 
 export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
   const oversized = isNativeMarkdownTooLarge(props.markdown);
+  // Literal escaped source does not match rendered citation offsets, so omit Cite on oversized fallbacks.
   return (
     <RenderedEnrichedMarkdownText
       {...props}
       markdown={oversized ? nativeMarkdownSnippetAsMarkdown(props.markdown) : props.markdown}
       preserveSoftBreaks={oversized ? true : props.preserveSoftBreaks}
+      onCiteText={oversized ? undefined : props.onCiteText}
     />
   );
 }

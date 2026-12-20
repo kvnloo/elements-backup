@@ -168,10 +168,10 @@ function markdownImageIndexes(parts: ReadonlyArray<MarkdownPart>): ReadonlyArray
 /** Markdown drawn by the enriched-markdown renderer, the one the React Native app uses. */
 export const Markdown = memo(function Markdown(props: MarkdownProps) {
   if (isNativeMarkdownTooLarge(props.text)) {
+    // Literal escaped source does not match rendered citation offsets, so omit Cite on oversized fallbacks.
     return (
       <MarkdownText
         text={nativeMarkdownSnippetAsMarkdown(props.text)}
-        onCite={props.onCite}
         variant={props.variant}
         windowsDrivePaths={props.windowsDrivePaths}
         preserveSoftBreaks
