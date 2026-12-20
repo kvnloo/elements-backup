@@ -230,6 +230,7 @@ import {
   isSnoozed,
   threadShellFromProjection,
   ProjectionStoreV2,
+  type ProjectionStoreV2Error,
   type ProjectionRecordField,
   type ProjectionTimelinePage,
   type ProjectionTimelinePageOptions,
@@ -11857,9 +11858,135 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     },
   );
 
+  // Shares the enclosing follow-up intake or lock span.
+  const latestSubagentFollowupId = Effect.fnUntraced(function* (
+    childThreadId: ThreadId,
+    excludeRunId?: RunId,
+  ) {
+    const records = yield* projectionStore.getThreadRecords(childThreadId, [
+      "runs",
+      "providerThreads",
+    ]);
+    const workRunIds = new Set(
+      records.providerThreads.flatMap((thread) =>
+        (thread.pendingBackgroundTasks ?? []).flatMap((task) =>
+          task.runId !== undefined && backgroundWorkHoldsCompletion([task]) ? [task.runId] : [],
+        ),
+      ),
+    );
+    const followups = records.runs
+      .filter((row) => row.id !== excludeRunId && row.delegatedTaskId !== undefined)
+      .toSorted((a, b) => b.ordinal - a.ordinal);
+    return (followups.find((row) => workRunIds.has(row.id)) ?? followups[0])?.delegatedTaskId;
+  });
+
+  const resolveSubagentFollowupOwnerThreadId = Effect.fn(
+    "Orchestrator.resolveSubagentFollowupOwnerThreadId",
+  )(function* (
+    child: OrchestrationV2AppThread,
+    command: Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>,
+    latestFollowupId?: NodeId,
+  ) {
+    const parentThreadId = child.lineage.parentThreadId;
+    if (
+      child.lineage.relationshipToParent !== "subagent" ||
+      parentThreadId === null ||
+      child.forkedFrom?.type !== "node"
+    )
+      return undefined;
+    if (command.notification !== undefined) {
+      const followupId = latestFollowupId ?? (yield* latestSubagentFollowupId(child.id));
+      if (followupId !== undefined) {
+        const followupOwner = yield* projectionStore.findAppOwnedTaskThreadId(followupId);
+        if (followupOwner !== null) return followupOwner;
+      }
+      return parentThreadId;
+    }
+    if (command.usageLimitContinuationOfRunId !== undefined) {
+      const sourceRun = yield* projectionStore.getRun(
+        child.id,
+        command.usageLimitContinuationOfRunId,
+      );
+      if (sourceRun?.delegatedTaskId !== undefined) {
+        const owner = yield* projectionStore.findAppOwnedTaskThreadId(sourceRun.delegatedTaskId);
+        if (owner !== null) return owner;
+      }
+      return parentThreadId;
+    }
+    if (command.createdBy === "user") return parentThreadId;
+    if (command.senderThreadId === undefined) {
+      // A local non-thread client acts for the owner; a linked remote peer does not.
+      return command.linkedSender === undefined ? parentThreadId : undefined;
+    }
+    if (command.senderThreadId === child.id) return undefined;
+    if (command.senderThreadId === parentThreadId) return parentThreadId;
+
+    const sender = yield* projectionStore.findThread(command.senderThreadId);
+    if (sender === null) return undefined;
+
+    // A sibling or nested subagent working under `parentThreadId` counts as its work.
+    let subagentCursor: OrchestrationV2AppThread | null = sender;
+    const seenSubagents = new Set<ThreadId>();
+    while (
+      subagentCursor !== null &&
+      !seenSubagents.has(subagentCursor.id) &&
+      subagentCursor.lineage.relationshipToParent === "subagent" &&
+      subagentCursor.lineage.parentThreadId !== null
+    ) {
+      seenSubagents.add(subagentCursor.id);
+      if (subagentCursor.lineage.parentThreadId === child.id) return undefined;
+      if (subagentCursor.lineage.parentThreadId === parentThreadId) return parentThreadId;
+      subagentCursor = yield* projectionStore.findThread(subagentCursor.lineage.parentThreadId);
+    }
+
+    // A fork descendant of `parentThreadId` owns its own follow-up so completion wakes it, not idle `parentThreadId`.
+    let forkCursor: OrchestrationV2AppThread | null = sender;
+    const seenForks = new Set<ThreadId>();
+    while (
+      forkCursor !== null &&
+      !seenForks.has(forkCursor.id) &&
+      forkCursor.lineage.relationshipToParent === "fork" &&
+      forkCursor.lineage.parentThreadId !== null
+    ) {
+      seenForks.add(forkCursor.id);
+      if (forkCursor.lineage.parentThreadId === parentThreadId) return sender.id;
+      forkCursor = yield* projectionStore.findThread(forkCursor.lineage.parentThreadId);
+    }
+
+    return undefined;
+  });
+
+  const resolveRuntimeRequestFollowupOwnerThreadId = Effect.fn(
+    "Orchestrator.resolveRuntimeRequestFollowupOwnerThreadId",
+  )(function* (threadId: ThreadId, requestId: RuntimeRequestId) {
+    const child = yield* projectionStore.getThread(threadId);
+    const parentThreadId = child.lineage.parentThreadId;
+    if (
+      child.lineage.relationshipToParent !== "subagent" ||
+      parentThreadId === null ||
+      child.forkedFrom?.type !== "node"
+    )
+      return undefined;
+    const runtimeRequest = yield* projectionStore.getRuntimeRequest(threadId, requestId);
+    if (runtimeRequest?.responseCapability.type !== "message") return undefined;
+    const { nodes } = yield* projectionStore.getThreadRecords(threadId, ["nodes"], {
+      nodeIds: [runtimeRequest.nodeId],
+    });
+    const runId = nodes[0]?.runId;
+    if (runId != null) {
+      const run = yield* projectionStore.getRun(threadId, runId);
+      if (run?.delegatedTaskId !== undefined) {
+        const owner = yield* projectionStore.findAppOwnedTaskThreadId(run.delegatedTaskId);
+        if (owner !== null) return owner;
+      }
+    }
+    return parentThreadId;
+  });
+
   const recordSubagentFollowup = Effect.fnUntraced(function* (
     command: Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>,
     events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
+    ownerThreadIdOverride?: ThreadId,
   ) {
     if (!mayStartSubagentFollowup(command)) return;
     const pending = yield* Ref.get(events);
@@ -11880,15 +12007,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     if (!startsAttempt) return;
     const child = yield* projectionStore.getThread(command.threadId);
     const parentThreadId = child.lineage.parentThreadId;
-    // Any thread's send, a sibling's included, is work the parent waits on; a run the child
-    // queues for itself continues its current task instead.
     if (
       child.lineage.relationshipToParent !== "subagent" ||
       parentThreadId === null ||
-      (command.notification === undefined &&
-        command.createdBy !== "user" &&
-        command.usageLimitContinuationOfRunId === undefined &&
-        command.senderThreadId === child.id)
+      child.forkedFrom?.type !== "node"
     )
       return;
     const run =
@@ -11906,43 +12028,59 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     if (run === undefined || run.delegatedTaskId !== undefined) return;
     // A wake continues the follow-up whose run started the held work, else the latest, while it
     // is open, as it continues the original task.
-    let latestFollowupId: NodeId | undefined;
-    if (command.notification !== undefined) {
-      const records = yield* projectionStore
-        .getThreadRecords(command.threadId, ["runs", "providerThreads"])
+    const latestFollowupId =
+      command.notification === undefined
+        ? undefined
+        : yield* latestSubagentFollowupId(command.threadId, run.id).pipe(mapDispatchError(command));
+    const ownerThreadId =
+      ownerThreadIdOverride !== undefined
+        ? ownerThreadIdOverride
+        : yield* resolveSubagentFollowupOwnerThreadId(child, command, latestFollowupId).pipe(
+            mapDispatchError(command),
+          );
+    if (ownerThreadId === undefined) return;
+
+    const originalNodeId = child.forkedFrom.nodeId;
+    let original: OrchestrationV2Subagent | undefined;
+    let ownerProjection: ProjectionRecords<"runs" | "subagents">;
+    if (ownerThreadId === parentThreadId) {
+      ownerProjection = yield* projectionStore
+        .getThreadRecords(parentThreadId, ["runs", "subagents"], {
+          // Every run followUpOwnerRun can pick, so a long parent's history stays unread.
+          runStatuses: ["preparing", "starting", "running", "waiting"],
+          includeLatestExecutedRun: true,
+          subagentIds: [
+            originalNodeId,
+            ...(latestFollowupId === undefined ? [] : [latestFollowupId]),
+          ],
+        })
         .pipe(mapDispatchError(command));
-      const workRunIds = new Set(
-        records.providerThreads.flatMap((thread) =>
-          (thread.pendingBackgroundTasks ?? []).flatMap((task) =>
-            task.runId !== undefined && backgroundWorkHoldsCompletion([task]) ? [task.runId] : [],
-          ),
-        ),
+      original = ownerProjection.subagents.find(
+        (task) =>
+          task.origin === "app_owned" &&
+          task.childThreadId === child.id &&
+          task.id === originalNodeId,
       );
-      const followups = records.runs
-        .filter((row) => row.id !== run.id && row.delegatedTaskId !== undefined)
-        .toSorted((a, b) => b.ordinal - a.ordinal);
-      latestFollowupId = (followups.find((row) => workRunIds.has(row.id)) ?? followups[0])
-        ?.delegatedTaskId;
+    } else {
+      const parentRecords = yield* projectionStore
+        .getThreadRecords(parentThreadId, ["subagents"], { subagentIds: [originalNodeId] })
+        .pipe(mapDispatchError(command));
+      ownerProjection = yield* projectionStore
+        .getThreadRecords(ownerThreadId, ["runs", "subagents"], {
+          runStatuses: ["preparing", "starting", "running", "waiting"],
+          includeLatestExecutedRun: true,
+          subagentIds: latestFollowupId === undefined ? [] : [latestFollowupId],
+        })
+        .pipe(mapDispatchError(command));
+      original = parentRecords.subagents.find(
+        (task) =>
+          task.origin === "app_owned" &&
+          task.childThreadId === child.id &&
+          task.id === originalNodeId,
+      );
     }
-    const parent = yield* projectionStore
-      .getThreadRecords(parentThreadId, ["runs", "subagents"], {
-        // Every run followUpOwnerRun can pick, so a long parent's history stays unread.
-        runStatuses: ["preparing", "starting", "running", "waiting"],
-        includeLatestExecutedRun: true,
-        subagentIds: [
-          ...(child.forkedFrom?.type === "node" ? [child.forkedFrom.nodeId] : []),
-          ...(latestFollowupId === undefined ? [] : [latestFollowupId]),
-        ],
-      })
-      .pipe(mapDispatchError(command));
-    const original = parent.subagents.find(
-      (task) =>
-        task.origin === "app_owned" &&
-        task.childThreadId === child.id &&
-        task.id === (child.forkedFrom?.type === "node" ? child.forkedFrom.nodeId : undefined),
-    );
     if (original === undefined || original.result === null) return;
-    const openFollowup = parent.subagents.find(
+    const openFollowup = ownerProjection.subagents.find(
       (task) =>
         task.id === latestFollowupId &&
         task.origin === "app_owned" &&
@@ -11963,16 +12101,17 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       });
       return;
     }
-    const owner = followUpOwnerRun(parent.runs);
+    const owner = followUpOwnerRun(ownerProjection.runs);
     if (owner === null || owner.rootNodeId === null) return;
     const ownerRecords = yield* projectionStore
-      .getRunProviderRecords(parentThreadId, owner.id, owner.rootNodeId)
+      .getRunProviderRecords(ownerThreadId, owner.id, owner.rootNodeId)
       .pipe(mapDispatchError(command));
     const now = message.createdAt;
     const adapter = yield* providerAdapters.get(run.providerInstanceId);
     const taskId = idAllocator.derive.delegatedTaskNode({ commandId: command.commandId });
     const task: OrchestrationV2Subagent = {
       ...original,
+      threadId: ownerThreadId,
       createdBy: command.createdBy,
       driver: adapter.driver,
       id: taskId,
@@ -11996,7 +12135,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     };
     const node: OrchestrationV2ExecutionNode = {
       id: taskId,
-      threadId: parentThreadId,
+      threadId: ownerThreadId,
       runId: owner.id,
       parentNodeId: owner.rootNodeId,
       rootNodeId: owner.rootNodeId,
@@ -12013,14 +12152,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     };
     const turnItem: OrchestrationV2TurnItem = {
       id: idAllocator.derive.delegatedTaskTurnItem({ commandId: command.commandId }),
-      threadId: parentThreadId,
+      threadId: ownerThreadId,
       runId: owner.id,
       nodeId: taskId,
       providerThreadId: owner.providerThreadId,
       providerTurnId: providerTurnForRun(ownerRecords, owner)?.id ?? null,
       nativeItemRef: null,
       parentItemId: null,
-      ordinal: yield* nextTurnItemOrdinal(parent),
+      ordinal: yield* nextTurnItemOrdinal(ownerProjection),
       status: task.status,
       title: child.title,
       startedAt: now,
@@ -12037,17 +12176,17 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     };
     const emitEvent = emit(events, command);
     // Stop disposed the results owed at the time; a follow-up started after it is owed a wake again.
-    // Re-read the owner so a terminal update since `parent` was read is kept.
+    // Re-read the owner so a terminal update since `ownerProjection` was read is kept.
     const currentOwner =
       owner.delegatedCompletion?.disposition === "stopped"
         ? (yield* projectionStore
-            .getThreadRecords(parentThreadId, ["runs"], { runIds: [owner.id] })
+            .getThreadRecords(ownerThreadId, ["runs"], { runIds: [owner.id] })
             .pipe(mapDispatchError(command))).runs[0]
         : undefined;
     if (currentOwner?.delegatedCompletion?.disposition === "stopped") {
       yield* emitEvent({
         type: "run.updated",
-        threadId: parentThreadId,
+        threadId: ownerThreadId,
         runId: currentOwner.id,
         nodeId: owner.rootNodeId,
         providerInstanceId: currentOwner.providerInstanceId,
@@ -12071,7 +12210,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     });
     yield* emitEvent({
       type: "node.updated",
-      threadId: parentThreadId,
+      threadId: ownerThreadId,
       runId: owner.id,
       nodeId: taskId,
       occurredAt: now,
@@ -12079,7 +12218,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     });
     yield* emitEvent({
       type: "subagent.updated",
-      threadId: parentThreadId,
+      threadId: ownerThreadId,
       runId: owner.id,
       nodeId: taskId,
       occurredAt: now,
@@ -12087,7 +12226,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     });
     yield* emitEvent({
       type: "turn-item.updated",
-      threadId: parentThreadId,
+      threadId: ownerThreadId,
       runId: owner.id,
       nodeId: taskId,
       occurredAt: now,
@@ -13940,8 +14079,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           ...(answerModel === undefined ? {} : { modelSelection: answerModel }),
           dispatchMode,
         };
+        const ownerThreadId = yield* resolveRuntimeRequestFollowupOwnerThreadId(
+          command.threadId,
+          command.requestId,
+        ).pipe(mapDispatchError(command));
         yield* dispatchMessage(answer, events, effects, { preserveQueueHold: true });
-        return yield* recordSubagentFollowup(answer, events).pipe(mapDispatchError(answer));
+        return yield* recordSubagentFollowup(answer, events, ownerThreadId).pipe(
+          mapDispatchError(answer),
+        );
       }
       if (providerSessionId === null) return;
       if (runtimeRequest.kind === "user_input" && resolvedNodeStatus === "completed") {
@@ -16844,7 +16989,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         children.set(childThreadId, child);
         if (child === null) continue;
         if (
-          child.thread.lineage.parentThreadId !== command.threadId ||
           child.thread.lineage.relationshipToParent !== "subagent" ||
           (child.thread.forkedFrom?.type === "node" &&
             child.thread.forkedFrom.nodeId === task.id) ||
@@ -17413,6 +17557,17 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     },
   );
 
+  const appOwnedSubagentOwnerThreadIds = Effect.fn("Orchestrator.appOwnedSubagentOwnerThreadIds")(
+    function* (childThreadId: ThreadId, options?: { readonly fallbackToParent?: boolean }) {
+      const parentThreadId = yield* appOwnedSubagentParentThreadId(childThreadId);
+      if (parentThreadId === undefined) return [] as ReadonlyArray<ThreadId>;
+      const ownerThreadIds =
+        yield* projectionStore.listPendingAppOwnedTaskOwnerThreadIds(childThreadId);
+      if (ownerThreadIds.length > 0) return ownerThreadIds;
+      return options?.fallbackToParent === true ? [parentThreadId] : [];
+    },
+  );
+
   const getRestartContinuation = (run: OrchestrationV2Run) =>
     effectOutbox.get(`effect:restart-continuation:${run.id}`);
 
@@ -17787,6 +17942,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             : undefined
           : delegatedTaskResultRun(taskRuns);
       if (childRun === undefined) return;
+      const ownerThreadId = options.task.threadId;
       let outcome = runOutcome(childRun);
       let terminalStatus = delegatedTaskTerminalStatus(outcome);
       if (terminalStatus === null) {
@@ -17802,7 +17958,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               : "running";
         if (task.result !== null || task.status === status) return;
         const parent = yield* projectionStore.getThreadRecords(
-          childControls.thread.lineage.parentThreadId,
+          ownerThreadId,
           ["nodes", "turnItems"],
           { nodeIds: [task.id], turnItemNodeIds: [task.id], turnItemTypes: ["subagent"] },
         );
@@ -17908,7 +18064,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         providerTurns: [...childResult.providerTurns, ...steeredTurns],
         attempts: childResult.attempts,
       };
-      const parentThreadId = childControls.thread.lineage.parentThreadId;
+      const parentThreadId = ownerThreadId;
       // The task's node and turn item share its id.
       const parentTask = yield* projectionStore.getThreadRecords(
         parentThreadId,
@@ -18106,6 +18262,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
 
   const finalizeAppOwnedSubagent = Effect.fn("Orchestrator.finalizeAppOwnedSubagent")(function* (
     childThreadId: ThreadId,
+    ownerThreadId: ThreadId,
     options?: { readonly settledContinuationOf?: RunId; readonly syncRunId?: RunId },
   ) {
     const child = yield* projectionStore.getThreadRecords(childThreadId, ["contextTransfers"]);
@@ -18117,15 +18274,15 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       forkedFrom?.type !== "node"
     )
       return;
-    // Each task of this child names it, so the parent's other tasks stay unread.
-    const parent = yield* projectionStore.getThreadRecords(parentThreadId, ["subagents"], {
+    // Each task of this child names it, so the owner's other tasks stay unread.
+    const parent = yield* projectionStore.getThreadRecords(ownerThreadId, ["subagents"], {
       subagentChildThreadIds: [childThreadId],
     });
     const resultSent = child.contextTransfers.some(
       (transfer) =>
         transfer.type === "subagent_result" &&
         transfer.sourceThreadId === childThreadId &&
-        transfer.targetThreadId === parentThreadId,
+        transfer.targetThreadId === ownerThreadId,
     );
     const openTasks = parent.subagents.filter(
       (task) =>
@@ -18163,6 +18320,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     const { resultRun } = progress;
     const resultTaskId = resultRun?.delegatedTaskId ?? forkedFrom.nodeId;
     const resultTask = parent.subagents.find((task) => task.id === resultTaskId);
+    if (resultTask === undefined && ownerThreadId !== parentThreadId) return;
     const taskCancelled =
       resultRun !== undefined &&
       cancelCoversRun(childControls, resultTask?.cancelledRunId, resultRun);
@@ -19776,12 +19934,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     );
   };
 
-  // Follow-up intake and Stop serialize on the parent before taking the child lock.
-  const withSubagentParentLock = <A, E, R>(threadId: ThreadId, dispatch: Effect.Effect<A, E, R>) =>
-    appOwnedSubagentParentThreadId(threadId).pipe(
+  // Follow-up intake and Stop serialize on the task owner before taking the child lock.
+  const withSubagentOwnerLock = <A, E, R>(
+    threadId: ThreadId,
+    resolveOwner: Effect.Effect<ThreadId | undefined, ProjectionStoreV2Error>,
+    dispatch: Effect.Effect<A, E, R>,
+  ) =>
+    resolveOwner.pipe(
       Effect.mapError((cause) => new OrchestratorProjectionError({ threadId, cause })),
-      Effect.flatMap((parentThreadId) =>
-        parentThreadId === undefined ? dispatch : threadDispatch.withLock(parentThreadId, dispatch),
+      Effect.flatMap((ownerThreadId) =>
+        ownerThreadId === undefined ? dispatch : threadDispatch.withLock(ownerThreadId, dispatch),
       ),
     );
 
@@ -19863,12 +20025,24 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       return yield* messageIntake.withLock(
         message.threadId,
         mayStartSubagentFollowup(message)
-          ? withSubagentParentLock(message.threadId, dispatch)
+          ? withSubagentOwnerLock(
+              message.threadId,
+              projectionStore
+                .getThread(message.threadId)
+                .pipe(
+                  Effect.flatMap((child) => resolveSubagentFollowupOwnerThreadId(child, message)),
+                ),
+              dispatch,
+            )
           : dispatch,
       );
     // Answering a message-mode question can also start a follow-up.
     return yield* command.type === "runtime-request.respond"
-      ? withSubagentParentLock(command.threadId, dispatch)
+      ? withSubagentOwnerLock(
+          command.threadId,
+          resolveRuntimeRequestFollowupOwnerThreadId(command.threadId, command.requestId),
+          dispatch,
+        )
       : dispatch;
   });
 
@@ -19940,19 +20114,21 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     childThreadId: ThreadId,
     options: { readonly syncRunId: RunId | undefined; readonly retry: boolean },
   ) {
-    const parentThreadId = yield* appOwnedSubagentParentThreadId(childThreadId);
-    if (parentThreadId === undefined) return;
-    const finalize = finalizeAppOwnedSubagent(
-      childThreadId,
-      options.syncRunId === undefined ? undefined : { syncRunId: options.syncRunId },
-    );
-    yield* threadDispatch.withLock(
-      parentThreadId,
-      // A failed attempt may have committed the result before offering its wake.
-      options.retry
-        ? offerChildTaskDeliveries(parentThreadId, childThreadId).pipe(Effect.andThen(finalize))
-        : finalize,
-    );
+    const ownerThreadIds = yield* appOwnedSubagentOwnerThreadIds(childThreadId);
+    for (const ownerThreadId of ownerThreadIds) {
+      const finalize = finalizeAppOwnedSubagent(
+        childThreadId,
+        ownerThreadId,
+        options.syncRunId === undefined ? undefined : { syncRunId: options.syncRunId },
+      );
+      yield* threadDispatch.withLock(
+        ownerThreadId,
+        // A failed attempt may have committed the result before offering its wake.
+        options.retry
+          ? offerChildTaskDeliveries(ownerThreadId, childThreadId).pipe(Effect.andThen(finalize))
+          : finalize,
+      );
+    }
   });
   // The thread that sent a steer was told "steered" and moved on, so it hears when the run ended
   // without confirming it read the steer. Ids derive from the message, so a repeated reaction
@@ -20343,10 +20519,15 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           threadIds,
           (threadId) =>
             Effect.gen(function* () {
-              const thread = yield* projectionStore.getThreadShell(threadId);
-              const parentThreadId = thread?.lineage.parentThreadId;
-              if (parentThreadId === undefined || parentThreadId === null) return;
-              yield* threadDispatch.withLock(parentThreadId, finalizeAppOwnedSubagent(threadId));
+              const ownerThreadIds = yield* appOwnedSubagentOwnerThreadIds(threadId, {
+                fallbackToParent: true,
+              });
+              for (const ownerThreadId of ownerThreadIds) {
+                yield* threadDispatch.withLock(
+                  ownerThreadId,
+                  finalizeAppOwnedSubagent(threadId, ownerThreadId),
+                );
+              }
             }).pipe(
               Effect.catchCause((cause) =>
                 Effect.logWarning("Failed to recover terminal app-owned subagent", {
@@ -20505,24 +20686,29 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           yield* endRestartLoad(threadId, sourceRunId);
         }
       }
-      const parentThreadId = yield* appOwnedSubagentParentThreadId(threadId);
-      if (parentThreadId === undefined) return;
+      const ownerThreadIds = yield* appOwnedSubagentOwnerThreadIds(threadId, {
+        fallbackToParent: sourceRunId !== undefined,
+      });
+      if (ownerThreadIds.length === 0) return;
       if (
         sourceRunId === undefined &&
         !(yield* projectionStore.hasPendingDelegatedCompletion(threadId))
       )
         return;
-      yield* threadDispatch.withLock(
-        parentThreadId,
-        offerChildTaskDeliveries(parentThreadId, threadId).pipe(
-          Effect.andThen(
-            finalizeAppOwnedSubagent(
-              threadId,
-              sourceRunId === undefined ? undefined : { settledContinuationOf: sourceRunId },
+      for (const ownerThreadId of ownerThreadIds) {
+        yield* threadDispatch.withLock(
+          ownerThreadId,
+          offerChildTaskDeliveries(ownerThreadId, threadId).pipe(
+            Effect.andThen(
+              finalizeAppOwnedSubagent(
+                threadId,
+                ownerThreadId,
+                sourceRunId === undefined ? undefined : { settledContinuationOf: sourceRunId },
+              ),
             ),
           ),
-        ),
-      );
+        );
+      }
     },
     (effect, threadId, _options) =>
       effect.pipe(Effect.mapError((cause) => new OrchestratorProjectionError({ threadId, cause }))),
@@ -20594,7 +20780,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             yield* dispatchWithReceiptEffect(command, [], cancelledTask);
           }),
         );
-        yield* finalizeAppOwnedSubagent(command.threadId).pipe(mapDispatchError(command));
+        yield* finalizeAppOwnedSubagent(command.threadId, input.parentThreadId).pipe(
+          mapDispatchError(command),
+        );
       }),
     );
   });

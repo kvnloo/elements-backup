@@ -2257,6 +2257,7 @@ const make = Effect.gen(function* () {
     "ThreadManagementService.stopDelegatedTasks",
   )(function* (input) {
     const { subagents } = yield* orchestrator.getThreadRecords(input.threadId, ["subagents"]);
+    const ownedTaskIds = new Set(subagents.map((task) => task.id));
     const failures: Array<
       Orchestrator.OrchestratorV2Error | ThreadManagementProviderInstanceDisabledError
     > = [];
@@ -2323,10 +2324,29 @@ const make = Effect.gen(function* () {
               turnItemStatuses: ["pending", "running", "waiting"],
             },
           );
-          shouldStop = childNeedsStop(child);
-          hasAppOwnedChildren = child.subagents.some(
-            (childTask) => childTask.origin === "app_owned",
-          );
+          if (child.thread.lineage.parentThreadId !== input.threadId) {
+            // A fork that finished its own follow-up does not stop another thread's work on the child.
+            hasAppOwnedChildren = false;
+          } else {
+            const runningForeignTask = child.runs.some(
+              (run) =>
+                isActiveRun(run) &&
+                run.delegatedTaskId !== undefined &&
+                !ownedTaskIds.has(run.delegatedTaskId),
+            );
+            shouldStop =
+              !runningForeignTask &&
+              childNeedsStop({
+                ...child,
+                runs: child.runs.filter(
+                  (run) =>
+                    run.delegatedTaskId === undefined || ownedTaskIds.has(run.delegatedTaskId),
+                ),
+              });
+            hasAppOwnedChildren =
+              !runningForeignTask &&
+              child.subagents.some((childTask) => childTask.origin === "app_owned");
+          }
         }
         if (shouldStop) {
           yield* dispatch({
