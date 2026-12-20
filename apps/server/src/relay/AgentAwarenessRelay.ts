@@ -2,6 +2,7 @@ import { makeForegroundWorkTracker } from "../orchestration-v2/foregroundWork.ts
 import type { AgentAwarenessThread } from "../orchestration-v2/ProjectionStore.ts";
 import {
   isListedThreadLineage,
+  subagentShellOwnerThreadId,
   ThreadId,
   type EnvironmentId,
   type OrchestrationV2DomainEvent,
@@ -920,10 +921,7 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
       current?.lineage.relationshipToParent === "subagent" ||
       current?.lineage.sideChat === true
     ) {
-      const parentId: ThreadId | null =
-        current.lineage.relationshipToParent === "subagent"
-          ? (current.taskOwnerThreadId ?? current.lineage.parentThreadId)
-          : current.lineage.parentThreadId;
+      const parentId = subagentShellOwnerThreadId(current);
       if (parentId === null || seen.has(parentId)) return null;
       seen.add(parentId);
       current = yield* readAwarenessThread(parentId);
