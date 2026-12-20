@@ -1037,6 +1037,7 @@ export const interruptThreadTurn = Effect.fn("EnvironmentCommands.interruptThrea
   input: InterruptThreadTurnInput,
 ) {
   let threadId = input.threadId;
+  let delegatedTask: { readonly parentThreadId: ThreadId; readonly taskId: NodeId } | undefined;
   if (input.subagentId !== undefined) {
     const projection = yield* getProjection(input.threadId, {
       fields: ["subagents"],
@@ -1056,6 +1057,7 @@ export const interruptThreadTurn = Effect.fn("EnvironmentCommands.interruptThrea
         }).pipe(Effect.ignore);
       }
       threadId = subagent.childThreadId;
+      delegatedTask = { parentThreadId: input.threadId, taskId: subagent.id };
     } else {
       if (subagent?.runId == null) return { sequence: 0 };
       return yield* dispatch({
@@ -1078,6 +1080,7 @@ export const interruptThreadTurn = Effect.fn("EnvironmentCommands.interruptThrea
         type: "thread.stop",
         commandId: yield* allocateCommandId(input),
         threadId,
+        ...(delegatedTask === undefined ? {} : { delegatedTask }),
       });
     }
   }
