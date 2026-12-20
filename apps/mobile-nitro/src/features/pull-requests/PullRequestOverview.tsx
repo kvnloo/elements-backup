@@ -663,6 +663,7 @@ function MergeControls(props: { readonly pr: PullRequestDetail }) {
     canPerformPullRequestAction(pr, autoAction);
   const canTriggerAutoMerge = !pr.mergeQueue && method !== undefined && canAutoMerge;
   const primaryAction = preferredPullRequestMergeAction(pr, canTriggerAutoMerge);
+  const primaryTriggersAutoMerge = status === null && primaryAction === "enable-auto-merge";
   const primaryLabel = primaryAction === "enable-auto-merge" ? m(msg("Enable auto-merge")) : label;
   const canTriggerPrimary = primaryAction === "enable-auto-merge" ? canTriggerAutoMerge : canMerge;
 
@@ -804,7 +805,7 @@ function MergeControls(props: { readonly pr: PullRequestDetail }) {
           on: id === method,
           disabled: !canMerge && !canAutoMerge,
         })),
-        ...(primaryAction === "enable-auto-merge" && canMerge
+        ...(primaryTriggersAutoMerge && canMerge
           ? [
               {
                 id: "merge-now",
@@ -816,7 +817,7 @@ function MergeControls(props: { readonly pr: PullRequestDetail }) {
               },
             ]
           : []),
-        ...(canAutoMerge && primaryAction !== autoAction
+        ...(canAutoMerge && !primaryTriggersAutoMerge
           ? [
               {
                 id: autoAction,
