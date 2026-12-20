@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { resolveProviderInstanceDisplayName } from "@t3tools/client-runtime/state/provider-instance-display";
 import { Atom } from "effect/reactivity";
-import { CircleAlertIcon, GitBranchIcon } from "lucide-react";
+import { CheckCircle2Icon, CircleAlertIcon, GitBranchIcon } from "lucide-react";
 import { useGT } from "gt-react";
 
 import { useSupportsMultiplePullRequests } from "~/hooks/useSupportsMultiplePullRequests";
@@ -99,7 +99,10 @@ export function ThreadChipHoverCard(props: {
         </div>
       ) : null}
       {shell?.settledOverride === "settled" ? (
-        <div className="text-muted-foreground">{gt({ context: "thread status" })`Settled`}</div>
+        <div className="flex min-w-0 items-center gap-2">
+          <CheckCircle2Icon aria-hidden className="size-3 shrink-0 stroke-muted-foreground" />
+          {gt({ context: "thread status" })`Settled`}
+        </div>
       ) : null}
       {props.unreadable ? (
         <div className="flex min-w-0 items-start gap-2 text-warning">
