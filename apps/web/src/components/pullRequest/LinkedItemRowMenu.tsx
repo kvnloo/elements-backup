@@ -1,4 +1,5 @@
-import { msg, T } from "gt-react";
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { msg, T, useMessages } from "gt-react";
 import { LinkIcon, MoreHorizontalIcon } from "lucide-react";
 import { useState, type MouseEvent, type ReactNode } from "react";
 
@@ -80,13 +81,18 @@ export function LinkedItemRowMenu({
 }
 
 export function CopyLinkMenuItem({ url }: { url: string }) {
+  const m = useMessages();
   const { copyToClipboard } = useCopyToClipboard({
     target: {
       target: "link",
       unavailableMessage: msg("Clipboard API is unavailable while copying link."),
       failureMessage: msg("Failed to copy link to the clipboard."),
     },
-    onError: (error) => toastManager.add({ type: "error", title: error.message }),
+    onError: (error) =>
+      toastManager.add({
+        type: "error",
+        title: thrownErrorMessage(error, m) ?? error.message,
+      }),
   });
   return (
     <MenuItem onClick={() => copyToClipboard(url, undefined)}>
