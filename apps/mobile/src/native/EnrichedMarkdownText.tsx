@@ -236,7 +236,7 @@ function codeBlockElement(
   return undefined;
 }
 
-function RenderedEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
+export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
   const { renderImage, resolveImageSource, fileEmbedLabel } = props;
   const gt = useGT();
   const { themeAppearance, mathRenderingEnabled } = useAppearancePreferences();
@@ -275,24 +275,48 @@ function RenderedEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
     [gt],
   );
   const { windowsDrivePaths } = props;
-  const { markdown, fileHrefs } = useMemo(() => {
-    const fileLink = inlineCodeFileLinkRegexFor(windowsDrivePaths);
-    if (!fileEmbedLabel) {
+  const { markdown, fileHrefs, oversized } = useMemo(() => {
+    if (isNativeMarkdownTooLarge(props.markdown)) {
       return {
-        markdown: markdownWithTextDirection(
-          markdownForNativeRendering(props.markdown, fileLink),
-          mathEnabled,
-        ),
+        markdown: nativeMarkdownSnippetAsMarkdown(props.markdown),
         fileHrefs: new Set<string>(),
+        oversized: true,
       };
     }
-    const content = markdownWithInlineFileLinks(markdownForNativeParsing(props.markdown), fileLink);
-    const files = markdownWithFileEmbeds(content, fileEmbedLabel);
-    return {
-      ...files,
-      markdown: markdownWithTextDirection(markdownWithTableBreaks(files.markdown), mathEnabled),
-    };
+    const fileLink = inlineCodeFileLinkRegexFor(windowsDrivePaths);
+    const prepared = !fileEmbedLabel
+      ? {
+          markdown: markdownWithTextDirection(
+            markdownForNativeRendering(props.markdown, fileLink),
+            mathEnabled,
+          ),
+          fileHrefs: new Set<string>(),
+        }
+      : (() => {
+          const content = markdownWithInlineFileLinks(
+            markdownForNativeParsing(props.markdown),
+            fileLink,
+          );
+          const files = markdownWithFileEmbeds(content, fileEmbedLabel);
+          return {
+            ...files,
+            markdown: markdownWithTextDirection(
+              markdownWithTableBreaks(files.markdown),
+              mathEnabled,
+            ),
+          };
+        })();
+    if (isNativeMarkdownTooLarge(prepared.markdown)) {
+      return {
+        markdown: nativeMarkdownSnippetAsMarkdown(props.markdown),
+        fileHrefs: new Set<string>(),
+        oversized: true,
+      };
+    }
+    return { ...prepared, oversized: false };
   }, [props.markdown, fileEmbedLabel, mathEnabled, windowsDrivePaths]);
+  // Literal escaped source does not match rendered citation offsets, so omit Cite on oversized fallbacks.
+  const onCiteText = oversized ? undefined : props.onCiteText;
   const [parsedLinkUrls, setParsedLinkUrls] = useState<ReadonlyArray<string>>([]);
   const onLinksChange = (links: MarkdownLinkOccurrence[]) => {
     const urls = [...new Set(links.map((link) => link.url))];
@@ -471,17 +495,17 @@ function RenderedEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
           flavor="github"
           selectable
           contextMenuItems={
-            props.onCopyThought || props.onCiteText || props.onReadFromSelection
+            props.onCopyThought || onCiteText || props.onReadFromSelection
               ? [
                   ...(props.onCopyThought
                     ? [{ text: gt`Copy thought`, icon: "doc.on.doc", onPress: props.onCopyThought }]
                     : []),
-                  ...(props.onCiteText
+                  ...(onCiteText
                     ? [
                         {
                           text: gt({ context: "verb, quote selected text" })`Cite`,
                           icon: "quote.bubble",
-                          onPress: ({ text }: { text: string }) => props.onCiteText?.(text),
+                          onPress: ({ text }: { text: string }) => onCiteText(text),
                         },
                       ]
                     : []),
@@ -511,7 +535,7 @@ function RenderedEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
           selectionHandleColor={props.textStyle.selectionHandleColor}
           md4cFlags={{
             latexMath: mathEnabled,
-            hardSoftBreaks: props.preserveSoftBreaks ?? false,
+            hardSoftBreaks: oversized ? true : (props.preserveSoftBreaks ?? false),
             admonitions: true,
             preserveWindowsPaths: true,
           }}
@@ -555,19 +579,6 @@ function RenderedEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
     </Menu>
   ) : (
     renderMarkdown()
-  );
-}
-
-export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
-  const oversized = isNativeMarkdownTooLarge(props.markdown);
-  // Literal escaped source does not match rendered citation offsets, so omit Cite on oversized fallbacks.
-  return (
-    <RenderedEnrichedMarkdownText
-      {...props}
-      markdown={oversized ? nativeMarkdownSnippetAsMarkdown(props.markdown) : props.markdown}
-      preserveSoftBreaks={oversized ? true : props.preserveSoftBreaks}
-      onCiteText={oversized ? undefined : props.onCiteText}
-    />
   );
 }
 
