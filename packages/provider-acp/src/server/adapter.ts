@@ -31,8 +31,10 @@ import {
   mcpServerVariableRecord,
   type ResolvedMcpServer,
   type RuntimeRequestId,
+  type TextGenerationError,
   type ThreadTokenUsageSnapshot,
   type ThreadId,
+  isDelegatedAppThread,
   isRuntimeModeAbove,
   parseGoalCommand,
   type TurnTokenUsage,
@@ -94,7 +96,10 @@ import {
 } from "@t3tools/shared/toolActivity";
 import { viewedImagePreviewPath } from "@t3tools/shared/mediaPreview";
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
-import { offerablePromptSuggestion } from "@t3tools/provider-core/server/promptSuggestion";
+import {
+  makeLatestPromptSampler,
+  offerablePromptSuggestion,
+} from "@t3tools/provider-core/server/promptSuggestion";
 import { makeAcpMcpOverAcpBridge, type AcpMcpOverAcpBridge } from "./mcpOverAcpBridge.ts";
 import { mcpToolPresentation } from "@t3tools/provider-core/server/mcpToolPresentation";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
@@ -486,6 +491,12 @@ export interface AcpApprovalPresentation {
 }
 
 export interface AcpAdapterFlavor {
+  /** Fallback for agents that do not send native prompt_suggestions_update notifications. */
+  readonly samplePromptSuggestion?: (
+    selection: ModelSelection,
+    user: string,
+    assistant: string,
+  ) => Effect.Effect<string, TextGenerationError>;
   readonly buildAttachmentPrompt?: (input: {
     readonly text: string;
     readonly attachments: ReadonlyArray<ChatAttachment>;
@@ -2081,6 +2092,7 @@ interface PendingPromptSteer {
 }
 
 interface ActiveAcpTurn {
+  nativeSuggestionReceived?: boolean;
   readonly input: ProviderAdapter.ProviderAdapterTurnInput;
   readonly providerTurnId: OrchestrationV2ProviderTurn["id"];
   readonly nativeThreadId: string;
@@ -3090,6 +3102,17 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
         // Agents read client capabilities once at initialize, so the setting reaches new sessions.
         const advertisePromptSuggestions = yield* promptSuggestionsEnabled;
         const lastPromptedTurn = yield* Ref.make<ActiveAcpTurn | null>(null);
+        const sample = flavor.samplePromptSuggestion;
+        const runPrediction = makeLatestPromptSampler(
+          sessionScope,
+          "orchestration-v2.acp-prompt-suggestion-failed",
+        );
+        const invalidatePrediction = Effect.gen(function* () {
+          if (!sample) return;
+          // Clear ownership before requesting interruption: helper teardown can take time.
+          const turn = yield* Ref.getAndSet(lastPromptedTurn, null);
+          if (turn !== null) yield* runPrediction(turn.input.threadId, null);
+        });
         // Foreground completion releases the turn while its prompt RPC can remain open.
         const pendingWirePrompts = new Map<object, ActiveAcpTurn>();
         // Keyed by the agent's steer id; an injection can arrive before its send returns.
@@ -4007,6 +4030,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           }
         });
         const clearTerminatedBackgroundWork = Effect.fnUntraced(function* () {
+          yield* invalidatePrediction;
           pendingWirePrompts.clear();
           yield* endReleasedTools("failed");
           agentRequests.clear();
@@ -7836,6 +7860,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
               if (route === null) return Option.none();
               const claimed = yield* Ref.getAndSet(unassignedEndedDetachedAwaitedIds, new Set());
               yield* Ref.set(activeContinuationEndedAwaitedIds, claimed);
+              yield* invalidatePrediction;
               yield* Ref.set(continuationRequested, source);
               const generation = yield* Ref.updateAndGet(
                 continuationGeneration,
@@ -9780,6 +9805,36 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           if (!promptStarts(notification.update)) return;
           yield* Deferred.succeed(context.promptStarted, undefined);
         });
+        const predictNextPrompt = Effect.fn("AcpAdapter.predictNextPrompt")(function* (
+          turn: ActiveAcpTurn,
+        ) {
+          const current = () =>
+            !turn.nativeSuggestionReceived && turn === Ref.getUnsafe(lastPromptedTurn);
+          if (!sample || !(yield* promptSuggestionsEnabled) || !current()) return;
+          const { message, modelSelection, inlineContextLength, threadId, runId } = turn.input;
+          const reply = lastAssistantReply(turn)?.text.trim();
+          if (
+            !reply ||
+            isDelegatedAppThread(turn.input.appThread) ||
+            message.createdBy !== "user" ||
+            turn.input.restartContinuationOfRunId !== undefined
+          )
+            return;
+          const prediction = yield* sample(
+            modelSelection,
+            message.text.slice(inlineContextLength),
+            reply,
+          );
+          const text = offerablePromptSuggestion(turn.input, prediction);
+          if (text === null || !(yield* promptSuggestionsEnabled) || !current()) return;
+          yield* emitProviderEvent({
+            type: "prompt_suggestion.updated",
+            driver,
+            threadId,
+            runId,
+            text,
+          });
+        });
         // The client offers a suggestion only while its run is the thread's latest completed run,
         // so one sent before the prompt response still lands on the right turn.
         const offerPromptSuggestion = Effect.fnUntraced(function* (
@@ -9796,6 +9851,11 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             !(yield* promptSuggestionsEnabled)
           ) {
             return;
+          }
+          if (sample) {
+            if (turn !== (yield* Ref.get(lastPromptedTurn))) return;
+            turn.nativeSuggestionReceived = true;
+            yield* runPrediction(turn.input.threadId, null);
           }
           // Accepting inserts plain text, so only text-only suggestions can be offered.
           const textOnly = suggestions.find((suggestion) =>
@@ -11821,6 +11881,14 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
               yield* offerContinuationRun(sessionId);
             }
           }
+          if (
+            sample &&
+            settledStatus === "completed" &&
+            !directStopQuarantine &&
+            context === (yield* Ref.get(lastPromptedTurn))
+          ) {
+            yield* runPrediction(context.input.threadId, predictNextPrompt(context));
+          }
           if (settledStatus !== "completed") {
             yield* Ref.set(midTurnUnreportedCompletedTaskIds, new Set());
           }
@@ -13448,6 +13516,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
         const startTurn = Effect.fn("AcpAdapter.startTurn.transition")(function* (
           turnInput: ProviderAdapter.ProviderAdapterTurnInput,
         ) {
+          yield* invalidatePrediction;
           return yield* runtimeTransitionPermit.withPermit(startTurnUnlocked(turnInput));
         });
 
@@ -13767,6 +13836,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           Effect.gen(function* () {
             yield* continuationPermit.withPermit(
               Effect.gen(function* () {
+                yield* invalidatePrediction;
                 yield* Ref.set(continuationClosed, true);
                 yield* Ref.update(continuationGeneration, (value) => value + 1);
               }),
@@ -13915,6 +13985,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
               return yield* runtimeTransitionPermit.withPermit(
                 Effect.gen(function* () {
                   if (threadInput.forceNewNativeThread) {
+                    yield* invalidatePrediction;
                     const currentTurn = yield* Ref.get(activeTurn);
                     const pendingWork = yield* (
                       sessionRuntime.hasPendingBackgroundWork ?? Effect.succeed(false)
@@ -14236,6 +14307,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
               }),
           interruptTurn: Effect.fn("AcpAdapter.interruptTurn")(
             function* (turnInput: ProviderAdapter.ProviderAdapterInterruptInput) {
+              yield* invalidatePrediction;
               return yield* Effect.uninterruptibleMask((restore) =>
                 Effect.gen(function* () {
                   yield* restore(runtimeTransitionPermit.take(1));
@@ -14730,6 +14802,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                       detail: `Cannot roll back ACP provider thread ${rollbackInput.providerThread.id} while turn ${currentTurn.providerTurnId} is active`,
                     });
                   }
+                  yield* invalidatePrediction;
                   yield* awaitRuntimeTeardown();
                   itemIdentityVersion = 2;
                   prepareTerminalEnvironment(

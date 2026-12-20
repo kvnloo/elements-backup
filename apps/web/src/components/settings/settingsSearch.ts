@@ -1115,7 +1115,7 @@ const SETTINGS_SEARCH_ITEMS = [
     scope: "environment-defaults",
     searchTerms: [
       msg(
-        "tab complete autocomplete completion predict next prompt message claude codex ghost text",
+        "tab complete autocomplete completion predict next prompt message claude codex antigravity ghost text",
       ),
     ],
   },
