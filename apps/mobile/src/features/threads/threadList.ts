@@ -68,7 +68,7 @@ import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 import type { ThreadListProvider } from "../../state/thread-list-environments";
 import type { ThreadMoveAvailability } from "./threadOrder";
 
-import { relativeTime } from "../../lib/time";
+import { formatCompactRelativeTime } from "@t3tools/client-runtime/relative-time";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 import type { MessageResolver } from "../../i18n/messages";
 
@@ -518,7 +518,7 @@ function resolveThreadListItemTimeLabel(
     return "";
   const settledTimestamp =
     variant === "slim" && !snoozed ? resolveSettledThreadTimestamp(thread) : null;
-  return relativeTime(
+  return formatCompactRelativeTime(
     settledTimestamp ?? resolveThreadActivityTimestamp(thread) ?? thread.createdAt,
     undefined,
     resolve,
