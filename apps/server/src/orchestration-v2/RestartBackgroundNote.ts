@@ -488,6 +488,7 @@ export const resolveDelegatedTaskIdForRun = Effect.fnUntraced(function* <E>(
     readonly getRunMessage: (
       threadId: ThreadId,
       runId: RunId,
+      userMessageId: OrchestrationV2Run["userMessageId"],
     ) => Effect.Effect<OrchestrationV2ConversationMessage | undefined, E>;
   },
   threadId: ThreadId,
@@ -542,7 +543,7 @@ export const resolveDelegatedTaskIdForRun = Effect.fnUntraced(function* <E>(
     const message: Pick<OrchestrationV2ConversationMessage, "delegatedCompletion"> | undefined =
       loadedMessage !== undefined
         ? loadedMessage
-        : yield* store.getRunMessage(threadId, current.id);
+        : yield* store.getRunMessage(threadId, current.id, current.userMessageId);
     const nextRunId: RunId | undefined =
       message?.delegatedCompletion?.parentRunId ??
       current.restartContinuationOfRunId ??
