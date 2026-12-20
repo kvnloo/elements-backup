@@ -171,6 +171,7 @@ export const Markdown = memo(function Markdown(props: MarkdownProps) {
     return (
       <MarkdownText
         text={nativeMarkdownSnippetAsMarkdown(props.text)}
+        onCite={props.onCite}
         variant={props.variant}
         windowsDrivePaths={props.windowsDrivePaths}
         preserveSoftBreaks
