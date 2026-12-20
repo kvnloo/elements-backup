@@ -3389,12 +3389,19 @@ const make = Effect.gen(function* () {
       }
       case "click": {
         // Time spent queued behind other work on this tab counts against the broker's deadline.
+        const callerInput = input as PreviewAutomationClickInput;
         const clickInput = {
-          ...(input as PreviewAutomationClickInput),
+          ...callerInput,
           timeoutMs: Math.max(1, Math.floor(deadlineMs - performance.now())),
         };
+        // A caller's own timeoutMs is how long it chose to wait for the target.
         await recordAction(tab, "click", () =>
-          ServerBrowserPage.click(tab.page, clickInput, pointerFor(tab)),
+          ServerBrowserPage.click(
+            tab.page,
+            clickInput,
+            pointerFor(tab),
+            callerInput.timeoutMs === undefined,
+          ),
         );
         return undefined;
       }
