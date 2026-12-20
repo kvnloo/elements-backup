@@ -348,6 +348,7 @@ function nextSubagentOwnerInWalk(
 ): ThreadId | null {
   return cameFrom?.taskOwnerThreadId === undefined &&
     cameFrom?.parentTaskOwnerThreadId !== undefined &&
+    cameFrom.lineage.parentThreadId === current.id &&
     current.lineage.relationshipToParent === "subagent"
     ? cameFrom.parentTaskOwnerThreadId
     : subagentShellOwnerThreadId(current);
@@ -1289,7 +1290,9 @@ export function deriveThreadSubagentsOverview(input: {
       seenThreads.add(child.id);
       if (countAsEarlierRow) unmaterializedEarlierCount += 1;
       countStatus(shellSubagentStatus(child));
-      countUnmaterializedShellDescendants(child.id, seenThreads, countAsEarlierRow);
+      countUnmaterializedShellDescendants(child.id, seenThreads, countAsEarlierRow, (nested) =>
+        nestedShellBelongsTo(nested, child, parentId),
+      );
     }
   };
   const countUnmaterializedLocal = (
