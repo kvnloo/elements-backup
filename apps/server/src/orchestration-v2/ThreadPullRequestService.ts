@@ -371,7 +371,7 @@ export const make = Effect.gen(function* () {
             canonicalRepositoryKey !== null &&
             isRepositoryInCooldown(canonicalRepositoryKey, nowMs)
           ) {
-            return finishBackfill(group);
+            return;
           }
           const cwd = lookupCwds.get(first.id) ?? project.workspaceRoot;
           // A detected PR is confirmed against fresh git state before it is saved.
@@ -384,6 +384,13 @@ export const make = Effect.gen(function* () {
                     { refresh: request.refresh, confirmTerminal: false },
                   )
                   .pipe(
+                    Effect.tap((found) =>
+                      Effect.sync(() => {
+                        if (found !== null && canonicalRepositoryKey !== null) {
+                          missingRepositoryCooldowns.delete(canonicalRepositoryKey);
+                        }
+                      }),
+                    ),
                     Effect.tapCause((cause) =>
                       Effect.sync(() => {
                         if (canonicalRepositoryKey !== null && isMissingRepositoryCause(cause)) {
@@ -548,13 +555,7 @@ export const make = Effect.gen(function* () {
               Effect.logWarning("thread branch pull request lookup failed", {
                 threadIds: group.map((thread) => thread.id),
                 cause: Cause.pretty(cause),
-              }).pipe(
-                Effect.tap(() =>
-                  Effect.sync(() =>
-                    isMissingRepositoryCause(cause) ? finishBackfill(group) : failBackfill(group),
-                  ),
-                ),
-              ),
+              }).pipe(Effect.tap(() => Effect.sync(() => failBackfill(group)))),
           ),
         ),
       // Batch concurrent branch lookups into one GitHub GraphQL document.

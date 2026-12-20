@@ -876,7 +876,7 @@ describe("ThreadPullRequestServiceV2 reads", () => {
       const dependencies = makeHarnessLayer({
         projects: [project],
         threads: [thread],
-        events: Stream.fromQueue(events),
+        domainEvents: Stream.fromQueue(events),
         onPullRequestSnapshot: () => Queue.offer(sweeps, undefined).pipe(Effect.asVoid),
         gitManager: {
           branchPullRequest: () => {
