@@ -24,6 +24,7 @@ export class DesktopRendererHistory extends Context.Service<
       identity: RendererIdentity,
     ) => Effect.Effect<void>;
     readonly recordMetrics: (metrics: ReadonlyArray<Electron.ProcessMetric>) => Effect.Effect<void>;
+    readonly recordInputPipeWedged: (webContents: Electron.WebContents) => Effect.Effect<void>;
     readonly shutdown: Effect.Effect<void>;
   }
 >()("@t3tools/desktop/telemetry/DesktopRendererHistory") {}
@@ -46,6 +47,7 @@ interface RendererRecord {
     | "identified"
     | "dom-ready"
     | "sample"
+    | "input-pipe-wedged"
     | "render-process-gone"
     | "destroyed";
   readonly webContentsId: number;
@@ -277,6 +279,19 @@ const make = Effect.fn("DesktopRendererHistory.make")(function* () {
         () => Effect.void,
       ),
     );
+  const recordInputPipeWedged = (webContents: Electron.WebContents) =>
+    Effect.sync(() => {
+      if (!accepting) return;
+      const renderer = active.get(webContents.id);
+      if (renderer !== undefined) {
+        record(renderer, "input-pipe-wedged");
+      }
+    }).pipe(
+      Effect.catchCauseIf(
+        (cause) => !Cause.hasInterrupts(cause),
+        () => Effect.void,
+      ),
+    );
   const shutdown = Effect.sync(() => {
     accepting = false;
     for (const renderer of active.values()) renderer.removeListeners();
@@ -288,7 +303,7 @@ const make = Effect.fn("DesktopRendererHistory.make")(function* () {
   );
   yield* Effect.addFinalizer(() => shutdown);
 
-  return DesktopRendererHistory.of({ register, recordMetrics, shutdown });
+  return DesktopRendererHistory.of({ register, recordMetrics, recordInputPipeWedged, shutdown });
 });
 
 export const layer = Layer.effect(DesktopRendererHistory, make());

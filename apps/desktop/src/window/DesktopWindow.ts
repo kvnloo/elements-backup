@@ -21,6 +21,7 @@ import {
 
 import * as DesktopAssets from "../app/DesktopAssets.ts";
 import * as DesktopClerk from "../app/DesktopClerk.ts";
+import * as DesktopConfig from "../app/DesktopConfig.ts";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import * as DesktopPrimaryPaste from "../app/DesktopPrimaryPaste.ts";
 import { makeComponentLogger } from "../app/DesktopObservability.ts";
@@ -32,6 +33,8 @@ import * as ElectronShell from "../electron/ElectronShell.ts";
 import * as ElectronTheme from "../electron/ElectronTheme.ts";
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
 import {
+  INPUT_PIPE_PROBE_CHANNEL,
+  INPUT_PIPE_PROBE_REPLY_CHANNEL,
   MENU_ACTION_CHANNEL,
   QUIT_SHORTCUT_CHANNEL,
   SNAP_SHOT_EVENT_CHANNEL,
@@ -54,6 +57,7 @@ import { m } from "../i18n/messages.ts";
 import * as DesktopRendererHistory from "../telemetry/DesktopRendererHistory.ts";
 import * as WslImagePaste from "./WslImagePaste.ts";
 import { makeAltMenuTap } from "./AltMenuTap.ts";
+import { makeInputPipeWatchdog } from "./InputPipeWatchdog.ts";
 import { makeQuitShortcutHandler } from "./QuitHold.ts";
 import { copyContextMenuImage } from "./ContextMenuImage.ts";
 import { installMainWindowRemoteRequestHeaderPolicy } from "./RemoteRequestHeaders.ts";
@@ -425,6 +429,8 @@ export const make = Effect.gen(function* () {
   const clientSettings = yield* DesktopClientSettings.DesktopClientSettings;
   const electronApp = yield* ElectronApp.ElectronApp;
   const rendererHistory = yield* DesktopRendererHistory.DesktopRendererHistory;
+  const { disableInputWatchdog } = yield* DesktopConfig.DesktopConfig;
+  let screenLocked = false;
   const backendReadyRef = yield* Ref.make(false);
   let backendHasStarted = false;
   let mainClosedDuringStartup = false;
@@ -662,9 +668,6 @@ export const make = Effect.gen(function* () {
       yield* electronWindow.destroyAll;
       return Option.none();
     }
-    window.webContents.on("dom-ready", () => {
-      void trackHostComposition(window.webContents).catch(() => {});
-    });
     window.webContents.on("will-attach-webview", (event, webPreferences, params) => {
       if (
         typeof params.partition !== "string" ||
@@ -695,6 +698,78 @@ export const make = Effect.gen(function* () {
           PRIMARY_PASTE_DISABLED_ARGUMENT,
         ];
       }
+    });
+
+    const pressedMouseButtons = new Set<string>();
+    let mousePressMenuSeq = electronMenu.getPopupState().seq;
+    const reconcilePressedMouseButtons = (menuSeq: number) => {
+      // Any native popup (including showContextMenu) grabs the pointer and can swallow mouseUp.
+      if (pressedMouseButtons.size > 0 && menuSeq !== mousePressMenuSeq) {
+        pressedMouseButtons.clear();
+      }
+    };
+    const inputWatchdog = disableInputWatchdog
+      ? undefined
+      : yield* makeInputPipeWatchdog({
+          isWindowEligible: () => {
+            const menuState = electronMenu.getPopupState();
+            reconcilePressedMouseButtons(menuState.seq);
+            return (
+              !screenLocked &&
+              pressedMouseButtons.size === 0 &&
+              !menuState.open &&
+              !window.isDestroyed() &&
+              window.isVisible() &&
+              !window.isMinimized() &&
+              window.isFocused() &&
+              !window.webContents.isLoadingMainFrame()
+            );
+          },
+          sendProbe: (request) => window.webContents.send(INPUT_PIPE_PROBE_CHANNEL, request),
+          sendCanaryMouseMove: (x, y) =>
+            window.webContents.sendInputEvent({ type: "mouseMove", x, y }),
+          onRecover: (details) =>
+            runFork(
+              Effect.gen(function* () {
+                yield* logWindowWarning("main window input pipe wedged; reloading renderer", {
+                  ...details,
+                  platform: environment.platform,
+                });
+                if (window.isDestroyed()) return;
+                inputWatchdogArmed = false;
+                yield* rendererHistory.recordInputPipeWedged(window.webContents);
+                window.webContents.reload();
+              }),
+            ),
+        });
+    if (inputWatchdog) {
+      window.webContents.ipc.on(INPUT_PIPE_PROBE_REPLY_CHANNEL, (event, raw) => {
+        if (window.isDestroyed() || event.senderFrame !== window.webContents.mainFrame) return;
+        inputWatchdog.onProbeReply(raw);
+      });
+    }
+
+    const isAppDocumentLoaded = () =>
+      !environment.isDevelopment ||
+      isSameOriginRendererNavigation({
+        applicationUrl,
+        navigationUrl: window.webContents.getURL(),
+      });
+    let inputWatchdogArmed = false;
+    const armInputWatchdog = () => {
+      if (inputWatchdogArmed || !isAppDocumentLoaded()) return;
+      inputWatchdogArmed = true;
+      pressedMouseButtons.clear();
+      inputWatchdog?.onDidFinishLoad();
+    };
+    const disarmInputWatchdog = () => {
+      inputWatchdogArmed = false;
+      pressedMouseButtons.clear();
+      inputWatchdog?.disarm();
+    };
+    window.webContents.on("dom-ready", () => {
+      void trackHostComposition(window.webContents).catch(() => {});
+      armInputWatchdog();
     });
 
     const contextMenuContents = new WeakSet<Electron.WebContents>();
@@ -958,24 +1033,36 @@ export const make = Effect.gen(function* () {
       for (const popout of threadPopouts.values()) popout.destroy();
     };
     // A committed load replaces the page. A link that `will-navigate` cancels does not.
-    window.webContents.on("did-navigate", closeThreadPopouts);
+    window.webContents.on("did-navigate", () => {
+      disarmInputWatchdog();
+      closeThreadPopouts();
+    });
     const altMenuTap =
       environment.platform === "darwin"
         ? undefined
         : makeAltMenuTap(() => {
             if (window.isDestroyed()) return;
-            Electron.Menu.getApplicationMenu()?.popup({
-              window,
-              x: 0,
-              y:
-                environment.platform === "win32"
-                  ? WINDOWS_TITLEBAR_HEIGHT
-                  : WORKSPACE_TOPBAR_HEIGHT,
-            });
+            runFork(
+              electronMenu
+                .popupApplicationMenu({
+                  window,
+                  x: 0,
+                  y:
+                    environment.platform === "win32"
+                      ? WINDOWS_TITLEBAR_HEIGHT
+                      : WORKSPACE_TOPBAR_HEIGHT,
+                })
+                .pipe(
+                  Effect.catchDefect(() => logWindowWarning("failed to open application menu")),
+                ),
+            );
           });
-    if (altMenuTap) {
-      window.on("blur", altMenuTap.reset);
-    }
+    window.on("blur", () => {
+      pressedMouseButtons.clear();
+      altMenuTap?.reset();
+      inputWatchdog?.onBlur();
+    });
+    window.on("focus", () => inputWatchdog?.onFocus());
     // A focused Browser page receives the keys instead of the app page.
     window.webContents.on("did-attach-webview", (_event, contents) => {
       contents.on("before-input-event", (inputEvent, input) => {
@@ -997,6 +1084,15 @@ export const make = Effect.gen(function* () {
       quitShortcutHandler(event, input);
       if (window.isDestroyed()) return;
       altMenuTap?.onKey(input);
+      if (
+        input.type === "keyDown" &&
+        !event.defaultPrevented &&
+        !input.meta &&
+        !input.control &&
+        !input.alt
+      ) {
+        inputWatchdog?.onBrowserInput();
+      }
       // Cmd/Ctrl+W reaches the renderer; DevTools uses the native menu shortcut.
       window.webContents.setIgnoreMenuShortcuts(
         (environment.platform === "darwin" ? input.meta : input.control) &&
@@ -1013,7 +1109,26 @@ export const make = Effect.gen(function* () {
     });
     window.webContents.on("input-event", (_event, input) => {
       if (window.isDestroyed()) return;
-      if (input.type === "mouseDown" || input.type === "mouseWheel") altMenuTap?.disarm();
+      if (input.type === "mouseDown") {
+        const menuSeq = electronMenu.getPopupState().seq;
+        reconcilePressedMouseButtons(menuSeq);
+        mousePressMenuSeq = menuSeq;
+        pressedMouseButtons.add(
+          "button" in input && typeof input.button === "string" ? input.button : "default",
+        );
+        altMenuTap?.disarm();
+      } else if (input.type === "mouseUp") {
+        reconcilePressedMouseButtons(electronMenu.getPopupState().seq);
+        if ("button" in input && typeof input.button === "string") {
+          pressedMouseButtons.delete(input.button);
+        } else {
+          pressedMouseButtons.clear();
+        }
+        if (pressedMouseButtons.size === 0) inputWatchdog?.onBrowserInput();
+      } else if (input.type === "mouseWheel") {
+        altMenuTap?.disarm();
+        inputWatchdog?.onBrowserInput();
+      }
       if (input.type === "gestureScrollBegin") {
         window.webContents.send(TRACKPAD_SCROLL_BEGIN_CHANNEL);
       } else if (input.type === "gestureScrollEnd") {
@@ -1101,17 +1216,12 @@ export const make = Effect.gen(function* () {
     };
 
     window.webContents.on("did-finish-load", () => {
-      if (
-        environment.isDevelopment &&
-        !isSameOriginRendererNavigation({
-          applicationUrl,
-          navigationUrl: window.webContents.getURL(),
-        })
-      ) {
+      if (!isAppDocumentLoaded()) {
         return;
       }
       clearDevelopmentLoadRetry();
       developmentLoadRetryIndex = 0;
+      armInputWatchdog();
       if (environment.platform === "darwin") syncMacosWindowButtons(window);
     });
     window.webContents.on(
@@ -1141,6 +1251,7 @@ export const make = Effect.gen(function* () {
       },
     );
     window.webContents.on("render-process-gone", (_event, details) => {
+      disarmInputWatchdog();
       closeThreadPopouts();
       const recoverable =
         details.reason === "crashed" ||
@@ -1236,6 +1347,7 @@ export const make = Effect.gen(function* () {
     }
 
     window.on("closed", () => {
+      disarmInputWatchdog();
       closeThreadPopouts();
       if (!backendHasStarted) mainClosedDuringStartup = true;
       clearDevelopmentLoadRetry();
@@ -1390,6 +1502,12 @@ export const make = Effect.gen(function* () {
   const powerMonitor = yield* ElectronPowerMonitor.ElectronPowerMonitor;
   yield* powerMonitor.onSimpleEvent("resume", () => {
     runFork(dispatchRendererEvent(SYSTEM_RESUME_CHANNEL, undefined, { reveal: false }));
+  });
+  yield* powerMonitor.onSimpleEvent("lock-screen", () => {
+    screenLocked = true;
+  });
+  yield* powerMonitor.onSimpleEvent("unlock-screen", () => {
+    screenLocked = false;
   });
 
   return DesktopWindow.of({

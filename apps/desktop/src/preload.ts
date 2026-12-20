@@ -13,6 +13,7 @@ import { contextBridge, ipcRenderer, webFrame, webUtils } from "electron";
 
 import * as IpcChannels from "./ipc/channels.ts";
 import { mergeLegacyLocalStorage } from "./legacyLocalStorageMerge.ts";
+import type { InputPipeProbeReply, InputPipeProbeRequest } from "./window/InputPipeWatchdog.ts";
 
 declare const __T3CODE_BUILD_CONNECT_CONFIG__: NonNullable<DesktopBridge["connectConfig"]> | null;
 
@@ -88,6 +89,88 @@ if (!primaryPasteEnabled) {
     true,
   );
 }
+
+// Track trusted input reaching the main renderer so the main process can detect Chromium's
+// browser-side input-pipe wedge (pingdotgg/t3code#39329, electron/electron#56084) without
+// exposing any globals to app code.
+let trustedInputSeq = 0;
+let lastTrustedInputPerfMs: number | null = null;
+const recordTrustedInput = (event: Event) => {
+  if (!event.isTrusted) return;
+  trustedInputSeq += 1;
+  lastTrustedInputPerfMs = performance.now();
+};
+for (const eventType of [
+  "mousedown",
+  "mouseup",
+  "pointerdown",
+  "pointerup",
+  "keydown",
+  "wheel",
+] as const) {
+  window.addEventListener(eventType, recordTrustedInput, { capture: true, passive: true });
+}
+// Arm a one-shot mousemove listener on focus regain and canary checks to avoid permanent 1000 Hz overhead.
+let mouseMoveListenerArmed = false;
+const onProbeMouseMove = (event: Event) => {
+  if (!event.isTrusted) return;
+  mouseMoveListenerArmed = false;
+  window.removeEventListener("mousemove", onProbeMouseMove, true);
+  recordTrustedInput(event);
+};
+const armProbeMouseMoveListener = () => {
+  if (mouseMoveListenerArmed) return;
+  mouseMoveListenerArmed = true;
+  window.addEventListener("mousemove", onProbeMouseMove, { capture: true, passive: true });
+};
+window.addEventListener("focus", armProbeMouseMoveListener);
+// Discard pre-sleep timestamps so resume cannot treat stale input as fresh.
+ipcRenderer.on(IpcChannels.SYSTEM_RESUME_CHANNEL, () => {
+  lastTrustedInputPerfMs = null;
+});
+
+const EMBEDDED_FRAME_TAGS = new Set(["WEBVIEW", "IFRAME", "OBJECT", "EMBED"]);
+const isCanaryTargetingApp = (x: number, y: number): boolean => {
+  if (document.visibilityState !== "visible") return false;
+  const zoomFactor = webFrame.getZoomFactor();
+  const scale = Number.isFinite(zoomFactor) && zoomFactor > 0 ? zoomFactor : 1;
+  const hit = document.elementFromPoint(x / scale, y / scale);
+  return (
+    hit !== null &&
+    hit.ownerDocument === document &&
+    !EMBEDDED_FRAME_TAGS.has(hit.tagName.toUpperCase())
+  );
+};
+
+ipcRenderer.on(
+  IpcChannels.INPUT_PIPE_PROBE_CHANNEL,
+  (_event, { probeId, canaryPoint, freshWindowMs }: InputPipeProbeRequest) => {
+    const msSinceLastTrustedInput =
+      lastTrustedInputPerfMs === null
+        ? null
+        : Math.max(0, Math.round(performance.now() - lastTrustedInputPerfMs));
+    // Skip forced-layout hit-testing and mousemove arming when fresh real input already proves
+    // health or the main process does not need a canary target.
+    const inputRecentlyDelivered =
+      freshWindowMs !== null &&
+      msSinceLastTrustedInput !== null &&
+      msSinceLastTrustedInput <= freshWindowMs;
+    const canaryTargetsApp =
+      canaryPoint !== null &&
+      !inputRecentlyDelivered &&
+      isCanaryTargetingApp(canaryPoint.x, canaryPoint.y);
+    if (canaryTargetsApp && freshWindowMs !== null) {
+      armProbeMouseMoveListener();
+    }
+    const reply: InputPipeProbeReply = {
+      probeId,
+      trustedInputSeq,
+      msSinceLastTrustedInput,
+      canaryTargetsApp,
+    };
+    ipcRenderer.send(IpcChannels.INPUT_PIPE_PROBE_REPLY_CHANNEL, reply);
+  },
+);
 
 function unwrapEnsureSshEnvironmentResult(result: unknown) {
   if (
