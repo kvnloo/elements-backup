@@ -1,6 +1,4 @@
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { mobileThreadLinkTitle } from "@t3tools/client-runtime/mobile-thread-title";
-import { mSource } from "gt-i18n";
 import { themeColorContrastRatio } from "@t3tools/shared/mobileTheme";
 import { describe, expect, it } from "vite-plus/test";
 import {
@@ -37,15 +35,10 @@ describe("thread link chips", () => {
     const live = liveThreadLinkMarkdown(
       "See [old name](t3-thread://v1/t1) and <t3-thread://v1/t2>.",
       environmentId,
-      titles({
-        t1: mobileThreadLinkTitle({ title: "Fix the build", settledOverride: "settled" }),
-        t2: mobileThreadLinkTitle({ title: "Ship it", settledOverride: "active" }),
-      }),
-      mSource,
+      titles({ t1: "Fix the build", t2: "Ship it" }),
+      resolve as never,
     );
-    expect(live).toBe(
-      "See [Thread, Fix the build, settled](t3-thread://v1/t1) and [Ship it](t3-thread://v1/t2).",
-    );
+    expect(live).toBe("See [Fix the build](t3-thread://v1/t1) and [Ship it](t3-thread://v1/t2).");
     expect(threadLinkEntries(live, look).map((entry) => entry.url)).toEqual([
       "t3-thread://v1/t1",
       "t3-thread://v1/t2",

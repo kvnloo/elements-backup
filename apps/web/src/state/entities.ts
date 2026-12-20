@@ -227,12 +227,6 @@ export function useThreadShell(ref: ScopedThreadRef | null): EnvironmentThreadSh
   );
 }
 
-export function linkedThreadShellAtom(ref: ScopedThreadRef | null) {
-  return ref === null
-    ? EMPTY_THREAD_SHELL_ATOM
-    : environmentThreadShells.linkedThreadShellAtom(ref);
-}
-
 /** The shell without its streaming timestamps; see quietThreadShellAtom. */
 export function useQuietThreadShell(ref: ScopedThreadRef | null): EnvironmentThreadShell | null {
   return useAtomValue(

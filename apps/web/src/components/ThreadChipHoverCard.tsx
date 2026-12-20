@@ -6,8 +6,9 @@ import { CircleAlertIcon, GitBranchIcon } from "lucide-react";
 import { useGT } from "gt-react";
 
 import { useSupportsMultiplePullRequests } from "~/hooks/useSupportsMultiplePullRequests";
-import { linkedThreadShellAtom, type useProject } from "~/state/entities";
+import type { useProject } from "~/state/entities";
 import { EMPTY_SERVER_PROVIDERS, providersIgnoringCheckedAtAtom } from "~/state/server";
+import { environmentThreadShells } from "~/state/threads";
 import { textDirection } from "~/textDirection";
 import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
 import { ProviderInstanceIcon } from "./chat/ProviderInstanceIcon";
@@ -30,7 +31,7 @@ export function ThreadChipHoverCard(props: {
   unreadable: boolean;
 }) {
   const gt = useGT();
-  const shell = useAtomValue(linkedThreadShellAtom(props.threadRef));
+  const shell = useAtomValue(environmentThreadShells.linkedThreadShellAtom(props.threadRef));
   const supportsMultiplePullRequests = useSupportsMultiplePullRequests(
     shell?.environmentId ?? null,
   );

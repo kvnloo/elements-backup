@@ -1,10 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
 import { deriveReportedModelSelection } from "@t3tools/client-runtime/state/thread-execution";
-import {
-  formatMobileThreadLinkTitle,
-  mobileThreadLinkTitle,
-  type MobileThreadLinkTitle,
-} from "@t3tools/client-runtime/mobile-thread-title";
 
 import { appAtomRegistry } from "./atom-registry";
 import type {
@@ -56,7 +51,7 @@ const EMPTY_THREAD_ATOM = Atom.make<EnvironmentThread | null>(null).pipe(
 );
 /** Stands for the localized fallback title, resolved where the link renders. */
 const FALLBACK_THREAD_TITLE = Symbol("fallback-thread-title");
-type ThreadLinkTitle = MobileThreadLinkTitle | typeof FALLBACK_THREAD_TITLE;
+type ThreadLinkTitle = string | typeof FALLBACK_THREAD_TITLE;
 
 const EMPTY_THREAD_LINK_TITLES_ATOM = Atom.make<ReadonlyMap<string, ThreadLinkTitle>>(
   new Map(),
@@ -65,11 +60,12 @@ const EMPTY_THREAD_LINK_TITLES_ATOM = Atom.make<ReadonlyMap<string, ThreadLinkTi
 const decodeThreadKey = Schema.decodeUnknownSync(Schema.Tuple([EnvironmentId, ThreadId]));
 const threadKey = (ref: ScopedThreadRef) => JSON.stringify([ref.environmentId, ref.threadId]);
 
+// Omitted and archived targets need only a metadata lookup, not their conversation history.
 const threadTitleAtom = Atom.family((key: string) => {
   const ref = scopeThreadRef(...decodeThreadKey(JSON.parse(key)));
   return Atom.make((get): ThreadLinkTitle | null => {
-    const shell = get(environmentThreadShells.linkedThreadShellAtom(ref));
-    if (shell !== null) return mobileThreadLinkTitle(shell);
+    const shell = get(environmentThreadShells.threadShellAtom(ref));
+    if (shell !== null) return shell.title;
     const titles = get(
       orchestrationEnvironment.threadLinkMetadata({
         environmentId: ref.environmentId,
@@ -228,9 +224,7 @@ export function useLiveThreadLinkLabels(
     environmentId,
     (ref, label) => {
       const title = titles.get(threadKey(ref));
-      if (title !== undefined && title !== FALLBACK_THREAD_TITLE) {
-        return formatMobileThreadLinkTitle(title, label?.trim() || ref.threadId, resolve);
-      }
+      if (typeof title === "string") return title;
       // A thread only the message's environment can reach keeps its written name.
       const machine = linked.get(ref.environmentId);
       if (machine !== undefined) {

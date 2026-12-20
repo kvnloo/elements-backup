@@ -14404,6 +14404,5 @@
   "1200e62a6d540c14": [["hop"], " · Inte kontrollerad"],
   "35191466396e93e0": ["+", ["percent"], " % nu"],
   "eb1790e015a8b351": ["+", ["percent"], " % Återställs strax"],
-  "8e371011c030c973": ["+", ["percent"], " % om ", ["duration"]],
-  "7dcd09325b27e9ea": ["Tråd, ", ["title"], ", klar"]
+  "8e371011c030c973": ["+", ["percent"], " % om ", ["duration"]]
 }
