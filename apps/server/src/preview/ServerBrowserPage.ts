@@ -103,6 +103,9 @@ const withActionabilityReason = (message: string, cause: Error) => {
 
 const DEFAULT_TIMEOUT_MS = 15_000;
 const TARGET_COUNT_MS = 250;
+// A click target still missing after this is almost always a wrong selector. Waiting out the
+// whole timeout for it holds every later action on the tab.
+const MISSING_TARGET_MS = 3_000;
 const MAX_TARGET_CHARS = 200;
 
 const pageRefs = new WeakMap<Page, { generation: string; refs: Map<string, string> }>();
@@ -880,15 +883,26 @@ export const click = async (
   page: Page,
   input: PreviewAutomationClickInput,
   pointer: PointerReporter = noPointer,
+  failFastOnMissing = true,
 ): Promise<{ readonly x: number; readonly y: number }> => {
   // One deadline across steps keeps the reply inside the broker's grace; Playwright reads 0 as none.
   const deadline = Date.now() + (input.timeoutMs ?? DEFAULT_TIMEOUT_MS);
   const remaining = () => Math.max(1, deadline - Date.now());
   const locator = targetLocator(page, input);
+  // Set only while the missing-target wait, not the caller's timeout, bounds the click.
+  let missingAfterMs: number | undefined;
   try {
+    // Below the grace the scroll's own auto-wait already covers a missing target.
+    if (locator !== null && failFastOnMissing && remaining() > MISSING_TARGET_MS) {
+      missingAfterMs = MISSING_TARGET_MS;
+      await locator.waitFor({ state: "attached", timeout: MISSING_TARGET_MS });
+      missingAfterMs = undefined;
+    }
     return await clickTarget(page, locator, input, remaining, pointer);
   } catch (cause) {
-    throw locator === null ? cause : await namedTargetTimeout(locator, input, cause);
+    throw locator === null
+      ? cause
+      : await namedTargetTimeout(locator, input, cause, missingAfterMs);
   }
 };
 
@@ -902,6 +916,7 @@ const namedTargetTimeout = async (
   locator: Locator,
   input: { readonly locator?: string | undefined; readonly selector?: string | undefined },
   cause: unknown,
+  timeoutMs?: number,
 ) => {
   if (!(cause instanceof Error && cause.name === "TimeoutError")) return cause;
   const selector = JSON.stringify(input.locator ?? input.selector);
@@ -921,14 +936,16 @@ const namedTargetTimeout = async (
   const reason =
     matches === undefined
       ? `The click may have happened; check the page before retrying. Whether ${target} still matches an element is unknown.`
-      : matches === 0
-        ? `The click may have happened and removed its target or navigated; check the page before retrying. No element matches ${target} after the timeout; take a fresh snapshot and use its locator.`
-        : `The click may have happened; check the page before retrying. ${target} still matches an element after the timeout.`;
+      : matches === 0 && timeoutMs !== undefined
+        ? `No element matches ${target} after ${timeoutMs}ms, so nothing was clicked; take a fresh snapshot and use its locator.`
+        : matches === 0
+          ? `The click may have happened and removed its target or navigated; check the page before retrying. No element matches ${target} after the timeout; take a fresh snapshot and use its locator.`
+          : `The click may have happened; check the page before retrying. ${target} still matches an element after the timeout.`;
   const message = withActionabilityReason(reason, cause);
   return new ServerBrowserOperationError({
     tag: "PreviewAutomationTimeoutError",
     message,
-    detail: { reason: message },
+    detail: { reason: message, ...(timeoutMs === undefined ? {} : { timeoutMs }) },
     cause,
   });
 };
