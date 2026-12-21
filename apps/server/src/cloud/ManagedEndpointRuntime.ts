@@ -112,14 +112,14 @@ const RELAY_RESTART_STABLE_UPTIME_MS = 30_000;
 const RELAY_RESTART_BACKOFF_BASE_MS = 1_000;
 const RELAY_RESTART_BACKOFF_MAX_MS = 60_000;
 // Newly created tunnels can fail authorization briefly while Cloudflare propagates their token.
-const TUNNEL_AUTHORIZATION_FAILURES_BEFORE_RECOVERY = 4;
+const TUNNEL_AUTHORIZATION_FAILURES_BEFORE_RECOVERY = 2;
 // Unknown rejection wording can leave a dead tunnel unconnected; periodically request recovery.
 const CONNECTOR_REGISTRATION_TIMEOUT = Duration.minutes(3);
 // cloudflared resolves edges only at startup and can keep dialing stale addresses after a network change.
-const CONNECTOR_READINESS_INTERVAL = Duration.seconds(30);
+const CONNECTOR_READINESS_INTERVAL = Duration.seconds(10);
 const CONNECTOR_READINESS_REQUEST_TIMEOUT = Duration.seconds(5);
-const CONNECTOR_NOT_READY_CHECKS_BEFORE_RESTART = 6;
-const CONNECTOR_NOT_READY_CHECKS_MAX = 60;
+const CONNECTOR_NOT_READY_CHECKS_BEFORE_RESTART = 3;
+const CONNECTOR_NOT_READY_CHECKS_MAX = 180;
 // cloudflared stuck on a dead HTTP/2 socket can ignore SIGTERM for minutes.
 const RELAY_CLIENT_FORCE_KILL_AFTER = Duration.seconds(5);
 const RELAY_CLIENT_METRICS_LINE = /\bStarting metrics server on (127\.0\.0\.1:\d+)\/metrics\b/u;
@@ -152,7 +152,7 @@ const QUIC_STALL_WINDOW_MS = 5 * 60_000;
 // cloudflared exits when its first QUIC registration times out, before its own fallback runs.
 const QUIC_STARTUP_FAILURES_BEFORE_HTTP2 = 3;
 // Retry QUIC on a later startup after transient failures or network changes; reuse never renews this hint.
-const HTTP2_FALLBACK_TTL_MS = 24 * 60 * 60_000;
+const HTTP2_FALLBACK_TTL_MS = 7 * 24 * 60 * 60_000;
 const HTTP2_FALLBACK_STATE = "cloud-endpoint-http2-fallback";
 const Http2Fallback = Schema.fromJsonString(Schema.Struct({ fellBackAt: Schema.Number }));
 const decodeHttp2Fallback = Schema.decodeUnknownOption(Http2Fallback);

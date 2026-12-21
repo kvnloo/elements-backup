@@ -425,6 +425,72 @@ describe("CloudManagedEndpointRuntime", () => {
     }),
   );
 
+  it.effect("restarts a not-ready connector after 30s with backoff and resets on 200", () =>
+    Effect.gen(function* () {
+      let readyStatus = 503;
+      const polls = yield* Queue.unbounded<number>();
+      const httpClient = HttpClient.make((request) =>
+        Queue.offer(polls, readyStatus).pipe(
+          Effect.as(
+            HttpClientResponse.fromWeb(
+              request,
+              Response.json(
+                { readyConnections: readyStatus === 200 ? 4 : 0 },
+                { status: readyStatus },
+              ),
+            ),
+          ),
+        ),
+      );
+      const fixture = yield* makeTransportSpawner();
+      const runtime = yield* buildCloudManagedEndpointRuntime(
+        fixture.spawner,
+        layerRelayClientAvailable,
+        httpClient,
+      );
+      const metricsLine =
+        "2026-10-06T00:00:00Z INF Starting metrics server on 127.0.0.1:20241/metrics\n";
+      const startReadyConnector = Effect.fnUntraced(function* (index: number) {
+        expect(yield* Queue.take(fixture.started)).toBe(index);
+        yield* fixture.observe(runtime, index, metricsLine);
+        yield* TestClock.adjust(Duration.zero);
+      });
+      const pollOnce = Effect.gen(function* () {
+        yield* TestClock.adjust(Duration.seconds(10));
+        return yield* Queue.take(polls);
+      });
+
+      yield* runtime.applyConfig(tunnelConfig);
+      yield* startReadyConnector(0);
+      expect(yield* pollOnce).toBe(503);
+      expect(yield* pollOnce).toBe(503);
+      expect(fixture.killed).toEqual([]);
+      expect(yield* pollOnce).toBe(503);
+      yield* startReadyConnector(1);
+      expect(new Set(fixture.killed)).toEqual(new Set([800]));
+
+      // Without a 200 response in between, the threshold doubles from 3 checks (30s) to 6 (60s).
+      for (let check = 0; check < 5; check++) {
+        expect(yield* pollOnce).toBe(503);
+      }
+      expect(new Set(fixture.killed)).toEqual(new Set([800]));
+      expect(yield* pollOnce).toBe(503);
+      yield* startReadyConnector(2);
+      expect(new Set(fixture.killed)).toEqual(new Set([800, 801]));
+
+      // A single 200 response resets the threshold back to 3 checks (30s).
+      readyStatus = 200;
+      expect(yield* pollOnce).toBe(200);
+      readyStatus = 503;
+      expect(yield* pollOnce).toBe(503);
+      expect(yield* pollOnce).toBe(503);
+      expect(new Set(fixture.killed)).toEqual(new Set([800, 801]));
+      expect(yield* pollOnce).toBe(503);
+      expect(yield* Queue.take(fixture.started)).toBe(3);
+      expect(new Set(fixture.killed)).toEqual(new Set([800, 801, 802]));
+    }),
+  );
+
   it.effect("restarts a relay client that ignores SIGTERM within a bounded time", () => {
     // cloudflared on a half-open HTTP/2 socket keeps running after SIGTERM; only SIGKILL stops it.
     const exits: Array<Deferred.Deferred<ChildProcessSpawner.ExitCode>> = [];
@@ -532,8 +598,17 @@ describe("CloudManagedEndpointRuntime", () => {
           }).pipe(Effect.scoped);
         }
 
-        // Reusing the hint one hour later must not extend its original lifetime.
-        yield* TestClock.adjust(Duration.hours(23));
+        // Hint stays live near the end of its 7-day window; reusing it must not extend its lifetime.
+        yield* TestClock.adjust(Duration.hours(24 * 6 + 22));
+        yield* Effect.gen(function* () {
+          const next = yield* makeTransportSpawner();
+          const restarted = yield* start(next.spawner);
+          yield* restarted.applyConfig(tunnelConfig);
+          expect(next.spawned[0]!.args.slice(-3)).toEqual(["--protocol", "http2", "run"]);
+          yield* next.observe(restarted, 0, http2Registered);
+        }).pipe(Effect.scoped);
+
+        yield* TestClock.adjust(Duration.hours(1));
         yield* Effect.gen(function* () {
           const next = yield* makeTransportSpawner();
           const restarted = yield* start(next.spawner);
@@ -851,7 +926,7 @@ describe("CloudManagedEndpointRuntime", () => {
       );
       yield* runtime.applyConfig(config);
 
-      yield* Queue.offer(output, encoder.encode(rejectedLine.repeat(3)));
+      yield* Queue.offer(output, encoder.encode(rejectedLine));
       yield* Queue.offer(output, encoder.encode("first checkpoint\n"));
       yield* Deferred.await(firstBatchObserved);
       expect(yield* Deferred.isDone(recoveryRequested)).toBe(false);
@@ -859,8 +934,7 @@ describe("CloudManagedEndpointRuntime", () => {
       yield* Queue.offer(
         output,
         encoder.encode(
-          "2026-06-17T02:00:00Z INF Registered tunnel connection connIndex=0\n" +
-            rejectedLine.repeat(3),
+          "2026-06-17T02:00:00Z INF Registered tunnel connection connIndex=0\n" + rejectedLine,
         ),
       );
       yield* Queue.offer(output, encoder.encode("second checkpoint\n"));
@@ -871,7 +945,7 @@ describe("CloudManagedEndpointRuntime", () => {
 
       expect(yield* Deferred.await(recoveryRequested)).toEqual(config);
 
-      yield* Queue.offer(output, encoder.encode(rejectedLine.repeat(4)));
+      yield* Queue.offer(output, encoder.encode(rejectedLine.repeat(2)));
 
       expect(yield* Deferred.await(recoveryRetried)).toEqual(config);
       expect(spawned).toEqual([600]);
