@@ -74,6 +74,7 @@ import {
   type RefObject,
   useEffect,
   useEffectEvent,
+  useCallback,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -1525,6 +1526,21 @@ export const Composer = memo(function Composer(props: {
     props.run?.promptSuggestion?.runId !== sentOverSuggestionRunId
       ? (props.run?.promptSuggestion?.text ?? null)
       : null;
+  const fillSuggestion = useCallback(
+    (suggestion: string) => {
+      if (
+        suggestion !== offeredPromptSuggestion ||
+        latestDraftKey.current !== draftKey ||
+        draftRef.current !== "" ||
+        readComposerDraft(draftKey).text !== "" ||
+        editor.current?.readDocument().text !== ""
+      )
+        return;
+      latestReplaceDraft.current(suggestion);
+      editor.current.focus();
+    },
+    [draftKey, offeredPromptSuggestion],
+  );
   const suggestionGestures = useMemo(() => {
     if (offeredPromptSuggestion === null) return [];
     const pan = new PanGestureRecognizer();
@@ -1537,19 +1553,10 @@ export const Composer = memo(function Composer(props: {
     pan.onPan = (recognizer, view) => {
       if (recognizer.state !== GestureRecognizerState.Ended) return;
       const { x, y } = recognizer.translation(view);
-      if (
-        !isPromptSuggestionSwipe(x, y) ||
-        latestDraftKey.current !== draftKey ||
-        draftRef.current !== "" ||
-        readComposerDraft(draftKey).text !== "" ||
-        editor.current?.readDocument().text !== ""
-      )
-        return;
-      latestReplaceDraft.current(offeredPromptSuggestion);
-      editor.current.focus();
+      if (isPromptSuggestionSwipe(x, y)) fillSuggestion(offeredPromptSuggestion);
     };
     return [pan];
-  }, [draftKey, offeredPromptSuggestion]);
+  }, [fillSuggestion, offeredPromptSuggestion]);
   // apps/mobile's expanded editor: a multi-line draft takes the row and the controls move below.
   const expanded = textSize.expanded && (draft !== "" || offeredPromptSuggestion !== null);
   const showAttachmentStrip =
@@ -1990,6 +1997,10 @@ export const Composer = memo(function Composer(props: {
             <View layout={textLayout} gestureRecognizers={suggestionGestures}>
               <ComposerEditor
                 placeholder={offeredPromptSuggestion ?? placeholder}
+                fillSuggestionTitle={
+                  offeredPromptSuggestion === null ? "" : m(msg("Use suggestion"))
+                }
+                onFillSuggestion={fillSuggestion}
                 placeholderHint={
                   offeredPromptSuggestion === null ? undefined : m(msg("Swipe right to fill"))
                 }

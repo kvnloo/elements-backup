@@ -16,6 +16,7 @@ export type { ComposerChip, ComposerEditorState };
 interface NativeProps extends SharedViewProps {
   placeholder?: string;
   placeholderHint?: string;
+  fillSuggestionTitle?: string;
   textColor?: string;
   placeholderColor?: string;
   fontSize?: number;
@@ -44,6 +45,9 @@ const NativeHost = registerView("ComposerEditorView", () => new NativeComposerEd
   },
   placeholderHint: (view, value) => {
     view.placeholderHint = value ?? "";
+  },
+  fillSuggestionTitle: (view, value) => {
+    view.fillSuggestionTitle = value ?? "";
   },
   textColor: (view, value) => {
     view.textColor = value ?? "";
@@ -105,6 +109,8 @@ export interface ComposerEditorProps extends Pick<SharedViewProps, "layout" | "s
   readonly placeholder: string;
   /** Follows the placeholder, dimmed; the placeholder then wraps to show whole. */
   readonly placeholderHint?: string | undefined;
+  readonly fillSuggestionTitle?: string;
+  readonly onFillSuggestion?: (suggestion: string) => void;
   readonly textColor: string;
   readonly placeholderColor: string;
   readonly fontSize: number;
@@ -159,6 +165,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
       if (state.documentId === documentId) handlers.current.onSelectionChange(state);
     });
     view.setOnFocusChange((focused) => handlers.current.onFocusChange?.(focused));
+    view.setOnFillSuggestion((suggestion) => handlers.current.onFillSuggestion?.(suggestion));
     view.setOnSubmit((alternate) => handlers.current.onSubmit?.(alternate));
     view.setOnPasteImages((urls, loading, providerFailed) =>
       handlers.current.onPasteImages?.(urls, loading, providerFailed),
@@ -185,6 +192,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
       view.setOnChange(undefined);
       view.setOnSelectionChange(undefined);
       view.setOnFocusChange(undefined);
+      view.setOnFillSuggestion(undefined);
       view.setOnSubmit(undefined);
       view.setOnPasteImages(undefined);
       view.setOnPasteText(undefined);
@@ -199,6 +207,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
       style={props.style}
       placeholder={props.placeholder}
       placeholderHint={props.placeholderHint ?? ""}
+      fillSuggestionTitle={props.fillSuggestionTitle ?? ""}
       textColor={props.textColor}
       placeholderColor={props.placeholderColor}
       fontSize={props.fontSize}
