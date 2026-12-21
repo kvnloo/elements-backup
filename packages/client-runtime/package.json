@@ -140,6 +140,10 @@
       "types": "./src/preview/serverBrowserStream.ts",
       "default": "./src/preview/serverBrowserStream.ts"
     },
+    "./worktree-base-branch": {
+      "types": "./src/worktreeBaseBranch.ts",
+      "default": "./src/worktreeBaseBranch.ts"
+    },
     "./worktree-setup": {
       "types": "./src/worktreeSetup.ts",
       "default": "./src/worktreeSetup.ts"
