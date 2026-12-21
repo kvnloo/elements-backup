@@ -1,5 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
+  isPromptSuggestionSwipe,
+  isRightwardDrag,
+} from "@t3tools/client-runtime/composer-editor/prompt-suggestion";
+import {
   formatComposerModelMention,
   type ComposerModelMentionOccurrence,
 } from "@t3tools/client-runtime/composer-model-mentions";
@@ -79,7 +83,7 @@ import {
 import { Platform } from "nitro-ui-core";
 import { LiquidGlassView } from "nitro-ui-glass";
 import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";
-import { Text, View } from "nitro-ui-renderer";
+import { GestureRecognizerState, PanGestureRecognizer, Text, View } from "nitro-ui-renderer";
 
 import { useIsSplitExpanded } from "../../navigation/splitView.ts";
 import { openAppLink } from "../../navigation/rootNavigation.ts";
@@ -1514,12 +1518,38 @@ export const Composer = memo(function Composer(props: {
   const offeredPromptSuggestion =
     draft.length === 0 &&
     editable &&
+    !dictating &&
     controls?.busy !== true &&
     queuedEdit === null &&
     !freshSession &&
     props.run?.promptSuggestion?.runId !== sentOverSuggestionRunId
       ? (props.run?.promptSuggestion?.text ?? null)
       : null;
+  const suggestionGestures = useMemo(() => {
+    if (offeredPromptSuggestion === null) return [];
+    const pan = new PanGestureRecognizer();
+    pan.minimumNumberOfTouches = 1;
+    pan.maximumNumberOfTouches = 1;
+    pan.gestureRecognizerShouldBegin = (recognizer, view) => {
+      const { x, y } = recognizer.translation(view);
+      return isRightwardDrag(x, y);
+    };
+    pan.onPan = (recognizer, view) => {
+      if (recognizer.state !== GestureRecognizerState.Ended) return;
+      const { x, y } = recognizer.translation(view);
+      if (
+        !isPromptSuggestionSwipe(x, y) ||
+        latestDraftKey.current !== draftKey ||
+        draftRef.current !== "" ||
+        readComposerDraft(draftKey).text !== "" ||
+        editor.current?.readDocument().text !== ""
+      )
+        return;
+      latestReplaceDraft.current(offeredPromptSuggestion);
+      editor.current.focus();
+    };
+    return [pan];
+  }, [draftKey, offeredPromptSuggestion]);
   // apps/mobile's expanded editor: a multi-line draft takes the row and the controls move below.
   const expanded = textSize.expanded && (draft !== "" || offeredPromptSuggestion !== null);
   const showAttachmentStrip =
@@ -1957,11 +1987,11 @@ export const Composer = memo(function Composer(props: {
         <View layout={pillContainerLayout}>
           <View layout={{ flexDirection: "row", alignItems: "flex-end", gap: 2 }}>
             {expanded ? null : attachButton}
-            <View layout={textLayout}>
+            <View layout={textLayout} gestureRecognizers={suggestionGestures}>
               <ComposerEditor
                 placeholder={offeredPromptSuggestion ?? placeholder}
                 placeholderHint={
-                  offeredPromptSuggestion === null ? undefined : m(msg("Space to use"))
+                  offeredPromptSuggestion === null ? undefined : m(msg("Swipe right to fill"))
                 }
                 textColor={theme.foreground}
                 placeholderColor={theme.secondary}
@@ -2000,17 +2030,6 @@ export const Composer = memo(function Composer(props: {
                   };
                 }}
                 onChange={(state) => {
-                  // Mobile has no Tab key; a leading space has no other use in an empty draft.
-                  if (
-                    offeredPromptSuggestion !== null &&
-                    (state.text === " " || state.text === "\u3000")
-                  ) {
-                    const end = offeredPromptSuggestion.length;
-                    replaceDraft(offeredPromptSuggestion);
-                    // UIKit places its caret after the typed space once this edit returns.
-                    requestAnimationFrame(() => editor.current?.setSelection(end, end));
-                    return;
-                  }
                   const previous = draftRef.current;
                   draftRef.current = state.text;
                   setDraft(state.text);

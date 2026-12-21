@@ -956,6 +956,10 @@
       "types": "./src/composerEditor/inlineContextReferences.ts",
       "default": "./src/composerEditor/inlineContextReferences.ts"
     },
+    "./composer-editor/prompt-suggestion": {
+      "types": "./src/composerEditor/promptSuggestion.ts",
+      "default": "./src/composerEditor/promptSuggestion.ts"
+    },
     "./composer-editor/selection": {
       "types": "./src/composerEditor/selection.ts",
       "default": "./src/composerEditor/selection.ts"
