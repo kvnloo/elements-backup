@@ -22,6 +22,7 @@ import {
   INLINE_EDITOR_MIN_WIDTH,
   useCompactComposerEditor,
   useComposerChrome,
+  useComposerHorizontalPaddingStyle,
   useComposerTextStyle,
 } from "../../components/ComposerSurface";
 import { ComposerActionButton, ComposerInlineControl } from "../../components/ComposerToolbar";
@@ -249,11 +250,16 @@ export function IssueCommentComposer(props: {
     </>
   );
 
+  const horizontalPaddingStyle = useComposerHorizontalPaddingStyle();
+
   return (
     <Animated.View
       onLayout={(event) => props.onHeightChange(event.nativeEvent.layout.height)}
-      className={Platform.OS === "android" ? "bg-screen px-[12px]" : "px-[12px]"}
-      style={{ paddingTop: 6, paddingBottom: props.bottomInset + COMPOSER_BOTTOM_GUTTER }}
+      className={Platform.OS === "android" ? "bg-screen" : undefined}
+      style={[
+        horizontalPaddingStyle,
+        { paddingTop: 6, paddingBottom: props.bottomInset + COMPOSER_BOTTOM_GUTTER },
+      ]}
     >
       <View
         className={
