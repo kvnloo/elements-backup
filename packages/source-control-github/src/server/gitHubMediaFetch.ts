@@ -488,12 +488,11 @@ export const make = Effect.gen(function* () {
       if (rawPointer !== null)
         return drop(probe === rawPointer ? null : probe, validRawOrError(rawPointer));
       if (Object.keys(request.headers).length === 0) return validRawOrError(probe);
-      return drop(
-        probe,
-        validRawOrError(yield* get(target.rawUrl, request.headers, signedIn.token)),
-      );
+      cancelResponse(probe);
+      return validRawOrError(yield* get(target.rawUrl, request.headers, signedIn.token));
     }
-    if (probe !== rawPointer) cancelResponse(probe);
+    cancelResponse(probe);
+    if (rawPointer !== probe) cancelResponse(rawPointer);
 
     const resolved = yield* resolveSignedLfsUrl(
       target,
@@ -502,7 +501,6 @@ export const make = Effect.gen(function* () {
       expectedPointer,
     );
     if (resolved.url === null) {
-      cancelResponse(rawPointer);
       if (resolved.status === undefined) return lfsError;
       cancelResponse(lfsError);
       return HttpClientResponse.fromWeb(
@@ -510,9 +508,8 @@ export const make = Effect.gen(function* () {
         new Response(null, { status: resolved.status }),
       );
     }
-    const media = yield* get(resolved.url, request.headers, null);
-    cancelResponse(rawPointer);
     cancelResponse(lfsError);
+    const media = yield* get(resolved.url, request.headers, null);
     if (!isLfsMedia(media)) return errorOrNull(media);
     yield* storeSigned(cacheKey, signedIn, account, personal, now, resolved.url);
     return media;
@@ -577,7 +574,8 @@ export const make = Effect.gen(function* () {
     ) {
       const personal = yield* credential(account, true);
       if (personal !== null && personal.fingerprint !== initial.fingerprint) {
-        return drop(first, yield* fetchOnce(personal, true));
+        cancelResponse(first);
+        return yield* fetchOnce(personal, true);
       }
     }
     return first;
