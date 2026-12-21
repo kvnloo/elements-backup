@@ -1538,21 +1538,34 @@ export function antigravitySubagentOutput(toolCall: AcpToolCallState): string | 
  */
 export function createAntigravityPromptSteerBoundary(): AcpPromptSteerBoundary {
   let replyOpen = false;
-  // The first reply after a steer that ends in text answers it; later tool calls must not fold it.
+  // With background work active while answering a steer, the first text reply is finalized so a
+  // wakeup tool does not fold it; otherwise leaving it unpinned lets Stop-hook retries fold drafts.
   let answeringSteer = false;
+  let sawBackgroundWork = false;
   let replyEndsInText = false;
   // That answer is final, so the adapter no longer reports it as a reply a new steer follows.
   let answeredSteer = false;
+  // Foreground tools opened in the current step; agy emits no usage_update when they finish.
+  const stepToolCallIds = new Set<string>();
+  const isTerminalToolStatus = (status: string | null | undefined) =>
+    status === "completed" || status === "failed" || status === "cancelled";
   return {
-    onSteerQueued: ({ previousPromptSettled, hasPendingSteers, hasAssistantReply }) => {
+    onSteerQueued: ({
+      previousPromptSettled,
+      hasPendingSteers,
+      hasAssistantReply,
+      hasBackgroundWork,
+    }) => {
       if (!replyOpen && !hasPendingSteers && (hasAssistantReply || answeredSteer)) {
         answeringSteer = true;
+        sawBackgroundWork = hasBackgroundWork;
         return "finalize_prior_reply";
       }
       if (replyOpen || hasPendingSteers || !previousPromptSettled) {
         return "defer";
       }
       answeringSteer = true;
+      sawBackgroundWork = hasBackgroundWork;
       return "none";
     },
     onSessionUpdate: ({
@@ -1561,15 +1574,20 @@ export function createAntigravityPromptSteerBoundary(): AcpPromptSteerBoundary {
       hasPendingSteers,
       hasCompletedPreSteerReply,
       isKnownToolCall,
+      hasBackgroundWork,
     }) => {
       const update = notification.update;
       if (update.sessionUpdate === "usage_update") {
         replyOpen = false;
+        stepToolCallIds.clear();
         const answered = replyEndsInText;
         replyEndsInText = false;
         if (hasPendingSteers) return "mark_reply_complete";
-        if (!answeringSteer || !answered) return "none";
+        if (!answeringSteer || !answered || !(sawBackgroundWork || hasBackgroundWork)) {
+          return "none";
+        }
         answeringSteer = false;
+        sawBackgroundWork = false;
         answeredSteer = true;
         return "finalize_reply";
       }
@@ -1579,23 +1597,53 @@ export function createAntigravityPromptSteerBoundary(): AcpPromptSteerBoundary {
         ((update.sessionUpdate === "tool_call" || update.sessionUpdate === "tool_call_update") &&
           isKnownToolCall)
       ) {
+        if (
+          update.sessionUpdate === "tool_call_update" &&
+          isKnownToolCall &&
+          isTerminalToolStatus(update.status) &&
+          stepToolCallIds.delete(update.toolCallId) &&
+          stepToolCallIds.size === 0 &&
+          hasPendingSteers
+        ) {
+          replyOpen = false;
+          return "mark_reply_complete";
+        }
         return "none";
       }
       replyOpen = true;
       answeredSteer = false;
-      if (update.sessionUpdate === "agent_message_chunk") replyEndsInText = true;
-      if (update.sessionUpdate === "tool_call" || update.sessionUpdate === "tool_call_update") {
+      if (update.sessionUpdate === "agent_message_chunk") {
+        replyEndsInText = true;
+        stepToolCallIds.clear();
+      } else if (
+        update.sessionUpdate === "tool_call" ||
+        update.sessionUpdate === "tool_call_update"
+      ) {
         replyEndsInText = false;
+        if (!isTerminalToolStatus(update.status)) {
+          stepToolCallIds.add(update.toolCallId);
+        }
+      } else {
+        stepToolCallIds.clear();
       }
-      if (!hasCompletedPreSteerReply || !hasPendingSteers) return "none";
-      answeringSteer = true;
-      return "release_deferred";
+      if (hasCompletedPreSteerReply && hasPendingSteers) {
+        answeringSteer = true;
+        sawBackgroundWork = hasBackgroundWork;
+        return "release_deferred";
+      }
+      // Only latch on text chunks (plus idle steer queue, release_deferred, and usage_update):
+      // a running `execute` tool mid-step is normally a foreground command that finishes first.
+      if (answeringSteer && update.sessionUpdate === "agent_message_chunk" && hasBackgroundWork) {
+        sawBackgroundWork = true;
+      }
+      return "none";
     },
     onPermissionRequest: ({
       request,
       hasPendingSteers,
       hasCompletedPreSteerReply,
       isKnownToolCall,
+      hasBackgroundWork,
     }) => {
       if (
         isKnownToolCall ||
@@ -1605,15 +1653,19 @@ export function createAntigravityPromptSteerBoundary(): AcpPromptSteerBoundary {
       }
       replyOpen = true;
       answeredSteer = false;
+      stepToolCallIds.clear();
       if (!hasCompletedPreSteerReply || !hasPendingSteers) return "none";
       answeringSteer = true;
+      sawBackgroundWork = hasBackgroundWork;
       return "release_deferred";
     },
-    onUserInputRequest: ({ hasPendingSteers, hasCompletedPreSteerReply }) => {
+    onUserInputRequest: ({ hasPendingSteers, hasCompletedPreSteerReply, hasBackgroundWork }) => {
       replyOpen = true;
       answeredSteer = false;
+      stepToolCallIds.clear();
       if (!hasCompletedPreSteerReply || !hasPendingSteers) return "none";
       answeringSteer = true;
+      sawBackgroundWork = hasBackgroundWork;
       return "release_deferred";
     },
     onReplyResumed: () => {
