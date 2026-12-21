@@ -12803,5 +12803,14 @@
   "c92bbabf1eecd3d7": "Demandes d’accès à T3 Connect",
   "af82430ae1f4707a": "Afficher une notification lorsqu’une machine demande à rejoindre T3 Connect. Fermer la notification ou refuser la demande suspend les notifications pendant 24 heures.",
   "01a419e11bbdf6df": "Ajouter une machine",
-  "db97f5806fa2df30": "Nom déclaré"
+  "db97f5806fa2df30": "Nom déclaré",
+  "7392c0b1eae05da5": "Ce schéma ne peut jamais être autorisé.",
+  "ac472532e1b7f572": "Ce schéma exige une règle exacte : un hôte et un chemin sans caractères génériques.",
+  "5457983ab571fb07": "Utilisez le format myapp://hôte/chemin/*",
+  "c8dd354ae9c03363": "Les liens du chat qui commencent par le schéma d'une autre app, comme myapp://open/thing, ne font rien tant qu'une règle ne les autorise pas. * correspond à n'importe quel texte. Ajoutez ?* ou #* pour autoriser aussi une requête ou un fragment. T3 Code demande confirmation avant l'ouverture du premier lien d'une règle à chaque démarrage.",
+  "15b7be5f90da121a": "Supprimer toutes les règles de liens personnalisés",
+  "aff55f5e374a783b": ["Supprimer la règle ", ["_gt_1"]],
+  "97769cd6b3bd421f": "Nouvelle règle de lien personnalisé",
+  "a8d3c4ad89ab2202": "Règles de liens personnalisés",
+  "7bed88a5a0d3b140": "lien profond schéma url app ouvrir autoriser protocole liste d'autorisation myapp"
 }

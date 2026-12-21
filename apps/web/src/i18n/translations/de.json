@@ -12983,5 +12983,14 @@
   "c92bbabf1eecd3d7": "Beitrittsanfragen für T3 Connect",
   "af82430ae1f4707a": "Benachrichtigen, wenn eine Maschine beitreten möchte. Wenn du die Benachrichtigung schließt oder die Anfrage ablehnst, erhältst du 24 Stunden lang keine neuen Benachrichtigungen.",
   "01a419e11bbdf6df": "Maschine hinzufügen",
-  "db97f5806fa2df30": "Gemeldeter Name"
+  "db97f5806fa2df30": "Gemeldeter Name",
+  "7392c0b1eae05da5": "Dieses Schema kann nie erlaubt werden.",
+  "ac472532e1b7f572": "Dieses Schema braucht eine exakte Regel: Host und Pfad ohne Platzhalter.",
+  "5457983ab571fb07": "Verwende die Form myapp://host/pfad/*",
+  "c8dd354ae9c03363": "Links im Chat, die mit dem Schema einer anderen App beginnen, etwa myapp://open/thing, bewirken nichts, solange keine Regel sie erlaubt. * steht für beliebigen Text. Mit ?* oder #* erlaubst du auch Query oder Fragment. T3 Code fragt nach, bevor der erste Link einer Regel nach jedem Start geöffnet wird.",
+  "15b7be5f90da121a": "Alle benutzerdefinierten Link-Regeln entfernen",
+  "aff55f5e374a783b": ["Regel ", ["_gt_1"], " entfernen"],
+  "97769cd6b3bd421f": "Neue benutzerdefinierte Link-Regel",
+  "a8d3c4ad89ab2202": "Benutzerdefinierte Link-Regeln",
+  "7bed88a5a0d3b140": "Deep Link URL-Schema App öffnen erlauben Protokoll Allowlist myapp"
 }

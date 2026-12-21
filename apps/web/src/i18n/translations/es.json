@@ -12734,5 +12734,14 @@
   "c92bbabf1eecd3d7": "Solicitudes de acceso a T3 Connect",
   "af82430ae1f4707a": "Recibe una notificación cuando una máquina solicite unirse. Si descartas la notificación o rechazas la solicitud, se silenciarán las notificaciones durante 24 horas.",
   "01a419e11bbdf6df": "Añadir máquina",
-  "db97f5806fa2df30": "Nombre declarado"
+  "db97f5806fa2df30": "Nombre declarado",
+  "7392c0b1eae05da5": "Este esquema nunca se puede permitir.",
+  "ac472532e1b7f572": "Este esquema necesita una regla exacta: host y ruta sin comodines.",
+  "5457983ab571fb07": "Usa el formato myapp://host/ruta/*",
+  "c8dd354ae9c03363": "Los enlaces del chat que empiezan con el esquema de otra app, como myapp://open/thing, no hacen nada a menos que una regla los permita. * coincide con cualquier texto. Añade ?* o #* para permitir también consulta o fragmento. T3 Code pregunta antes de abrir el primer enlace de una regla cada vez que se inicia.",
+  "15b7be5f90da121a": "Quitar todas las reglas de enlaces personalizados",
+  "aff55f5e374a783b": ["Quitar la regla ", ["_gt_1"]],
+  "97769cd6b3bd421f": "Nueva regla de enlace personalizado",
+  "a8d3c4ad89ab2202": "Reglas de enlaces personalizados",
+  "7bed88a5a0d3b140": "enlace profundo esquema url app abrir permitir protocolo lista de permitidos myapp"
 }
