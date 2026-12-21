@@ -1,4 +1,5 @@
 import {
+  pullRequestControlsProjectInput,
   pullRequestListKey,
   sortByUpdatedAtDesc,
   type PullRequestListControls,
@@ -9,7 +10,6 @@ import {
   parsePullRequestQuery,
 } from "@t3tools/client-runtime/pull-request-query";
 import {
-  ProjectId,
   type EnvironmentId,
   type PullRequestDiffStat,
   type PullRequestListEntry,
@@ -196,6 +196,8 @@ export function shownPullRequestListPages(
 export function pullRequestListInput(
   controls: PullRequestListControls,
   query: string,
+  /** The server this request goes to, which decides the selected projects it carries. */
+  environmentId = "",
 ): PullRequestListInput {
   const parsed = parsePullRequestQuery(query);
   return {
@@ -203,7 +205,7 @@ export function pullRequestListInput(
     involvement: controls.involvement,
     filters: boundPullRequestFilters(combinePullRequestFilters(controls.filters, parsed.filters)),
     limit: PR_LIST_PAGE_SIZE,
-    ...(controls.projectId ? { projectId: ProjectId.make(controls.projectId) } : {}),
+    ...pullRequestControlsProjectInput(controls, environmentId),
     ...(parsed.text ? { query: parsed.text } : {}),
   };
 }
