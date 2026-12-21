@@ -1988,6 +1988,7 @@ export interface AcpPromptSteerBoundary {
     readonly hasPendingSteers: boolean;
     readonly hasCompletedPreSteerReply: boolean;
     readonly isKnownToolCall: boolean;
+    /** Work that can wake the agent later. Includes any running command, also one it still awaits. */
     readonly hasBackgroundWork: boolean;
   }) =>
     | "mark_reply_complete"
@@ -4328,6 +4329,8 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           }
         });
 
+        // Wider than `hasDeferredBackgroundWork`: work the turn does not wait for can still wake the
+        // agent. An agent request on an open prompt is part of that prompt, so it does not count.
         const hasSteerBackgroundWork = Effect.fnUntraced(function* (
           context: ActiveAcpTurn,
           options?: { readonly excludeCurrentAgentRequest?: boolean },
