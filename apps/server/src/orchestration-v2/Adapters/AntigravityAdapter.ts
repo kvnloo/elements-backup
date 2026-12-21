@@ -37,6 +37,7 @@ import {
 import {
   ANTIGRAVITY_SUBAGENT_BATCH_TITLE,
   antigravitySubagentLaunches,
+  createAntigravityNativeCompactionReader,
   describeAntigravitySubagentLaunches,
   readAntigravityChildrenAtWork,
   readAntigravityDetachedChildrenAtWork,
@@ -554,6 +555,8 @@ export function makeAntigravityAcpAdapterFlavor(
             }),
           executedModel: (sessionId: string) =>
             readAntigravityExecutedModel({ profileDirectory, sessionId }),
+          createNativeCompactionReader: (sessionId: string) =>
+            createAntigravityNativeCompactionReader({ profileDirectory, sessionId }),
         }),
   };
 }
