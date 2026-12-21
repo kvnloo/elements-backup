@@ -34,6 +34,8 @@ export function preferences(settings: ServerSettings) {
     defaultThreadEnvMode,
     newWorktreesStartFromOrigin,
     enableProviderUpdateChecks,
+    sidebarAutoSettleOnMerge,
+    sidebarAutoSettlePinnedOnMerge,
     backgroundActivity,
     sourceControlWritingStyle,
   } = settings;
@@ -43,6 +45,8 @@ export function preferences(settings: ServerSettings) {
     defaultThreadEnvMode,
     newWorktreesStartFromOrigin,
     enableProviderUpdateChecks,
+    sidebarAutoSettleOnMerge,
+    sidebarAutoSettlePinnedOnMerge,
     backgroundActivity: { profile: backgroundActivity.profile },
     sourceControlWritingStyle: {
       ...sourceControlWritingStyle,
