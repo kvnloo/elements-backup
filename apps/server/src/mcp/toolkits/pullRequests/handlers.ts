@@ -23,6 +23,8 @@ import {
   TrimmedNonEmptyString,
 } from "@t3tools/contracts";
 import { PullRequestProviderError } from "@t3tools/source-control-core/server/PullRequestProvider";
+import { removeAgentCredits } from "@t3tools/source-control-core/server/mergeMessage";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as Cause from "effect/Cause";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
@@ -465,8 +467,8 @@ const make = Effect.gen(function* () {
   const projects = yield* ProjectService.ProjectService;
   const random = yield* SecureRandom.SecureRandom;
   // The administrator's limit, fixed for the server's life as it is where turns start.
-  const maxRuntimeMode = (yield* ServerSettings.ServerSettingsService).managedPolicy?.limits
-    ?.maxRuntimeMode;
+  const serverSettings = yield* ServerSettings.ServerSettingsService;
+  const maxRuntimeMode = serverSettings.managedPolicy?.limits?.maxRuntimeMode;
 
   const commandId = (tag: string, threadId: ThreadId) =>
     random.uuidV4().pipe(
@@ -1681,13 +1683,27 @@ const make = Effect.gen(function* () {
           input.stack === true && !(yield* pullRequests.mergeLandsStack(ref))
             ? yield* stackMergeScope(ref, input)
             : {};
+        // The setting covers what an agent writes; only a person's own edit may keep a credit.
+        const { commitMessage } = input;
+        const removesCredits =
+          commitMessage !== undefined &&
+          resolveProjectSettings(
+            yield* serverSettings.getSettings.pipe(Effect.mapError(forgeFailure)),
+            ref.projectId,
+          ).settings.removeAgentCreditsOnMerge;
         yield* pullRequests
           .runAction({
             ...ref,
             action: input.auto === true ? "enable-auto-merge" : "merge",
             expectedHeadSha: input.expectedHeadSha,
             ...(input.method === undefined ? {} : { mergeMethod: input.method }),
-            ...(input.commitMessage === undefined ? {} : { commitMessage: input.commitMessage }),
+            ...(commitMessage === undefined
+              ? {}
+              : {
+                  commitMessage: removesCredits
+                    ? { ...commitMessage, body: removeAgentCredits(commitMessage.body) }
+                    : commitMessage,
+                }),
             ...stack,
           })
           .pipe(Effect.mapError(forgeFailure));

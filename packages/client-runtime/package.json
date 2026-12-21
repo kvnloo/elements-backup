@@ -844,6 +844,10 @@
       "types": "./src/pullRequestActions.ts",
       "default": "./src/pullRequestActions.ts"
     },
+    "./pull-request-merge-message": {
+      "types": "./src/pullRequestMergeMessage.ts",
+      "default": "./src/pullRequestMergeMessage.ts"
+    },
     "./pull-request-editing": {
       "types": "./src/pullRequestEditing.ts",
       "default": "./src/pullRequestEditing.ts"
