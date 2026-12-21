@@ -1816,10 +1816,9 @@ const CHAT_MARKDOWN_COMPONENTS = {
             }
             if (event.defaultPrevented) return;
             if (isCustomSchemeLink) {
-              // Only a click reaches here, and the desktop shell checks the rules again.
               event.preventDefault();
               event.stopPropagation();
-              void openExternalLink(href);
+              if (event.isTrusted) void openExternalLink(href);
               return;
             }
             if (
