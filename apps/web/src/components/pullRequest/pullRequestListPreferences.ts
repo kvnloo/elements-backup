@@ -1,8 +1,11 @@
 import * as Schema from "effect/Schema";
+import {
+  normalizePullRequestProjectScopes,
+  PullRequestProjectScopes,
+} from "@t3tools/client-runtime/pull-request-project-scopes";
 
 import {
   EnvironmentId,
-  PULL_REQUEST_LIST_PROJECT_LIMIT,
   ProjectId,
   PullRequestInvolvement,
   PullRequestListFilters,
@@ -20,16 +23,14 @@ export const PullRequestListSort = Schema.Literals([
 ]);
 export type PullRequestListSort = typeof PullRequestListSort.Type;
 
-export const PullRequestProjectScopes = Schema.Array(
-  Schema.Struct({ environmentId: EnvironmentId, projectId: ProjectId }),
-).check(Schema.isMaxLength(PULL_REQUEST_LIST_PROJECT_LIMIT));
+export { PullRequestProjectScopes };
 
 export interface PullRequestListPreferences {
   readonly involvement: PullRequestInvolvement;
   readonly state: PullRequestListState;
   readonly environmentId?: EnvironmentId | undefined;
   readonly projectId?: ProjectId | undefined;
-  readonly projectScopes?: typeof PullRequestProjectScopes.Type | undefined;
+  readonly projectScopes?: PullRequestProjectScopes | undefined;
   readonly host?: string | undefined;
   readonly q?: string | undefined;
   readonly draft?: "only" | "hide" | undefined;
@@ -100,12 +101,7 @@ export function pullRequestListPreferences(
     state: search.state,
     ...(search.environmentId ? { environmentId: search.environmentId } : {}),
     ...(search.projectScopes?.length
-      ? {
-          projectScopes: search.projectScopes.map(({ environmentId, projectId }) => ({
-            environmentId,
-            projectId,
-          })),
-        }
+      ? { projectScopes: normalizePullRequestProjectScopes(search.projectScopes) }
       : search.projectId
         ? { projectId: search.projectId }
         : {}),

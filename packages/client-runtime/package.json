@@ -744,6 +744,10 @@
       "types": "./src/pullRequestProjectFilter.ts",
       "default": "./src/pullRequestProjectFilter.ts"
     },
+    "./pull-request-project-scopes": {
+      "types": "./src/pullRequestProjectScopes.ts",
+      "default": "./src/pullRequestProjectScopes.ts"
+    },
     "./thread-pull-request-compatibility": {
       "types": "./src/threadPullRequestCompatibility.ts",
       "default": "./src/threadPullRequestCompatibility.ts"
