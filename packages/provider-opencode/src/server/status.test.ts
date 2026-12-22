@@ -928,7 +928,7 @@ it("exposes primary and all agents, but not subagent-only agents, as a model opt
   );
 });
 
-it("does not default to a non-build agent when build is absent", () => {
+it("falls back to the first agent when build is absent", () => {
   const catalog: ReadonlyArray<OpenCode2Model> = [
     { providerID: "openai", id: "gpt-5.5", name: "GPT 5.5", variants: [] },
   ];
@@ -941,6 +941,6 @@ it("does not default to a non-build agent when build is absent", () => {
   );
   NodeAssert.equal(
     agentDescriptor?.type === "select" ? agentDescriptor.currentValue : undefined,
-    undefined,
+    "plan",
   );
 });
