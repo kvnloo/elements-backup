@@ -284,6 +284,7 @@ childProcess.spawnSync = (command, args, options) => command.endsWith('adb.exe')
         ["package.json", "{}"],
         ["node_modules/semver", undefined],
         ["bin/npm-cli.js", "throw Error('fixture damaged CLI');"],
+        ["bin/npm-cli.js", ""],
       ] as const) {
         await writeNpmPackage(NodePath.dirname(node), "10.0.0", ">=22");
         const target = NodePath.resolve(NodePath.dirname(npm), "..", file);

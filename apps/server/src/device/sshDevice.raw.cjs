@@ -20,6 +20,13 @@ const runNpm = (args, options) => {
   const directories = [path.dirname(process.execPath), ...inheritedPath.split(path.delimiter)];
   const failures = [];
   let npmLaunchFailed = false;
+  // The SSH probe has 45 seconds. One broken CLI can run under both its sibling Node and ours.
+  const deadline = performance.now() + 30000;
+  const checkVersion = (node, args, options) => {
+    const timeout = Math.min(10000, Math.ceil(deadline - performance.now()));
+    if (timeout <= 0) throw Error("npm probe failed.\nSearch timed out. " + failures.join("; "));
+    return run(node, args, { ...options, timeout });
+  };
   const searchPaths = new Set(directories.filter(Boolean).map((dir) => dir.replace(/^"|"$/g, "")));
   for (const directory of searchPaths) {
     const npmRoot = path.join(directory, "node_modules", "npm");
@@ -37,7 +44,8 @@ const runNpm = (args, options) => {
     const sibling = path.join(directory, "node.exe");
     const nodes = [...new Set([...(fs.existsSync(sibling) ? [sibling] : []), process.execPath])];
     for (const node of nodes) {
-      const version = node === process.execPath ? null : run(node, ["-p", "process.versions.node"]);
+      const version =
+        node === process.execPath ? null : checkVersion(node, ["-p", "process.versions.node"]);
       if (version && (version.error || version.status !== 0)) {
         failures.push("Node at " + node + ": " + commandFailure(version));
         continue;
@@ -62,10 +70,12 @@ const runNpm = (args, options) => {
         ...options,
         env: { ...env, PATH: path.dirname(node) + path.delimiter + inheritedPath },
       };
-      const probe = run(node, [entry, "--version"], pairedOptions);
-      if (probe.error || probe.status !== 0) {
+      const probe = checkVersion(node, [entry, "--version"], pairedOptions);
+      const launched = !probe.error && probe.status === 0;
+      if (!launched || !semver.valid(probe.stdout.trim())) {
         npmLaunchFailed = true;
-        failures.push("npm at " + entry + ": npm probe failed: " + commandFailure(probe));
+        const reason = launched ? "no valid version in output" : commandFailure(probe);
+        failures.push("npm at " + entry + ": npm probe failed: " + reason);
         continue;
       }
       return args.length === 1 && args[0] === "--version"
