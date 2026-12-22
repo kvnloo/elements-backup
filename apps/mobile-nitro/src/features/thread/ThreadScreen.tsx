@@ -11,6 +11,7 @@ import {
 } from "@t3tools/client-runtime/state/peerLinks";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { restingPhoneComposerSideInset } from "@t3tools/client-runtime/mobile-composer-insets";
 import { iosThreadMenuTitle } from "@t3tools/client-runtime/mobile-thread-title";
 import { resolveProjectDisplayTitle } from "@t3tools/client-runtime/state/project-grouping";
 import { scratchProjectDefaultLabel } from "@t3tools/client-runtime/state/scratch-project-title";
@@ -1303,6 +1304,18 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
     ],
   );
 
+  const providerSubagentSideInset = restingPhoneComposerSideInset(
+    {
+      isIOS: Platform.OS === "ios",
+      isPhone: posture === "phone",
+      usesLargeControls: false,
+      bottomSafeArea: bottomInset,
+      leftSafeArea: contentSides.left,
+      rightSafeArea: contentSides.right,
+    },
+    31,
+  );
+
   return (
     <ThreadInspectorPreviewContext.Provider
       value={canUseInspectorColumn ? openInspectorPreview : null}
@@ -1400,8 +1413,8 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
           <View
             layout={{
               position: "absolute",
-              left: contentSides.left + 12,
-              right: contentSides.right + 12,
+              left: contentSides.left + providerSubagentSideInset,
+              right: contentSides.right + providerSubagentSideInset,
               bottom: bottomInset + 8,
               gap: 6,
             }}
