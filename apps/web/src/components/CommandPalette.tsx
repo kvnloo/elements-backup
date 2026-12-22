@@ -164,7 +164,10 @@ import {
   waitForProject,
 } from "../state/entities";
 import { visibleLinkedThreads } from "@t3tools/client-runtime/state/threads";
-import { filterSearchableThreads } from "@t3tools/client-runtime/state/thread-search";
+import {
+  DEFAULT_COMMAND_PALETTE_SEARCH_SCOPE,
+  filterSearchableThreads,
+} from "@t3tools/client-runtime/state/thread-search";
 import {
   resolveThreadActionProjectRef,
   startNewThreadFromContext,
@@ -220,7 +223,6 @@ import {
   browseInputEndPaddingClass,
   buildBrowseGroups,
   buildRootGroups,
-  DEFAULT_COMMAND_PALETTE_SEARCH_SCOPE,
   buildLinkedThreadActionItems,
   buildCommandPaletteRows,
   enumerateCommandPaletteItems,

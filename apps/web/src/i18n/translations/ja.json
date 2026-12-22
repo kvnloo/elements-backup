@@ -12826,10 +12826,10 @@
   "af82430ae1f4707a": "マシンから参加リクエストが届いたときに通知します。通知を閉じるかリクエストを拒否すると、24 時間は新しい通知が表示されません。",
   "01a419e11bbdf6df": "マシンを追加",
   "db97f5806fa2df30": "自己申告の名前",
-  "84173d68900b5a55": "Messages",
-  "8e4718c779c60cce": "Settled",
-  "f3eeac6409237001": ["Filter by project: ", ["projects"]],
-  "675ace56292fd9f2": "Filter by project",
-  "addb4a09bd1feb56": "Show results",
-  "b4c25913cfafaa5e": "Include threads"
+  "84173d68900b5a55": "メッセージ",
+  "8e4718c779c60cce": "対応済み",
+  "f3eeac6409237001": ["プロジェクトで絞り込む：", ["projects"]],
+  "675ace56292fd9f2": "プロジェクトで絞り込む",
+  "addb4a09bd1feb56": "検索結果を表示",
+  "b4c25913cfafaa5e": "スレッドを含める"
 }
