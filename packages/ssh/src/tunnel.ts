@@ -185,8 +185,7 @@ interface SshAuthOperationInput<T> {
 }
 
 interface SshAuthAttemptInput<T> extends SshAuthOperationInput<T> {
-  readonly promptCount: number;
-  readonly authSecret: string | null;
+  readonly retried: boolean;
 }
 
 export interface SshEnvironmentManagerShape {
@@ -1540,6 +1539,7 @@ export const launchOrReuseRemoteServer = Effect.fn("ssh/tunnel.launchOrReuseRemo
       ...(input?.authSecret === undefined ? {} : { authSecret: input.authSecret }),
       ...(input?.batchMode === undefined ? {} : { batchMode: input.batchMode }),
       ...(input?.interactiveAuth === undefined ? {} : { interactiveAuth: input.interactiveAuth }),
+      ...(input?.liveAskpass === undefined ? {} : { liveAskpass: input.liveAskpass }),
     });
     if (!getLastNonEmptyOutputLine(result.stdout)) {
       return yield* new SshLaunchError({
@@ -1600,6 +1600,7 @@ export const issueRemotePairingToken = Effect.fn("ssh/tunnel.issueRemotePairingT
     ...(input?.authSecret === undefined ? {} : { authSecret: input.authSecret }),
     ...(input?.batchMode === undefined ? {} : { batchMode: input.batchMode }),
     ...(input?.interactiveAuth === undefined ? {} : { interactiveAuth: input.interactiveAuth }),
+    ...(input?.liveAskpass === undefined ? {} : { liveAskpass: input.liveAskpass }),
   });
   if (!getLastNonEmptyOutputLine(result.stdout)) {
     return yield* new SshPairingError({
@@ -1652,6 +1653,7 @@ const stopRemoteServer = Effect.fn("ssh/tunnel.stopRemoteServer")(function* (
     ...(input?.authSecret === undefined ? {} : { authSecret: input.authSecret }),
     ...(input?.batchMode === undefined ? {} : { batchMode: input.batchMode }),
     ...(input?.interactiveAuth === undefined ? {} : { interactiveAuth: input.interactiveAuth }),
+    ...(input?.liveAskpass === undefined ? {} : { liveAskpass: input.liveAskpass }),
   });
   yield* Effect.logInfo("ssh.remoteServer.stop.succeeded", {
     ...sshTargetLogFields(target),
@@ -1674,6 +1676,7 @@ const readRemoteServerLogTail = Effect.fn("ssh/tunnel.readRemoteServerLogTail")(
     ...(input?.authSecret === undefined ? {} : { authSecret: input.authSecret }),
     ...(input?.batchMode === undefined ? {} : { batchMode: input.batchMode }),
     ...(input?.interactiveAuth === undefined ? {} : { interactiveAuth: input.interactiveAuth }),
+    ...(input?.liveAskpass === undefined ? {} : { liveAskpass: input.liveAskpass }),
   });
   return result.stdout.trim();
 });
@@ -1801,6 +1804,7 @@ const startSshTunnel = Effect.fn("ssh/tunnel.startSshTunnel")(function* (input: 
 }): Effect.fn.Return<
   SshTunnelEntry,
   SshCommandError | SshInvalidTargetError | SshReadinessError,
+  | Scope.Scope
   | ChildProcessSpawner.ChildProcessSpawner
   | Digest.Digest
   | FileSystem.FileSystem
@@ -1809,14 +1813,35 @@ const startSshTunnel = Effect.fn("ssh/tunnel.startSshTunnel")(function* (input: 
   | NetService.NetService
 > {
   const hostSpec = yield* buildSshHostSpecEffect(input.resolvedTarget);
-  const childEnvironment = yield* SshAuth.buildSshChildEnvironment({
-    ...(input.authOptions.authSecret === undefined
-      ? {}
-      : { authSecret: input.authOptions.authSecret }),
-    ...(input.authOptions.interactiveAuth === undefined
-      ? {}
-      : { interactiveAuth: input.authOptions.interactiveAuth }),
-  }).pipe(
+  const { controlPath, scope } = input;
+  const liveAskpassSession =
+    controlPath !== null || input.authOptions.liveAskpass === undefined
+      ? null
+      : yield* SshAuth.acquireLiveSshAskpass(input.authOptions.liveAskpass).pipe(
+          Effect.mapError(
+            (cause) =>
+              new SshCommandError({
+                command: ["ssh"],
+                exitCode: null,
+                stderr: "",
+                message: "Failed to prepare SSH authentication helpers.",
+                cause,
+              }),
+          ),
+        );
+  const childEnvironment = yield* SshAuth.buildSshChildEnvironment(
+    controlPath !== null
+      ? { interactiveAuth: false }
+      : {
+          ...(input.authOptions.authSecret === undefined
+            ? {}
+            : { authSecret: input.authOptions.authSecret }),
+          ...(input.authOptions.interactiveAuth === undefined
+            ? {}
+            : { interactiveAuth: input.authOptions.interactiveAuth }),
+          ...(liveAskpassSession === null ? {} : { liveAskpassEnv: liveAskpassSession.env }),
+        },
+  ).pipe(
     Effect.mapError(
       (cause) =>
         new SshCommandError({
@@ -1852,7 +1877,6 @@ const startSshTunnel = Effect.fn("ssh/tunnel.startSshTunnel")(function* (input: 
     "--",
     hostSpec,
   ];
-  const { controlPath, scope } = input;
   // The master's own GatewayPorts would otherwise decide the bind address.
   const controlMasterForward = `127.0.0.1:${input.localPort}:${remoteForwardTarget}`;
   const { args, stdin } =
@@ -2035,7 +2059,10 @@ const startSshTunnel = Effect.fn("ssh/tunnel.startSshTunnel")(function* (input: 
           net.canListenOnHost(input.localPort, "127.0.0.1"),
         );
         const remoteLogTailExit = yield* Effect.exit(
-          readRemoteServerLogTail(input.resolvedTarget, input.authOptions),
+          readRemoteServerLogTail(input.resolvedTarget, {
+            batchMode: "yes",
+            interactiveAuth: false,
+          }),
         );
         const processRunning = Exit.isSuccess(processRunningExit) ? processRunningExit.value : null;
         const localPortAvailable = Exit.isSuccess(localPortAvailableExit)
@@ -2077,7 +2104,7 @@ const startSshTunnel = Effect.fn("ssh/tunnel.startSshTunnel")(function* (input: 
     ),
   );
   return tunnelEntry;
-});
+}, Effect.scoped);
 
 const makeSshEnvironmentManager = Effect.fn("ssh/tunnel.SshEnvironmentManager.make")(function* (
   options: SshEnvironmentManagerOptions = {},
@@ -2088,7 +2115,15 @@ const makeSshEnvironmentManager = Effect.fn("ssh/tunnel.SshEnvironmentManager.ma
   const tunnelClaims = new Map<string, SshTunnelEntry>();
   const pendingClaims = new Map<SshTunnelEntry, { claims: Set<string>; retained: boolean }>();
   const targetLocks = yield* KeyedLock.make<string>();
-  const authSecrets = new Map<string, string>();
+  const authSecrets = new Map<string, Map<string, string>>();
+  const getTargetAuthCache = (key: string): Map<string, string> => {
+    let cache = authSecrets.get(key);
+    if (cache === undefined) {
+      cache = new Map<string, string>();
+      authSecrets.set(key, cache);
+    }
+    return cache;
+  };
   const resolveLauncherId = options.resolveLauncherId ?? Effect.succeed(null);
 
   // Keep one lock per target so reconnect cannot reuse a server while stop is pending.
@@ -2162,109 +2197,80 @@ const makeSshEnvironmentManager = Effect.fn("ssh/tunnel.SshEnvironmentManager.ma
     for (const entry of tunnels.values()) unverifiedTunnels.add(entry);
   });
 
-  const promptForPassword = Effect.fn("ssh/tunnel.promptForPassword")(function* (
-    target: DesktopSshEnvironmentTarget,
-    attempt: number,
-  ): Effect.fn.Return<
-    string,
-    SshInvalidTargetError | SshPasswordPromptError,
-    SshAuth.SshPasswordPrompt
-  > {
-    const promptService = yield* SshAuth.SshPasswordPrompt;
-    const hostSpec = yield* buildSshHostSpecEffect(target);
-    if (!promptService.isAvailable) {
-      yield* Effect.logWarning("ssh.auth.passwordPrompt.unavailable", {
-        ...sshTargetLogFields(target),
-        attempt,
-      });
-      return yield* new SshPasswordPromptError({
-        message: `SSH authentication failed for ${hostSpec}.`,
-      });
-    }
-
-    yield* Effect.logInfo("ssh.auth.passwordPrompt.request", {
-      ...sshTargetLogFields(target),
-      attempt,
-    });
-    const password = yield* promptService.request({
-      attempt,
-      destination: target.alias.trim() || target.hostname.trim(),
-      username: target.username,
-      prompt: `Enter the SSH password or verification code for ${hostSpec}.`,
-    });
-    if (password === null) {
-      yield* Effect.logWarning("ssh.auth.passwordPrompt.cancelled", {
-        ...sshTargetLogFields(target),
-        attempt,
-      });
-      return yield* new SshPasswordPromptError({
-        message: `SSH authentication cancelled for ${hostSpec}.`,
-      });
-    }
-    yield* Effect.logInfo("ssh.auth.passwordPrompt.received", {
-      ...sshTargetLogFields(target),
-      attempt,
-    });
-    return password;
-  });
-
-  const handleSshAuthFailure = Effect.fn("ssh/tunnel.runWithSshAuthAttempt.handleFailure")(
-    function* <T>(
-      input: SshAuthAttemptInput<T> & {
-        readonly error: SshEnvironmentEffectError;
-      },
-    ): Effect.fn.Return<T, SshEnvironmentEffectError, SshEnvironmentEffectContext> {
-      if (!SshAuth.isSshAuthFailure(input.error)) {
-        return yield* input.error;
-      }
-
-      yield* Effect.logWarning("ssh.auth.failed", {
-        ...sshTargetLogFields(input.target),
-        key: input.key,
-        promptCount: input.promptCount,
-        cause: input.error,
-      });
-      const promptService = yield* SshAuth.SshPasswordPrompt;
-      if (!promptService.isAvailable) {
-        return yield* input.error;
-      }
-      if (input.authSecret !== null) {
-        authSecrets.delete(input.key);
-      }
-      if (input.promptCount >= 2 || SshAuth.isSshAgentSigningFailure(input.error)) {
-        return yield* input.error;
-      }
-
-      const nextPromptCount = input.promptCount + 1;
-      const nextAuthSecret = yield* promptForPassword(input.target, nextPromptCount);
-      authSecrets.set(input.key, nextAuthSecret);
-      return yield* runWithSshAuthAttempt({
-        ...input,
-        promptCount: nextPromptCount,
-        authSecret: nextAuthSecret,
-      });
-    },
-  );
-
   const runWithSshAuthAttempt = Effect.fn("ssh/tunnel.runWithSshAuthAttempt")(function* <T>(
     input: SshAuthAttemptInput<T>,
   ): Effect.fn.Return<T, SshEnvironmentEffectError, SshEnvironmentEffectContext> {
     const promptService = yield* SshAuth.SshPasswordPrompt;
-    const authOptions =
-      input.authSecret === null
-        ? {
-            batchMode: promptService.isAvailable ? ("yes" as const) : ("no" as const),
-            interactiveAuth: !promptService.isAvailable,
-          }
-        : {
-            authSecret: input.authSecret,
-            batchMode: "no" as const,
-            interactiveAuth: true,
-          };
+    if (!promptService.isAvailable) {
+      return yield* input.operation({
+        batchMode: "no",
+        interactiveAuth: true,
+      });
+    }
 
-    return yield* input
-      .operation(authOptions)
-      .pipe(Effect.catch((error) => handleSshAuthFailure({ ...input, error })));
+    const targetCache = getTargetAuthCache(input.key);
+    const destination = input.target.alias.trim() || input.target.hostname.trim();
+    const sessions: Array<SshAuth.LiveSshAskpassSession> = [];
+    const authOptions: SshAuth.SshAuthOptions = {
+      batchMode: "no",
+      interactiveAuth: true,
+      liveAskpass: {
+        destination,
+        username: input.target.username,
+        cache: targetCache,
+        promptService,
+        onSession: (session) => {
+          sessions.push(session);
+        },
+      },
+    };
+
+    return yield* input.operation(authOptions).pipe(
+      Effect.catch(
+        Effect.fnUntraced(function* (error) {
+          const cancellationError = sessions
+            .map((session) => session.getCancellationError())
+            .find((entry): entry is SshPasswordPromptError => entry !== null);
+          if (cancellationError !== undefined) {
+            return yield* cancellationError;
+          }
+          if (!SshAuth.isSshAuthFailure(error)) {
+            return yield* error;
+          }
+
+          const servedCacheKeys = new Set<string>();
+          for (const session of sessions) {
+            for (const cacheKey of session.servedCacheKeys) {
+              servedCacheKeys.add(cacheKey);
+            }
+          }
+
+          yield* Effect.logWarning("ssh.auth.failed", {
+            ...sshTargetLogFields(input.target),
+            key: input.key,
+            retried: input.retried,
+            servedCacheKeyCount: servedCacheKeys.size,
+            cause: error,
+          });
+
+          if (
+            !input.retried &&
+            servedCacheKeys.size > 0 &&
+            !SshAuth.isSshAgentSigningFailure(error)
+          ) {
+            for (const cacheKey of servedCacheKeys) {
+              targetCache.delete(cacheKey);
+            }
+            return yield* runWithSshAuthAttempt({
+              ...input,
+              retried: true,
+            });
+          }
+
+          return yield* error;
+        }),
+      ),
+    );
   });
 
   const runWithSshAuth = Effect.fn("ssh/tunnel.runWithSshAuth")(function* <T>(
@@ -2272,8 +2278,7 @@ const makeSshEnvironmentManager = Effect.fn("ssh/tunnel.SshEnvironmentManager.ma
   ): Effect.fn.Return<T, SshEnvironmentEffectError, SshEnvironmentEffectContext> {
     return yield* runWithSshAuthAttempt({
       ...input,
-      promptCount: 0,
-      authSecret: authSecrets.get(input.key) ?? null,
+      retried: false,
     });
   });
 
@@ -2315,6 +2320,20 @@ const makeSshEnvironmentManager = Effect.fn("ssh/tunnel.SshEnvironmentManager.ma
       key: input.key,
       target: input.resolvedTarget,
       operation: (authOptions) => {
+        const directSessions: Array<SshAuth.LiveSshAskpassSession> = [];
+        const directAuthOptions: SshAuth.SshAuthOptions =
+          authOptions.liveAskpass === undefined
+            ? authOptions
+            : {
+                ...authOptions,
+                liveAskpass: {
+                  ...authOptions.liveAskpass,
+                  onSession: (session) => {
+                    authOptions.liveAskpass?.onSession?.(session);
+                    directSessions.push(session);
+                  },
+                },
+              };
         const start = (controlPath: string | null) =>
           startSshTunnel({
             key: input.key,
@@ -2324,20 +2343,24 @@ const makeSshEnvironmentManager = Effect.fn("ssh/tunnel.SshEnvironmentManager.ma
             localPort,
             httpBaseUrl,
             wsBaseUrl,
-            authOptions,
+            authOptions: controlPath === null ? directAuthOptions : authOptions,
             controlPath,
             remoteServerKind: remoteLaunch.remoteServerKind,
             scope: entryScope,
           });
         // A fresh login cannot answer a second factor such as Duo, but the user's signed-in
-        // ControlMaster already has. Without one, the auth failure goes on to the password prompt.
+        // ControlMaster already has. Without one, the auth failure propagates to runWithSshAuth.
         return start(null).pipe(
-          Effect.catchIf(SshAuth.isSshAuthFailure, (error) =>
-            findLiveControlPath(input.resolvedTarget).pipe(
-              Effect.flatMap((controlPath) =>
-                controlPath === null ? Effect.fail(error) : start(controlPath),
+          Effect.catchIf(
+            (error) =>
+              SshAuth.isSshAuthFailure(error) &&
+              !directSessions.some((session) => session.getCancellationError() !== null),
+            (error) =>
+              findLiveControlPath(input.resolvedTarget).pipe(
+                Effect.flatMap((controlPath) =>
+                  controlPath === null ? Effect.fail(error) : start(controlPath),
+                ),
               ),
-            ),
           ),
         );
       },
@@ -2375,19 +2398,25 @@ const makeSshEnvironmentManager = Effect.fn("ssh/tunnel.SshEnvironmentManager.ma
           localPort: tunnelEntry.localPort,
           remotePort: tunnelEntry.remotePort,
         });
-        const authSecret = authSecrets.get(tunnelEntry.key) ?? null;
+        const targetCache = authSecrets.get(tunnelEntry.key);
         const launcherId = yield* resolveLauncherId;
         yield* stopRemoteServer(
           tunnelEntry.target,
-          authSecret === null
+          targetCache !== undefined && targetCache.size > 0
             ? {
-                batchMode: "yes",
-                interactiveAuth: false,
-              }
-            : {
-                authSecret,
                 batchMode: "no",
                 interactiveAuth: true,
+                liveAskpass: {
+                  destination:
+                    tunnelEntry.target.alias.trim() || tunnelEntry.target.hostname.trim(),
+                  username: tunnelEntry.target.username,
+                  cache: targetCache,
+                  promptService: null,
+                },
+              }
+            : {
+                batchMode: "yes",
+                interactiveAuth: false,
               },
           launcherId,
         ).pipe(
