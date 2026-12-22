@@ -18,6 +18,7 @@ import { runStopRequested } from "@t3tools/client-runtime/state/thread-workflows
 import {
   type ChatAttachment,
   type ComposerContextRecord,
+  DEFAULT_PROVIDER_INTERACTION_MODE,
   type EnvironmentId,
   MessageId,
   type ModelSelection,
@@ -186,7 +187,7 @@ export async function resumeThreadRun(ref: ThreadRef, modelSelection: ModelSelec
     resumableRunId: deriveResumableRunId(projection, runtime),
     queueHeld: workflow?.isHeld === true,
     runtimeMode: projection.thread.runtimeMode,
-    interactionMode: projection.thread.interactionMode,
+    interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
     modelSelection,
     messageId: MessageId.make(randomUUID()),
     createdAt: new Date().toISOString(),
