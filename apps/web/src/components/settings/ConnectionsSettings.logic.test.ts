@@ -1,8 +1,10 @@
 import type { DesktopUpdateState } from "@t3tools/contracts";
-import { describe, expect, it } from "vite-plus/test";
+import { buildPairingAppLink } from "@t3tools/shared/remote";
+import { describe, expect, it, vi } from "vite-plus/test";
 import type { ServerClientSessionRecord } from "~/environments/primary";
 import {
   isServerNetworkAccessible,
+  parsePairingUrlFields,
   resolveCurrentOriginPairingUrl,
   resolveLocalVersionStatusLabel,
   selectQrEndpointOption,
@@ -10,6 +12,19 @@ import {
   summarizeAuthorizedClients,
   togglePairingScopeSelection,
 } from "./ConnectionsSettings.logic";
+
+describe("parsePairingUrlFields", () => {
+  it("splits a pasted CLI pairing app link into host and pairing code", () => {
+    vi.stubGlobal("window", { location: { origin: "https://app.t3.codes" } });
+    try {
+      expect(
+        parsePairingUrlFields(buildPairingAppLink("http://127.0.0.1:3773/pair#token=demo")),
+      ).toEqual({ host: "http://127.0.0.1:3773", pairingCode: "demo" });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
 
 describe("togglePairingScopeSelection", () => {
   it.each([
