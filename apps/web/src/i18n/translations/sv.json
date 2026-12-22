@@ -23795,5 +23795,11 @@
   "c92bbabf1eecd3d7": "Förfrågningar om att gå med i T3 Connect",
   "af82430ae1f4707a": "Visa en avisering när en maskin vill ansluta. Om du stänger aviseringen eller avslår förfrågan tystas nya aviseringar i 24 timmar.",
   "01a419e11bbdf6df": "Lägg till maskin",
-  "db97f5806fa2df30": "Rapporterat namn"
+  "db97f5806fa2df30": "Rapporterat namn",
+  "b18e3e588eda37c4": "Godkänd",
+  "d810a89e253fce99": "Granskad",
+  "51da2f08ffbc85a3": "Granskning pågår",
+  "f4c057c16b0b4565": "Granskning misslyckades",
+  "14a2620dadbdad31": "Godkännande återkallat",
+  "ce1b5bbd4fb7b003": "Granskningar"
 }

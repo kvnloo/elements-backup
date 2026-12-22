@@ -14764,5 +14764,11 @@
   "35191466396e93e0": ["+", ["percent"], " % ahora"],
   "eb1790e015a8b351": ["+", ["percent"], " % Se restablece en un momento"],
   "8e371011c030c973": ["+", ["percent"], " % en ", ["duration"]],
-  "69b9a667f6add019": ["Referencia en ", ["source"]]
+  "69b9a667f6add019": ["Referencia en ", ["source"]],
+  "b18e3e588eda37c4": "Aprobado",
+  "aa33f1bf18961089": "Revisión solicitada",
+  "d810a89e253fce99": "Revisado",
+  "51da2f08ffbc85a3": "Revisión en curso",
+  "f4c057c16b0b4565": "Error en la revisión",
+  "14a2620dadbdad31": "Aprobación retirada"
 }

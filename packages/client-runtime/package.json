@@ -860,6 +860,10 @@
       "types": "./src/pullRequestReactions.ts",
       "default": "./src/pullRequestReactions.ts"
     },
+    "./pull-request-review-status": {
+      "types": "./src/pullRequestReviewStatus.ts",
+      "default": "./src/pullRequestReviewStatus.ts"
+    },
     "./pull-request-activity-filter": {
       "types": "./src/pullRequestActivityFilter.ts",
       "default": "./src/pullRequestActivityFilter.ts"

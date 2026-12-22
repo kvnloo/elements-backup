@@ -14521,5 +14521,11 @@
   "35191466396e93e0": ["+", ["percent"], "% now"],
   "eb1790e015a8b351": ["+", ["percent"], "% Resets momentarily"],
   "8e371011c030c973": ["+", ["percent"], "% in ", ["duration"]],
-  "69b9a667f6add019": ["Reference in ", ["source"]]
+  "69b9a667f6add019": ["Reference in ", ["source"]],
+  "b18e3e588eda37c4": "Approved",
+  "aa33f1bf18961089": "Review requested",
+  "d810a89e253fce99": "Reviewed",
+  "51da2f08ffbc85a3": "Review in progress",
+  "f4c057c16b0b4565": "Review failed",
+  "14a2620dadbdad31": "Approval withdrawn"
 }

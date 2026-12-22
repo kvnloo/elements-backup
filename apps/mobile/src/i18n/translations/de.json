@@ -14797,5 +14797,11 @@
   "35191466396e93e0": ["+", ["percent"], " % jetzt"],
   "eb1790e015a8b351": ["+", ["percent"], " % Wird gleich zurückgesetzt"],
   "8e371011c030c973": ["+", ["percent"], " % in ", ["duration"]],
-  "69b9a667f6add019": ["Referenz in ", ["source"]]
+  "69b9a667f6add019": ["Referenz in ", ["source"]],
+  "b18e3e588eda37c4": "Genehmigt",
+  "aa33f1bf18961089": "Review angefordert",
+  "d810a89e253fce99": "Geprüft",
+  "51da2f08ffbc85a3": "Review läuft",
+  "f4c057c16b0b4565": "Review fehlgeschlagen",
+  "14a2620dadbdad31": "Genehmigung zurückgezogen"
 }

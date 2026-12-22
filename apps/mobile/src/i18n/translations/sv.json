@@ -14607,5 +14607,11 @@
   "35191466396e93e0": ["+", ["percent"], " % nu"],
   "eb1790e015a8b351": ["+", ["percent"], " % Återställs strax"],
   "8e371011c030c973": ["+", ["percent"], " % om ", ["duration"]],
-  "69b9a667f6add019": ["Referens i ", ["source"]]
+  "69b9a667f6add019": ["Referens i ", ["source"]],
+  "b18e3e588eda37c4": "Godkänd",
+  "aa33f1bf18961089": "Granskning begärd",
+  "d810a89e253fce99": "Granskad",
+  "51da2f08ffbc85a3": "Granskning pågår",
+  "f4c057c16b0b4565": "Granskning misslyckades",
+  "14a2620dadbdad31": "Godkännande återkallat"
 }

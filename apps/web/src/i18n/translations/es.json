@@ -23962,5 +23962,11 @@
   "c92bbabf1eecd3d7": "Solicitudes de acceso a T3 Connect",
   "af82430ae1f4707a": "Recibe una notificación cuando una máquina solicite unirse. Si descartas la notificación o rechazas la solicitud, se silenciarán las notificaciones durante 24 horas.",
   "01a419e11bbdf6df": "Añadir máquina",
-  "db97f5806fa2df30": "Nombre declarado"
+  "db97f5806fa2df30": "Nombre declarado",
+  "b18e3e588eda37c4": "Aprobado",
+  "d810a89e253fce99": "Revisado",
+  "51da2f08ffbc85a3": "Revisión en curso",
+  "f4c057c16b0b4565": "Error en la revisión",
+  "14a2620dadbdad31": "Aprobación retirada",
+  "ce1b5bbd4fb7b003": "Revisiones"
 }
