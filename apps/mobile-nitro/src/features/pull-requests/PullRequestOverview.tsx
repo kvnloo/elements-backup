@@ -417,9 +417,9 @@ function ReviewersRow(props: {
     <View>
       <CardRow
         title={status?.title ?? summary.title}
-        icon={summary.icon}
-        tint={toneColor(theme, summary.tone)}
-        value={status ? "" : summary.count}
+        icon={status?.changesRequested ? "xmark.circle.fill" : summary.icon}
+        tint={toneColor(theme, status?.changesRequested ? "danger" : summary.tone)}
+        value={status?.title ? "" : summary.count}
         expanded={open}
         onPress={() => toggleExpanded("reviewers")}
       />
@@ -445,7 +445,7 @@ function ReviewersRow(props: {
                     ? "checkmark"
                     : review.reviewState === "CHANGES_REQUESTED"
                       ? "plusminus"
-                      : "label" in review
+                      : review.reviewState === "pending" || review.reviewState === "in-progress"
                         ? "clock"
                         : "bubble.left"
                 }

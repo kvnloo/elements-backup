@@ -405,7 +405,14 @@ export const make = Effect.gen(function* () {
       Effect.all(
         [
           mergeRequestWithStats(input, mergeRequestDetail(input)),
-          cli.getReviewStatus(input),
+          cli.getReviewStatus(input).pipe(
+            Effect.catch((error) =>
+              Effect.logWarning("GitLab merge request reviewer status read failed", {
+                repository: input.repository,
+                reason: error._tag,
+              }).pipe(Effect.as(undefined)),
+            ),
+          ),
           Cache.get(
             projectMergeCapabilities,
             JSON.stringify([input.cwd, input.repository, input.host]),
