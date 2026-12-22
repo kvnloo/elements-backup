@@ -105,6 +105,16 @@ export function createNewThreadHandler(router: AnyRouter, chooseSplitPlacement =
     return resolveThreadRouteTarget(currentRouteParams);
   };
 
+  const focusOpenDraft = (draftId: DraftId) => {
+    if (typeof window === "undefined") return;
+    window.requestAnimationFrame(() => {
+      const editor = document.querySelector<HTMLElement>(
+        `[data-draft-composer="${CSS.escape(draftId)}"] [data-testid="composer-editor"]`,
+      );
+      if (editor && !editor.closest("[hidden], [inert]")) editor.focus({ preventScroll: true });
+    });
+  };
+
   const createDraft = (
     projectRef: ScopedProjectRef,
     options?: {
@@ -368,6 +378,7 @@ export function createNewThreadHandler(router: AnyRouter, chooseSplitPlacement =
           routeTargetAfterWrites?.kind === "draft" &&
           routeTargetAfterWrites.draftId === emptyStoredDraftThread.draftId
         ) {
+          focusOpenDraft(opened.draftId);
           return opened;
         }
         await router.navigate({
@@ -405,6 +416,7 @@ export function createNewThreadHandler(router: AnyRouter, chooseSplitPlacement =
         ...pickExplicitWorkspaceOptions(options),
       });
       seedPrompt(currentRouteTarget.draftId);
+      focusOpenDraft(currentRouteTarget.draftId);
       return Promise.resolve({
         draftId: currentRouteTarget.draftId,
         threadId: latestActiveDraftThread.threadId,
