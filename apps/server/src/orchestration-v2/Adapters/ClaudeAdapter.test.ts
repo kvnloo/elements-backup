@@ -166,6 +166,17 @@ const decodeProviderThreadJson = Schema.decodeUnknownEffect(providerThreadJson);
 
 const F = ClaudeSdkFrames;
 
+const modelUsage = (inputTokens: number, outputTokens: number) => ({
+  inputTokens,
+  outputTokens,
+  cacheReadInputTokens: 0,
+  cacheCreationInputTokens: 0,
+  webSearchRequests: 0,
+  costUSD: 0,
+  contextWindow: 200_000,
+  maxOutputTokens: 32_000,
+});
+
 const wakeTaskStarted = F.taskStarted({
   taskId: WAKE_TASK_ID,
   toolUseId: WAKE_TOOL_USE_ID,
@@ -6662,16 +6673,6 @@ describe("ClaudeAdapter streaming, thinking, tool outputs, errors, usage & compa
           cache_creation_input_tokens: 0,
           cache_read_input_tokens: 0,
         };
-        const modelUsage = (inputTokens: number, outputTokens: number) => ({
-          inputTokens,
-          outputTokens,
-          cacheReadInputTokens: 0,
-          cacheCreationInputTokens: 0,
-          webSearchRequests: 0,
-          costUSD: 0,
-          contextWindow: 200_000,
-          maxOutputTokens: 32_000,
-        });
         const main = CLAUDE_TEST_MODEL_SELECTION.model;
         const helper = "claude-haiku-4-5";
         const reopen =
@@ -9551,12 +9552,17 @@ describe("ClaudeAdapter background tasks, wakes, ScheduleWakeup, Monitor, Stop &
     "query exited",
     "empty lifecycle",
     "newer wake",
+    "absorbed wake",
     "local rename",
   ] as const)("replays a buffered wake 429 after an intervening user turn (%s)", (scenario) =>
     Effect.gen(function* () {
       const h = yield* makeClaudeHarness();
       yield* h.startTurn("Run the build in the background.");
-      yield* h.claude.emitAll([wakeTaskStarted, turnOneResult]);
+      const model = CLAUDE_TEST_MODEL_SELECTION.model;
+      yield* h.claude.emitAll([
+        wakeTaskStarted,
+        F.result({ modelUsage: { [model]: modelUsage(1, 1) } }),
+      ]);
       yield* h.awaitTerminal(1);
       yield* h.claude.emitAll([
         wakeNotification,
@@ -9575,6 +9581,7 @@ describe("ClaudeAdapter background tasks, wakes, ScheduleWakeup, Monitor, Stop &
           apiErrorStatus: 429,
           terminalReason: "api_error",
           origin: { kind: "task-notification" },
+          modelUsage: { [model]: modelUsage(11, 6) },
           usage: {
             input_tokens: 7,
             output_tokens: 3,
@@ -9584,6 +9591,8 @@ describe("ClaudeAdapter background tasks, wakes, ScheduleWakeup, Monitor, Stop &
         }),
       );
       yield* h.awaitContinuation(1);
+      // A wake already underway when the user turn succeeds is absorbed by that turn.
+      if (scenario === "absorbed wake") yield* h.claude.emitAndWait(wakeAssistant);
 
       const rename = scenario === "local rename";
       yield* h.startTurn(rename ? "/rename Build" : "How is the build going?");
@@ -9595,7 +9604,7 @@ describe("ClaudeAdapter background tasks, wakes, ScheduleWakeup, Monitor, Stop &
               localCommand: "rename",
               terminalReason: null,
             })
-          : F.result({ result: "The build passed." }),
+          : F.result({ result: "The build passed.", modelUsage: { [model]: modelUsage(12, 7) } }),
       );
       assert.equal((yield* h.awaitTerminal(2)).status, "completed");
 
@@ -9619,6 +9628,7 @@ describe("ClaudeAdapter background tasks, wakes, ScheduleWakeup, Monitor, Stop &
           F.result({
             result: "",
             numTurns: 0,
+            modelUsage: { [model]: modelUsage(12, 7) },
             origin: { kind: "task-notification" },
             terminalReason: null,
           }),
@@ -9631,7 +9641,13 @@ describe("ClaudeAdapter background tasks, wakes, ScheduleWakeup, Monitor, Stop &
       yield* h.startWakeTurn();
       if (scenario === "newer wake") {
         assert.lengthOf(h.harness.terminals(), previous);
-        yield* h.claude.emitAndWait(wakeResult);
+        yield* h.claude.emitAndWait(
+          F.result({
+            result: WAKE_ASSISTANT_TEXT,
+            origin: { kind: "task-notification" },
+            modelUsage: { [model]: modelUsage(13, 8) },
+          }),
+        );
       }
       const terminal = yield* h.awaitTerminal(previous + 1);
       assert.equal(terminal.status, rename ? "failed" : "completed");
@@ -9639,6 +9655,7 @@ describe("ClaudeAdapter background tasks, wakes, ScheduleWakeup, Monitor, Stop &
       assert.deepInclude(h.lastProviderTurn().turnTokenUsage, {
         inputTokens: scenario === "newer wake" ? 8 : 7,
         outputTokens: scenario === "newer wake" ? 4 : 3,
+        otherUsage: { inputTokens: 3, outputTokens: 2 },
       });
       assert.lengthOf(h.claude.offers(), prompts);
     }).pipe(Effect.provide(layerAdapterTest)),
