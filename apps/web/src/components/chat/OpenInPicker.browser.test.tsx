@@ -281,6 +281,7 @@ describe("thread pop-out windows", () => {
             openFavoriteEditorShortcutLabel={null}
             availableEditors={editors}
             openInCwd="/work/main-project"
+            workspaceRoot={null}
             displayMode="toolbar"
             compact
           />
@@ -291,6 +292,7 @@ describe("thread pop-out windows", () => {
                 openFavoriteEditorShortcutLabel={null}
                 availableEditors={editors}
                 openInCwd="/work/popout-file.ts"
+                workspaceRoot={null}
                 openInCwdIsFile
                 displayMode="toolbar"
                 compact
