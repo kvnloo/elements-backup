@@ -8,6 +8,7 @@ import {
   EMPTY_ENVIRONMENT_THREAD_STATE,
   type EnvironmentThreadState,
   createOlderSettledThreadAtoms,
+  createCascadeDialogs,
   createThreadEnvironmentAtoms,
   createThreadFamilyAtoms,
 } from "@t3tools/client-runtime/state/threads";
@@ -15,6 +16,9 @@ import { createSteadyShellAtoms } from "@t3tools/client-runtime/state/shell";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 
+import { getMessages, msg } from "gt-react-native";
+import * as Dialog from "../components/ui/Dialog";
+import { orchestrationEnvironment } from "./orchestration";
 import { environmentCatalog } from "../connection/catalog";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { scopedThreadKey } from "../lib/scopedEntities";
@@ -37,10 +41,32 @@ export const olderSettledThreads = createOlderSettledThreadAtoms(
   connectionAtomRuntime,
   environmentShell.stateAtom,
 );
+export const cascadeDialogs = createCascadeDialogs(
+  async ({ message, failure, signal, retry, cancel }) => {
+    const m = await getMessages();
+    Dialog.confirm({
+      queue: true,
+      signal,
+      ...(failure ? { messageOnAbort: failure } : {}),
+      title: m(msg("Threads")),
+      message,
+      confirmText: m(msg("Retry")),
+      onConfirm: retry,
+      onCancel: cancel,
+    });
+  },
+  (environmentId) =>
+    appAtomRegistry.refresh(
+      orchestrationEnvironment.archivedShellSnapshot({ environmentId, input: {} }),
+    ),
+);
+
 export const threadEnvironment = createThreadEnvironmentAtoms(
   connectionAtomRuntime,
   threadFamilies.snapshotAtom,
   environmentShell.commandHistoryAtom,
+  cascadeDialogs.onPendingCascade,
+  cascadeDialogs.onLifecycleCommitted,
 );
 export const environmentThreads = createEnvironmentThreadStateAtoms(connectionAtomRuntime);
 export const environmentThreadDetails = createEnvironmentThreadDetailAtoms(

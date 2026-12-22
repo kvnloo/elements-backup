@@ -37,6 +37,7 @@ import {
   steadyNavigationThreadShellsAtom,
   steadyShellsHoldingAtom,
   steadyShellsHoldingEnvironmentIdsAtom,
+  cascadeDialogs,
   threadEnvironment,
 } from "../../state/threads.ts";
 import { alert, chooseOption, confirm, impactHaptic, pickDate, prompt } from "../../ui/uikit.ts";
@@ -1504,6 +1505,7 @@ export async function archiveThreads(inputThreads: ReadonlyArray<Thread>): Promi
     eligible.push(thread);
   }
   if (eligible.length > 0) impactHaptic();
+  const batch = cascadeDialogs.createBatch();
   let succeededCount = 0;
   await Promise.all(
     eligible.map(async (thread) => {
@@ -1511,7 +1513,11 @@ export async function archiveThreads(inputThreads: ReadonlyArray<Thread>): Promi
       const result = await runAtomCommand(
         appAtomRegistry,
         threadEnvironment.archive,
-        { environmentId: thread.environmentId, input: { threadId: thread.id } },
+        {
+          environmentId: thread.environmentId,
+          input: { threadId: thread.id },
+          onPendingCascade: batch.collect,
+        },
         { reportFailure: false },
       );
       if (result._tag === "Failure") {
@@ -1522,9 +1528,11 @@ export async function archiveThreads(inputThreads: ReadonlyArray<Thread>): Promi
       succeededCount += 1;
     }),
   );
-  if (failures.length > 0) {
-    const count = failures.length;
-    alert(
+  const count = failures.length;
+  if (count === 0) {
+    batch.present();
+  } else {
+    const title =
       count === 1
         ? m(ACTION_FAILURE_TITLES.archive)
         : m(
@@ -1535,9 +1543,8 @@ export async function archiveThreads(inputThreads: ReadonlyArray<Thread>): Promi
                 other: part`Could not archive ${{ count }} threads`,
               },
             )}`,
-          ),
-      failures[0]!,
-    );
+          );
+    if (!batch.present([title, failures[0]].join("\n"))) alert(title, failures[0]!);
   }
   return succeededCount;
 }

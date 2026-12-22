@@ -510,6 +510,11 @@ const migrationEntries = [
     "ProviderAutoUpdateReleases",
     () => import("./Migrations/177_ProviderAutoUpdateReleases.ts"),
   ],
+  [
+    178,
+    "CommandReceiptArchiveSource",
+    () => import("./Migrations/178_CommandReceiptArchiveSource.ts"),
+  ],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
