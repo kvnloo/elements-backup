@@ -750,6 +750,30 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
     assert.equal(ClaudeAdapter.claudeResumeSessionAt(messages), head);
   });
 
+  it.effect("resumes a Cage session through the selected account and uses portable forks", () =>
+    Effect.gen(function* () {
+      const settings = { ...DEFAULT_CLAUDE_SETTINGS, binaryPath: "/usr/lib/claude-cage/cage" };
+      const { adapter, runtime } = yield* makeClaudeHarness({ settings });
+      const capabilities = yield* adapter.getCapabilities();
+      assert.isFalse(capabilities.threads.canForkThread);
+      assert.isTrue(capabilities.context.supportsFullThreadHandoff);
+      assert.deepEqual(runtime.providerSession.capabilities, capabilities);
+      const options = ClaudeAdapter.makeClaudeQueryOptions({
+        modelSelection: CLAUDE_TEST_MODEL_SELECTION,
+        nativeThreadId: "native-cage",
+        resume: true,
+        cwd: "/workspace",
+        permissionMode: "default",
+        settings,
+        environment: { T3_CAGE_ACCOUNT: "work" },
+      });
+      assert.equal(options.pathToClaudeCodeExecutable, "/usr/lib/claude-cage/cage");
+      assert.deepEqual(options.executableArgs, ["account", "run", "work", "--"]);
+      assert.equal(options.cwd, "/workspace");
+      assert.equal(options.resume, "native-cage");
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
   it.each([
     ["--permission-mode acceptEdits", "acceptEdits"],
     ["--dangerously-skip-permissions", "bypassPermissions"],

@@ -489,7 +489,13 @@ export function useThreadActions() {
     return result;
   };
 
-  const archiveThread = async (target: ScopedThreadRef, opts: { onArchived?: () => void } = {}) => {
+  const archiveThread = async (
+    target: ScopedThreadRef,
+    opts: {
+      onArchived?: () => void;
+      confirmedCageThreadId?: import("@t3tools/contracts").ProviderThreadId;
+    } = {},
+  ) => {
     const resolved = resolveThreadTarget(target);
     if (!resolved) return AsyncResult.success(undefined);
     const { thread, threadRef } = resolved;
@@ -517,7 +523,12 @@ export function useThreadActions() {
     const action = ThreadUndo.begin("archive", scopedThreadKey(threadRef));
     const archiveResult = await archiveThreadMutation({
       environmentId: threadRef.environmentId,
-      input: { threadId: threadRef.threadId },
+      input: {
+        threadId: threadRef.threadId,
+        ...(opts.confirmedCageThreadId
+          ? { confirmedCageThreadId: opts.confirmedCageThreadId }
+          : {}),
+      },
     }).finally(stopWatchingHistory);
     if (archiveResult._tag === "Failure") {
       action.finish();
@@ -530,6 +541,18 @@ export function useThreadActions() {
     }
     refreshArchivedThreadsForEnvironment(threadRef.environmentId);
     opts.onArchived?.();
+    if (opts.confirmedCageThreadId && !archiveResult.value.cageArchived) {
+      toastManager.add(
+        stackedThreadToast({
+          type: "warning",
+          title: m(
+            msg(
+              "Thread archived in T3 Code. Check Cage to confirm whether the session was archived.",
+            ),
+          ),
+        }),
+      );
+    }
     showThreadUndoNotice({
       action: "Archived",
       claim: action,

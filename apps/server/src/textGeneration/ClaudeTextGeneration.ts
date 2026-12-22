@@ -10,6 +10,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { type ClaudeSettings, TextGenerationError } from "@t3tools/contracts";
 import { imageMimeTypeFromBytes } from "@t3tools/shared/image";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import { deepMerge } from "@t3tools/shared/Struct";
 
@@ -37,6 +38,7 @@ import {
   hasClaudeManagedMcpConfig,
   makeClaudeEnvironment,
 } from "../provider/Drivers/ClaudeHome.ts";
+import { claudeExecutableArgs } from "../provider/Drivers/ClaudeExecutable.ts";
 import { readClaudeUserSettings } from "../provider/Drivers/ClaudeSkills.ts";
 import { readClaudeLaunchArgSettings } from "../orchestration-v2/Adapters/ClaudeAdapterSupport.ts";
 import { resolveAttachmentPath } from "../attachmentStore.ts";
@@ -335,6 +337,11 @@ export const makeClaudeTextGeneration = Effect.fn("makeClaudeTextGeneration")(fu
       const spawnCommand = yield* resolveSpawnCommand(
         claudeSettings.binaryPath || "claude",
         [
+          ...claudeExecutableArgs(
+            claudeSettings.binaryPath,
+            claudeEnvironment,
+            yield* HostProcess.Platform,
+          ),
           "-p",
           ...(streamJson
             ? ["--input-format", "stream-json", "--output-format", "stream-json", "--verbose"]

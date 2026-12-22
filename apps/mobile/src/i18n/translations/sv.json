@@ -7333,5 +7333,9 @@
   "35191466396e93e0": ["+", ["percent"], " % nu"],
   "eb1790e015a8b351": ["+", ["percent"], " % Återställs strax"],
   "8e371011c030c973": ["+", ["percent"], " % om ", ["duration"]],
-  "69b9a667f6add019": ["Referens i ", ["source"]]
+  "69b9a667f6add019": ["Referens i ", ["source"]],
+  "6b05691cea8aeec9": "Detta kan avbryta arbetet och stänga terminalen i Cage. Ångra återställer bara tråden i T3 Code. Fortsätta?",
+  "899a7152c39af82f": "Arkivera i T3 Code och Cage",
+  "b6015aa8ee5cf19e": "Arkivera i T3 Code och Cage…",
+  "73ca2387a6c4c2be": "Tråden har arkiverats i T3 Code. Kontrollera i Cage om sessionen har arkiverats."
 }

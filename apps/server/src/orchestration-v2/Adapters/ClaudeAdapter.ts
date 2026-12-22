@@ -203,6 +203,8 @@ import * as McpGateway from "../../mcp/McpGateway.ts";
 import { prepareClaudeStdio } from "./ClaudeStdio.ts";
 import { snapshotMcpApp } from "../../mcpApps/McpAppSnapshot.ts";
 import {
+  claudeExecutableArgs,
+  isClaudeCage,
   claudeProgramReader,
   claudeProgramWasReplaced,
   resolveClaudeSdkExecutablePath,
@@ -308,6 +310,7 @@ import {
   CLAUDE_QUERY_ENDED_BEFORE_TURN_DETAIL,
   ClaudeAgentSdkQueryRunner,
   ClaudeAgentSdkQueryRunnerError,
+  claudeCapabilitiesForLauncher,
   ClaudeProviderCapabilities,
   ClaudeSettingsLaunchArgError,
   layerQueryRunner,
@@ -2884,6 +2887,7 @@ const subagentInstructions =
     });
 
 export function makeClaudeQueryOptions(input: {
+  readonly platform?: NodeJS.Platform;
   readonly modelSelection: ModelSelection;
   readonly modelCatalog?: ClaudeModelCatalog;
   readonly nativeThreadId: string;
@@ -3065,7 +3069,14 @@ export function makeClaudeQueryOptions(input: {
       ? {}
       : { supportedDialogKinds: input.supportedDialogKinds }),
     ...(input.settings?.binaryPath
-      ? { pathToClaudeCodeExecutable: input.settings.binaryPath }
+      ? {
+          pathToClaudeCodeExecutable: input.settings.binaryPath,
+          executableArgs: claudeExecutableArgs(
+            input.settings.binaryPath,
+            environment,
+            input.platform,
+          ),
+        }
       : {}),
     ...(environment === undefined ? {} : { env: environment }),
     ...(input.mcpServers === undefined ? {} : { mcpServers: input.mcpServers }),
@@ -3314,6 +3325,7 @@ function claudeHttpMcpServer(transport: Extract<ResolvedMcpServer["transport"], 
 }
 
 function providerSession(input: {
+  readonly capabilities: OrchestrationV2ProviderSession["capabilities"];
   readonly providerSessionId: OrchestrationV2ProviderSession["id"];
   readonly providerInstanceId: ProviderInstanceId;
   readonly cwd: string | null;
@@ -3327,7 +3339,7 @@ function providerSession(input: {
     status: "ready",
     cwd: input.cwd ?? process.cwd(),
     model: input.model,
-    capabilities: ClaudeProviderCapabilities,
+    capabilities: input.capabilities,
     createdAt: input.now,
     updatedAt: input.now,
     lastError: null,
@@ -6815,6 +6827,9 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
   ).pipe(Effect.provideService(Path.Path, path));
   const hostEnvironment = yield* HostProcess.Environment;
   const hostPlatform = yield* HostProcess.Platform;
+  const capabilities = claudeCapabilitiesForLauncher(
+    isClaudeCage(adapterOptions.settings.binaryPath, hostPlatform),
+  );
   const hostHome = yield* HostProcess.HomeDirectory;
   const customHome =
     adapterOptions.settings.homePath.trim().length > 0 ||
@@ -7064,7 +7079,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
     instanceId: adapterOptions.instanceId,
     driver: CLAUDE_PROVIDER,
     getCapabilities: Effect.fn("ClaudeAdapter.getCapabilities")(function () {
-      return Effect.succeed(ClaudeProviderCapabilities);
+      return Effect.succeed(capabilities);
     }),
     planSelectionTransition: Effect.fn("ClaudeAdapter.planSelectionTransition")(function () {
       return Effect.succeed(turnScopedSelectionTransition());
@@ -7090,6 +7105,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
         const sessionScope = yield* Effect.scope;
         const now = yield* DateTime.now;
         const session = providerSession({
+          capabilities,
           providerSessionId: input.providerSessionId,
           providerInstanceId: adapterOptions.instanceId,
           cwd: input.runtimePolicy.cwd,
@@ -16185,6 +16201,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             mcpOverrides.sdkSettings,
           );
           const queryOptions = makeClaudeQueryOptions({
+            platform: hostPlatform,
             agentFeedback: turnInput.agentFeedback ?? "off",
             modelSelection: turnInput.modelSelection,
             modelCatalog: catalog,

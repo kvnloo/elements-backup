@@ -1,3 +1,4 @@
+import { canArchiveInCage } from "@t3tools/client-runtime/state/thread-list-environments";
 import {
   joinableGroups,
   openThreadGroupDialog,
@@ -16,6 +17,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { canSnooze, effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import {
+  AuthProvidersManageScope,
   AuthOrchestrationOperateScope,
   type ScopedThreadRef,
   type ThreadId,
@@ -52,7 +54,7 @@ import {
   readProjects,
   readThreadShell,
 } from "../state/entities";
-import { usePrimaryEnvironmentId } from "../state/environments";
+import { readEnvironmentProviders, usePrimaryEnvironmentId } from "../state/environments";
 import { readLocalApi } from "../localApi";
 import { settleAndAdvance, snoozeAndAdvance } from "../settleAndAdvance";
 import { configuredHostedAppUrl } from "../hostedPairing";
@@ -167,6 +169,9 @@ export function useThreadActionMenu(input: {
         canSnoozeNow: canSnooze(thread, { now: now.toISOString() }),
         isRegeneratingTitle,
         isRunning: !threadRuntimeCanArchive(thread.runtime),
+        canArchiveInCage:
+          readEnvironmentScope(threadRef.environmentId, AuthProvidersManageScope) &&
+          canArchiveInCage(thread, readEnvironmentProviders(threadRef.environmentId)),
         hasCompletedRun: canMarkLatestRunUnread(thread.latestRun, thread.source),
         supports,
         snoozePresets,
@@ -387,8 +392,24 @@ export function useThreadActionMenu(input: {
         case "copy-thread-id":
           copyThreadIdToClipboard(thread.id, { threadId: thread.id });
           return;
+        case "archive-cage":
         case "archive": {
-          if (confirmThreadArchive) {
+          const both = action === "archive-cage";
+          if (both) {
+            if (!thread.activeProviderThreadId) return;
+            const answer = await settlePromise(() =>
+              api.dialogs.confirm(
+                thread.title +
+                  "\n\n" +
+                  m(
+                    msg(
+                      "This may stop work and close the terminal in Cage. Undo only restores the thread in T3 Code. Continue?",
+                    ),
+                  ),
+              ),
+            );
+            if (answer._tag === "Failure" || !answer.value) return;
+          } else if (confirmThreadArchive) {
             const confirmed = await settlePromise(() =>
               api.dialogs.confirm(m(msg`Archive thread "${{ title: thread.title }}"?`)),
             );
@@ -396,6 +417,9 @@ export function useThreadActionMenu(input: {
           }
           let didArchive = false;
           const result = await archiveThread(threadRef, {
+            ...(both && thread.activeProviderThreadId
+              ? { confirmedCageThreadId: thread.activeProviderThreadId }
+              : {}),
             onArchived: () => {
               didArchive = true;
             },

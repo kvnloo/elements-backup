@@ -3224,7 +3224,10 @@ export const layerOrchestrationDispatchWsRpc = (options: {
   OrchestrationDispatchWsRpcGroup.toLayer(
     Effect.gen(function* () {
       const { currentSession, clientAnalyticsProps: originProps } = options;
+      const threads = yield* ThreadManagementService.ThreadManagementService;
       const intakeContext = yield* Effect.context<
+        | ProviderInstanceRegistry.ProviderInstanceRegistry
+        | SqlClient.SqlClient
         | ThreadManagementService.ThreadManagementService
         | ThreadLaunchService.ThreadLaunchService
         | FileSystem.FileSystem
@@ -3253,8 +3256,20 @@ export const layerOrchestrationDispatchWsRpc = (options: {
         ).pipe(Effect.ignore);
       };
       return OrchestrationDispatchWsRpcGroup.of({
-        [ORCHESTRATION_V2_WS_METHODS.dispatchCommand]: (command) =>
-          Effect.annotateCurrentSpan({
+        [ORCHESTRATION_V2_WS_METHODS.dispatchCommand]: (command) => {
+          if (
+            command.type === "thread.archive" &&
+            command.confirmedCageThreadId &&
+            !currentSession.scopes.includes(AuthProvidersManageScope)
+          )
+            return Effect.fail(
+              new OrchestrationV2DispatchCommandError({
+                commandId: command.commandId,
+                commandType: command.type,
+                message: "Managing Cage sessions requires provider management access.",
+              }),
+            );
+          return Effect.annotateCurrentSpan({
             "orchestration_v2.command_id": command.commandId,
             "orchestration_v2.command_type": command.type,
             "orchestration_v2.thread_id":
@@ -3300,7 +3315,6 @@ export const layerOrchestrationDispatchWsRpc = (options: {
                   Effect.tap((result) =>
                     result.replayed ? Effect.void : recordClientCommandAnalytics(command),
                   ),
-                  Effect.map((result) => ({ sequence: result.sequence })),
                   Effect.mapError((cause) => {
                     if (cause._tag === "EnvironmentAuthorizationError") return cause;
                     const detail = userFacingDispatchErrorMessage(cause);
@@ -3312,9 +3326,17 @@ export const layerOrchestrationDispatchWsRpc = (options: {
                       cause,
                     });
                   }),
+                  Effect.flatMap((result) =>
+                    command.type === "thread.archive" && command.confirmedCageThreadId
+                      ? threads
+                          .completeCageArchive(command, result)
+                          .pipe(Effect.provide(intakeContext))
+                      : Effect.succeed({ sequence: result.sequence }),
+                  ),
                 ),
             ),
-          ),
+          );
+        },
       });
     }),
   );

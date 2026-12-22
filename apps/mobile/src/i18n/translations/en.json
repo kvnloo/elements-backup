@@ -7081,5 +7081,9 @@
   "35191466396e93e0": ["+", ["percent"], "% now"],
   "eb1790e015a8b351": ["+", ["percent"], "% Resets momentarily"],
   "8e371011c030c973": ["+", ["percent"], "% in ", ["duration"]],
-  "69b9a667f6add019": ["Reference in ", ["source"]]
+  "69b9a667f6add019": ["Reference in ", ["source"]],
+  "6b05691cea8aeec9": "This may stop work and close the terminal in Cage. Undo only restores the thread in T3 Code. Continue?",
+  "899a7152c39af82f": "Archive in T3 Code and Cage",
+  "b6015aa8ee5cf19e": "Archive in T3 Code and Cage…",
+  "73ca2387a6c4c2be": "Thread archived in T3 Code. Check Cage to confirm whether the session was archived."
 }

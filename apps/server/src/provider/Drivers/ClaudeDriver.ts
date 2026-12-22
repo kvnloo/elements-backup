@@ -16,6 +16,8 @@ import { HttpClient } from "effect/http";
 import { ChildProcessSpawner } from "effect/process";
 import { makeUnavailableUsageLimits } from "@t3tools/provider-core/server/usageLimits";
 
+import { archiveCageSession } from "../ClaudeCage.ts";
+import { isClaudeCage } from "./ClaudeExecutable.ts";
 import { makeClaudeTextGeneration } from "../../textGeneration/ClaudeTextGeneration.ts";
 import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
@@ -26,7 +28,7 @@ import { makeLazyProviderAdapter } from "@t3tools/provider-core/server/lazyAdapt
 import { turnScopedSelectionTransition } from "@t3tools/provider-core/server/selectionTransition";
 import {
   ClaudeAgentSdkQueryRunnerError,
-  ClaudeProviderCapabilities,
+  claudeCapabilitiesForLauncher,
   type ClaudeAdapterDriverEnv,
 } from "../../orchestration-v2/Adapters/ClaudeAdapterSupport.ts";
 import { ProviderDriverError } from "../Errors.ts";
@@ -122,7 +124,25 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
     const host = yield* ProviderHost.ProviderHost;
     // The server cwd is $HOME in packaged desktop builds, and `claude`
     // wrappers that scope themselves to their cwd refuse to run there.
-    const { stateDir } = yield* ServerConfig.ServerConfig;
+    const serverConfig = yield* ServerConfig.ServerConfig;
+    const cage = isClaudeCage(config.binaryPath, yield* HostProcess.Platform);
+    // Cage may share the working directory with the guest. Never probe from userdata.
+    const stateDir = cage
+      ? path.join(serverConfig.providerStatusCacheDir, "claude-cage-probe")
+      : serverConfig.stateDir;
+    if (cage && enabled) {
+      yield* fileSystem.makeDirectory(stateDir, { recursive: true, mode: 0o700 }).pipe(
+        Effect.mapError(
+          (cause) =>
+            new ProviderDriverError({
+              driver: DRIVER_KIND,
+              instanceId,
+              detail: "Could not create the Claude Cage probe directory.",
+              cause,
+            }),
+        ),
+      );
+    }
     const httpClient = yield* HttpClient.HttpClient;
     const latestVersions = yield* ProviderLatestVersions.ProviderLatestVersions;
     const resetCreditCoordinator = yield* ResetCreditCoordinator.ResetCreditCoordinator;
@@ -155,7 +175,9 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       Effect.provideService(Path.Path, path),
       Effect.provideService(HttpClient.HttpClient, httpClient),
     );
-    const continuationGroupKey = yield* makeClaudeContinuationGroupKey(effectiveConfig, processEnv);
+    const continuationGroupKey = cage
+      ? `claude:cage:${instanceId}:${processEnv.T3_CAGE_ACCOUNT?.trim() ?? ""}`
+      : yield* makeClaudeContinuationGroupKey(effectiveConfig, processEnv);
     const configDir = yield* resolveClaudeHomePath(effectiveConfig, processEnv);
     const accountConfigPath = yield* ClaudeResetCredits.claudeAccountConfigPath(
       effectiveConfig.homePath.trim() || processEnv.CLAUDE_CONFIG_DIR?.trim()
@@ -173,7 +195,8 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
     const canInstall = ["", "claude"].includes(config.binaryPath.trim());
     const stampIdentity = (provider: Parameters<typeof stampInstanceIdentity>[0]) => ({
       ...stampInstanceIdentity(provider),
-      setup: { canAuthenticate: true, canInstall },
+      ...(cage && enabled ? { supportsCageArchive: true } : {}),
+      setup: { canAuthenticate: !cage, canInstall },
     });
 
     const scopedLimitNames = yield* makeClaudeScopedLimitNames;
@@ -201,7 +224,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       instanceId,
       driver: DRIVER_KIND,
       hasNeedsOwnTurn: true,
-      getCapabilities: () => Effect.succeed(ClaudeProviderCapabilities),
+      getCapabilities: () => Effect.succeed(claudeCapabilitiesForLauncher(cage)),
       planSelectionTransition: () => Effect.succeed(turnScopedSelectionTransition()),
       loadModule: () => import("../../orchestration-v2/Adapters/ClaudeAdapter.ts"),
       create: ({ createClaudeAdapter }) =>
@@ -231,7 +254,9 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
     );
 
     // The organization ID comes from Claude's sign-in file, which T3 reads only with usage access.
-    const readOrganizationId = usageAccess.pipe(
+    // The host keychain belongs to a different Claude installation.
+    const hostUsageAccess = cage ? Effect.succeed(false) : usageAccess;
+    const readOrganizationId = hostUsageAccess.pipe(
       Effect.flatMap((allowed) =>
         allowed ? ClaudeResetCredits.readClaudeOrganizationId(accountConfigPath) : Effect.undefined,
       ),
@@ -312,7 +337,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
               scopedLimitNames,
               // Reset credits need Claude's sign-in token, which T3 reads only with usage access.
               (version) =>
-                usageAccess.pipe(
+                hostUsageAccess.pipe(
                   Effect.flatMap((allowed) =>
                     allowed
                       ? ClaudeResetCredits.readClaudeResetCredits(configDir, version)
@@ -390,7 +415,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       });
       // Reset credits need Claude's sign-in token, which T3 reads only with usage access.
       const resetCredits =
-        usesSavedOAuth && !usageLimits.unavailable && version && (yield* usageAccess)
+        usesSavedOAuth && !usageLimits.unavailable && version && (yield* hostUsageAccess)
           ? yield* ClaudeResetCredits.readClaudeResetCredits(configDir, version)
           : undefined;
       return {
@@ -532,7 +557,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
         continuationKey: continuationGroupKey,
       },
       // macOS keys logins by the literal config directory, even across symlinks.
-      ...((yield* HostProcess.Platform) === "darwin" && { usageLimitKey: configDir }),
+      ...(!cage && (yield* HostProcess.Platform) === "darwin" && { usageLimitKey: configDir }),
       displayName,
       accentColor,
       enabled,
@@ -576,8 +601,18 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       orchestrationAdapter,
       textGeneration,
       investigatesCheckout: true,
-      consumeResetCredit,
-      auth,
+      ...(cage
+        ? {
+            archiveCageSession: (nativeId: string) =>
+              archiveCageSession(effectiveConfig.binaryPath, processEnv, nativeId).pipe(
+                Effect.provideService(FileSystem.FileSystem, fileSystem),
+                Effect.provideService(Path.Path, path),
+                Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+                Effect.timeout("20 seconds"),
+                Effect.orElseSucceed(() => false),
+              ),
+          }
+        : { consumeResetCredit, auth }),
     } satisfies ProviderInstance;
   }),
 };

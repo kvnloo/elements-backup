@@ -12694,5 +12694,8 @@
   "c92bbabf1eecd3d7": "Solicitações de entrada no T3 Connect",
   "af82430ae1f4707a": "Mostrar uma notificação quando uma máquina solicitar acesso. Dispensar a notificação ou rejeitar a solicitação silencia novas notificações por 24 horas.",
   "01a419e11bbdf6df": "Adicionar máquina",
-  "db97f5806fa2df30": "Nome informado"
+  "db97f5806fa2df30": "Nome informado",
+  "6b05691cea8aeec9": "Isso pode interromper tarefas e fechar o terminal no Cage. Desfazer só restaura a conversa no T3 Code. Continuar?",
+  "b6015aa8ee5cf19e": "Arquivar no T3 Code e no Cage…",
+  "73ca2387a6c4c2be": "Conversa arquivada no T3 Code. Confira no Cage se a sessão foi arquivada."
 }

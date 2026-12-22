@@ -21,6 +21,7 @@ import {
   type ProjectIconOverride,
   type ProjectScript,
   type ProjectTrackedFolder,
+  type ProviderThreadId,
   type ProviderApprovalDecision,
   type ProviderInteractionMode,
   type ProviderUserInputAnswers,
@@ -106,7 +107,9 @@ export interface DeleteThreadInput extends ThreadCommandInput {
   /** The server deletes only a thread with no runs and no messages. */
   readonly onlyIfUnused?: boolean;
 }
-export type ArchiveThreadInput = ThreadCommandInput;
+export type ArchiveThreadInput = ThreadCommandInput & {
+  readonly confirmedCageThreadId?: ProviderThreadId;
+};
 export type UnarchiveThreadInput = ThreadCommandInput;
 export type SettleThreadInput = ThreadCommandInput;
 
@@ -598,7 +601,6 @@ export const deleteProject = Effect.fn("EnvironmentCommands.deleteProject")(func
 
 function simpleThreadCommand(
   type:
-    | "thread.archive"
     | "thread.unarchive"
     | "thread.settle"
     | "thread.pin"
@@ -664,7 +666,12 @@ export const resolveGuestMessage = Effect.fn("EnvironmentCommands.resolveGuestMe
 export const archiveThread = Effect.fn("EnvironmentCommands.archiveThread")(function* (
   input: ArchiveThreadInput,
 ) {
-  return yield* simpleThreadCommand("thread.archive", input);
+  return yield* dispatch({
+    type: "thread.archive",
+    commandId: yield* allocateCommandId(input),
+    threadId: input.threadId,
+    ...(input.confirmedCageThreadId ? { confirmedCageThreadId: input.confirmedCageThreadId } : {}),
+  });
 });
 
 export const unarchiveThread = Effect.fn("EnvironmentCommands.unarchiveThread")(function* (

@@ -26,6 +26,21 @@ Add a second Claude instance in **Settings → Providers** (or **Add Claude acco
 - Put API keys and endpoint overrides in **Environment variables** (not **Launch arguments**).
 - Paths in `--settings` and `--append-system-prompt-file` expand `~` to the server's home directory; other relative paths resolve from the thread's workspace.
 
+## Run Claude Code through Cage
+
+On the machine running the T3 Code server, install [Claude Cage](https://claude-cage.com/), sign in through Cage and confirm that `cage claude --version` works in your project. On Linux, use `claude-cage` in these commands. The Linux package installs `/usr/bin/claude-cage` because `/usr/bin/cage` belongs to a Wayland compositor. Cage can share the working directory with its guest. Only open projects you intend to share.
+
+1. Add a separate Claude Code instance in **Settings → Providers**.
+2. Set **Binary path** to the path printed by `command -v cage` or `command -v claude-cage` on Linux. Leave **Launch arguments** empty for the default setup.
+3. To select a specific account, run `cage account list` and set `T3_CAGE_ACCOUNT` in the instance's **Environment variables** to its stable ID. Otherwise Cage chooses the account.
+4. Save the instance and select it for a new thread. Manage login and updates in Cage.
+
+T3 Code prefixes Claude commands with `cage claude` or `cage account run <id> --`. Machine probes run in a dedicated cache directory. Existing wrapper scripts with other names keep their original arguments. Forks use a T3 Code summary because the Claude SDK on the host cannot read the guest transcript. Host-only files, tools and MCP endpoints may need separate setup inside the guest.
+
+The usual **Archive** action leaves Cage untouched. To archive both, choose **Archive in T3 Code and Cage…** from the thread menu and confirm. This can stop work and close the terminal in Cage. Undo restores only the T3 Code thread.
+
+This action requires provider management access. T3 Code archives the thread first. If it cannot confirm a unique matching session or the Cage request fails, check the session in Cage.
+
 ## Compact long conversations
 
 - **Auto-compact threshold**: Set **Auto-compact after** (`100000`–`1000000` tokens) in the Claude instance settings to trigger summarization earlier without changing the model's context window.

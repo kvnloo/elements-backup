@@ -8190,5 +8190,9 @@
   "35191466396e93e0": ["+", ["percent"], "% teraz"],
   "eb1790e015a8b351": ["+", ["percent"], "% resetuje się za chwilę"],
   "8e371011c030c973": ["+", ["percent"], "% za ", ["duration"]],
-  "69b9a667f6add019": ["Odwołanie w ", ["source"]]
+  "69b9a667f6add019": ["Odwołanie w ", ["source"]],
+  "6b05691cea8aeec9": "Może to zatrzymać pracę i zamknąć terminal w Cage. Cofnięcie przywróci wątek tylko w T3 Code. Kontynuować?",
+  "899a7152c39af82f": "Archiwizuj w T3 Code i Cage",
+  "b6015aa8ee5cf19e": "Archiwizuj w T3 Code i Cage…",
+  "73ca2387a6c4c2be": "Wątek zarchiwizowano w T3 Code. Sprawdź w Cage, czy sesja została zarchiwizowana."
 }

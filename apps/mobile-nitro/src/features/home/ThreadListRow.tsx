@@ -36,6 +36,9 @@ import {
   type ThreadListVariant,
 } from "@t3tools/client-runtime/state/thread-list";
 import type { ThreadGroupRow } from "@t3tools/client-runtime/state/thread-groups";
+import { canArchiveInCage } from "@t3tools/client-runtime/state/thread-list-environments";
+import { AuthProvidersManageScope } from "@t3tools/contracts";
+import { readEnvironmentScope } from "../../state/server.ts";
 import type { ThreadListProvider } from "@t3tools/client-runtime/state/thread-list-environments";
 import {
   providerInstanceNameLabel,
@@ -1347,6 +1350,8 @@ function ThreadListRowView(props: ThreadRowData) {
         return Actions.unsettleThread(thread);
       case "unsnooze":
         return Actions.unsnoozeThread(thread);
+      case "archive-cage":
+        return Actions.confirmCageArchive(thread);
       case "archive":
         return Actions.archiveThread(thread);
       case "delete":
@@ -2170,7 +2175,20 @@ function threadRowMenu(input: {
     handOff,
     destructive: [DELETE],
   };
-  const trailingWithArchive = [...copy, ...autoSettle, ARCHIVE];
+  const cage: RowMenuAction[] =
+    canArchiveInCage(thread, context.providers) &&
+    readEnvironmentScope(thread.environmentId, AuthProvidersManageScope)
+      ? [
+          {
+            ...ARCHIVE,
+            id: "archive-cage",
+            disabled: !threadRuntimeCanArchive(thread.runtime),
+            title: m(msg("Archive in T3 Code and Cage…")),
+            destructive: true,
+          },
+        ]
+      : [];
+  const trailingWithArchive = [...copy, ...autoSettle, ARCHIVE, ...cage];
   const layout = (parts: Parameters<typeof layoutThreadListRowMenuActions<RowMenuAction>>[0]) =>
     layoutThreadListRowMenuActions<RowMenuAction>(parts, m).map(toMenuEntry);
   if (input.snoozed) {
@@ -2184,7 +2202,7 @@ function threadRowMenu(input: {
   if (!context.settlementSupported) {
     return layout({
       ...shared,
-      direct: [ARCHIVE, ...pin, ...quickTail],
+      direct: [ARCHIVE, ...cage, ...pin, ...quickTail],
       organize: [...organizeBase, ...reorder],
       trailing: copy,
     });

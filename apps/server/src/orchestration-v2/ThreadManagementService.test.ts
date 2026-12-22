@@ -17,6 +17,7 @@ import {
   ThreadId,
   TurnItemId,
 } from "@t3tools/contracts";
+import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import { AgentScope } from "@t3tools/shared/AgentScope";
@@ -28,6 +29,7 @@ import * as Layer from "effect/Layer";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import {
@@ -941,3 +943,73 @@ it.effect("item, timeline and transcript reads carry a running command's live ou
     }),
   );
 });
+
+it.effect("archives a shared Cage session only for its last open owner and never on replay", () =>
+  Effect.gen(function* () {
+    const threads = yield* ThreadManagementService.ThreadManagementService;
+    const sink = yield* EventSink.EventSinkV2;
+    const registry = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
+    const now = yield* DateTime.now;
+    const instanceId = ProviderInstanceId.make("claudeAgent");
+    const driver = ProviderDriverKind.make("claudeAgent");
+    const archiveCageSession = vi.fn((_nativeId: string) => Effect.succeed(true));
+    const instance: Partial<ProviderInstance> = {
+      instanceId,
+      driverKind: driver,
+      enabled: true,
+      archiveCageSession,
+    };
+    const owner = Effect.fnUntraced(function* (name: string) {
+      const threadId = ThreadId.make(name);
+      const id = ProviderThreadId.make("provider:" + name);
+      const thread = makeThread(threadId, now, {
+        providerInstanceId: instanceId,
+        modelSelection: { instanceId, model: "sonnet" },
+        activeProviderThreadId: id,
+      });
+      const provider = makeProviderThread(threadId, id, now, {
+        driver,
+        providerInstanceId: instanceId,
+        nativeThreadRef: { driver, nativeId: "shared", strength: "strong" },
+      });
+      yield* sink.write({
+        events: [
+          threadCreatedEvent("thread:" + name, thread),
+          providerThreadUpdatedEvent("provider:" + name, provider),
+        ],
+      });
+      return {
+        type: "thread.archive",
+        commandId: CommandId.make("archive:" + name),
+        threadId,
+        confirmedCageThreadId: id,
+      } as const;
+    });
+    const first = yield* owner("first");
+    const last = yield* owner("last");
+    const archive = Effect.fnUntraced(function* (command: typeof first) {
+      const result = yield* threads.dispatch(command);
+      return yield* threads.completeCageArchive(command, result).pipe(
+        Effect.provideService(ProviderInstanceRegistry.ProviderInstanceRegistry, {
+          ...registry,
+          getInstance: (id) =>
+            Effect.succeed(id === instanceId ? (instance as ProviderInstance) : undefined),
+        }),
+      );
+    });
+    expect((yield* archive(first)).cageArchived).toBe(false);
+    expect(archiveCageSession).not.toHaveBeenCalled();
+    const accepted = yield* archive(last);
+    expect(accepted.cageArchived).toBe(true);
+    expect(yield* archive(last)).toEqual({ sequence: accepted.sequence, cageArchived: false });
+    expect(archiveCageSession).toHaveBeenCalledExactlyOnceWith("shared");
+  }).pipe(
+    Effect.provide(
+      Layer.mergeAll(
+        makeLayer(),
+        SqlitePersistence.layerMemory,
+        ProviderInstanceRegistry.layerEmpty,
+      ),
+    ),
+  ),
+);

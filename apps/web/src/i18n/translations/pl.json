@@ -13515,5 +13515,8 @@
   "c92bbabf1eecd3d7": "Prośby o dołączenie do T3 Connect",
   "af82430ae1f4707a": "Wyświetl powiadomienie, gdy maszyna poprosi o dołączenie. Zamknięcie powiadomienia lub odrzucenie prośby wycisza nowe powiadomienia na 24 godziny.",
   "01a419e11bbdf6df": "Dodaj maszynę",
-  "db97f5806fa2df30": "Zgłoszona nazwa"
+  "db97f5806fa2df30": "Zgłoszona nazwa",
+  "6b05691cea8aeec9": "Może to zatrzymać pracę i zamknąć terminal w Cage. Cofnięcie przywróci wątek tylko w T3 Code. Kontynuować?",
+  "b6015aa8ee5cf19e": "Archiwizuj w T3 Code i Cage…",
+  "73ca2387a6c4c2be": "Wątek zarchiwizowano w T3 Code. Sprawdź w Cage, czy sesja została zarchiwizowana."
 }

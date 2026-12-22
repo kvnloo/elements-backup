@@ -1,3 +1,4 @@
+import { canArchiveInCage } from "@t3tools/client-runtime/state/thread-list-environments";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { type M, msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { useSearchQueryHistoryStore } from "../searchQueryHistoryStore";
@@ -73,6 +74,7 @@ import {
   scopedThreadKey,
 } from "@t3tools/client-runtime/environment";
 import {
+  AuthProvidersManageScope,
   AuthOrchestrationOperateScope,
   type ContextMenuSource,
   type ScopedThreadRef,
@@ -158,6 +160,7 @@ import {
   useEnvironmentIdentities,
   useConnectedEnvironmentIds,
   useEnvironmentMachines,
+  readEnvironmentProviders,
   usePrimaryEnvironmentId,
 } from "../state/environments";
 import {
@@ -3409,6 +3412,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 canSnoozeNow: canSnooze(thread, { now: new Date().toISOString() }),
                 isRegeneratingTitle,
                 isRunning: !threadRuntimeCanArchive(thread.runtime),
+                canArchiveInCage:
+                  readEnvironmentScope(threadRef.environmentId, AuthProvidersManageScope) &&
+                  canArchiveInCage(thread, readEnvironmentProviders(threadRef.environmentId)),
                 hasCompletedRun: canMarkLatestRunUnread(thread.latestRun, thread.source),
                 canShareWithGuest: appAtomRegistry.get(
                   canShareWithGuestAtom(threadRef.environmentId),
@@ -3562,8 +3568,20 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           case "copy-thread-id":
             copyThreadIdToClipboard(thread.id, { threadId: thread.id });
             return;
+          case "archive-cage":
           case "archive": {
-            if (confirmThreadArchive) {
+            const both = clicked.value === "archive-cage";
+            if (both) {
+              if (!thread.activeProviderThreadId) return;
+              const answer = await settlePromise(() =>
+                api.dialogs.confirm(
+                  thread.title +
+                    "\n\n" +
+                    gt`This may stop work and close the terminal in Cage. Undo only restores the thread in T3 Code. Continue?`,
+                ),
+              );
+              if (answer._tag === "Failure" || !answer.value) return;
+            } else if (confirmThreadArchive) {
               const confirmed = await settlePromise(() =>
                 api.dialogs.confirm(gt`Archive thread "${{ title: thread.title }}"?`),
               );
@@ -3571,6 +3589,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             }
             let didArchive = false;
             const result = await archiveThread(threadRef, {
+              ...(both && thread.activeProviderThreadId
+                ? { confirmedCageThreadId: thread.activeProviderThreadId }
+                : {}),
               onArchived: () => {
                 didArchive = true;
               },

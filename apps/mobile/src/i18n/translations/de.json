@@ -7733,5 +7733,9 @@
   "35191466396e93e0": ["+", ["percent"], " % jetzt"],
   "eb1790e015a8b351": ["+", ["percent"], " % Wird gleich zurückgesetzt"],
   "8e371011c030c973": ["+", ["percent"], " % in ", ["duration"]],
-  "69b9a667f6add019": ["Referenz in ", ["source"]]
+  "69b9a667f6add019": ["Referenz in ", ["source"]],
+  "6b05691cea8aeec9": "Dies kann laufende Aufgaben beenden und das Terminal in Cage schließen. Rückgängig stellt den Chat nur in T3 Code wieder her. Fortfahren?",
+  "899a7152c39af82f": "In T3 Code und Cage archivieren",
+  "b6015aa8ee5cf19e": "In T3 Code und Cage archivieren…",
+  "73ca2387a6c4c2be": "Thread in T3 Code archiviert. Prüfe in Cage, ob die Sitzung archiviert wurde."
 }

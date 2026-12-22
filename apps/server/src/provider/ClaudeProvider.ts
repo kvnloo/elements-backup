@@ -47,7 +47,10 @@ import {
   spawnAndCollect,
   type ServerProviderDraft,
 } from "@t3tools/provider-core/server/snapshotProbe";
-import { resolveClaudeSdkExecutablePath } from "./Drivers/ClaudeExecutable.ts";
+import {
+  claudeExecutableArgs,
+  resolveClaudeSdkExecutablePath,
+} from "./Drivers/ClaudeExecutable.ts";
 import {
   claudeSignedOutMessage,
   hasClaudeManagedMcpConfig,
@@ -268,6 +271,7 @@ function spawnClaudeProbeOffThread({ command, args, cwd, env, signal }: ClaudeSp
 const CLAUDE_CAPABILITIES_PROBE_SETTINGS = { disableAllHooks: true };
 
 export function buildClaudeCapabilitiesProbeQueryOptions(input: {
+  readonly platform?: NodeJS.Platform;
   readonly executablePath: string;
   readonly abortController: AbortController;
   readonly environment: NodeJS.ProcessEnv;
@@ -285,6 +289,7 @@ export function buildClaudeCapabilitiesProbeQueryOptions(input: {
         : {}),
     persistSession: false,
     pathToClaudeCodeExecutable: input.executablePath,
+    executableArgs: claudeExecutableArgs(input.executablePath, input.environment, input.platform),
     abortController: input.abortController,
     settingSources: [...CLAUDE_CAPABILITIES_PROBE_SETTING_SOURCES],
     // Keep settings for slash-command discovery, but disable hooks so health checks do not run SessionStart repeatedly.
@@ -617,6 +622,7 @@ const probeClaudeCapabilities = (
             await waitForAbortSignal(abort.signal);
           })(),
           options: buildClaudeCapabilitiesProbeQueryOptions({
+            platform,
             executablePath,
             abortController: abort,
             environment: claudeEnvironment,
@@ -723,9 +729,20 @@ const runClaudeCommand = Effect.fn("runClaudeCommand")(function* (
   cwd?: string,
 ) {
   const claudeEnvironment = yield* makeClaudeEnvironment(claudeSettings, environment);
-  const spawnCommand = yield* resolveSpawnCommand(claudeSettings.binaryPath, args, {
-    env: claudeEnvironment,
-  });
+  const spawnCommand = yield* resolveSpawnCommand(
+    claudeSettings.binaryPath,
+    [
+      ...claudeExecutableArgs(
+        claudeSettings.binaryPath,
+        claudeEnvironment,
+        yield* HostProcess.Platform,
+      ),
+      ...args,
+    ],
+    {
+      env: claudeEnvironment,
+    },
+  );
   const command = ChildProcess.make(spawnCommand.command, spawnCommand.args, {
     env: claudeEnvironment,
     shell: spawnCommand.shell,

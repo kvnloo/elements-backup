@@ -12477,5 +12477,8 @@
   "c92bbabf1eecd3d7": "Förfrågningar om att gå med i T3 Connect",
   "af82430ae1f4707a": "Visa en avisering när en maskin vill ansluta. Om du stänger aviseringen eller avslår förfrågan tystas nya aviseringar i 24 timmar.",
   "01a419e11bbdf6df": "Lägg till maskin",
-  "db97f5806fa2df30": "Rapporterat namn"
+  "db97f5806fa2df30": "Rapporterat namn",
+  "6b05691cea8aeec9": "Detta kan avbryta arbetet och stänga terminalen i Cage. Ångra återställer bara tråden i T3 Code. Fortsätta?",
+  "b6015aa8ee5cf19e": "Arkivera i T3 Code och Cage…",
+  "73ca2387a6c4c2be": "Tråden har arkiverats i T3 Code. Kontrollera i Cage om sessionen har arkiverats."
 }

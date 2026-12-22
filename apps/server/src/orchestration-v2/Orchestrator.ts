@@ -19960,12 +19960,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     );
     if (command.type === "thread.create" && command.importedNativeThread !== undefined) {
       // Separate app thread locks cannot serialize the check and write of a shared provider ID.
-      return yield* nativeImportLocks.withLock(
-        nativeImportProviderThreadId(
-          command.modelSelection.instanceId,
-          command.importedNativeThread.ref,
+      return yield* threadDispatch.withSessionOpenLock(
+        nativeImportLocks.withLock(
+          nativeImportProviderThreadId(
+            command.modelSelection.instanceId,
+            command.importedNativeThread.ref,
+          ),
+          dispatch,
         ),
-        dispatch,
       );
     }
     // A fork holds its source's lock, so a source deletion and its fork never interleave. A
@@ -20003,6 +20005,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           ),
         ),
       );
+      if (command.type === "thread.unarchive")
+        return yield* threadDispatch.withSessionOpenLock(cascade);
       return yield* command.type === "thread.delete"
         ? threadDispatch.withDeletionLock(cascade)
         : cascade;

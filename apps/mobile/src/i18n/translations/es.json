@@ -7573,5 +7573,9 @@
   "35191466396e93e0": ["+", ["percent"], " % ahora"],
   "eb1790e015a8b351": ["+", ["percent"], " % Se restablece en un momento"],
   "8e371011c030c973": ["+", ["percent"], " % en ", ["duration"]],
-  "69b9a667f6add019": ["Referencia en ", ["source"]]
+  "69b9a667f6add019": ["Referencia en ", ["source"]],
+  "6b05691cea8aeec9": "Esto puede detener tareas y cerrar el terminal en Cage. Deshacer solo restaura el hilo en T3 Code. ¿Continuar?",
+  "899a7152c39af82f": "Archivar en T3 Code y Cage",
+  "b6015aa8ee5cf19e": "Archivar en T3 Code y Cage…",
+  "73ca2387a6c4c2be": "Hilo archivado en T3 Code. Comprueba en Cage si se archivó la sesión."
 }

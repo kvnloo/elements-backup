@@ -12203,5 +12203,8 @@
   "c92bbabf1eecd3d7": "T3 Connect join requests",
   "af82430ae1f4707a": "Show a notification when a machine asks to join. Dismissing or rejecting a request silences new notifications for 24 hours.",
   "01a419e11bbdf6df": "Add machine",
-  "db97f5806fa2df30": "Reported name"
+  "db97f5806fa2df30": "Reported name",
+  "6b05691cea8aeec9": "This may stop work and close the terminal in Cage. Undo only restores the thread in T3 Code. Continue?",
+  "b6015aa8ee5cf19e": "Archive in T3 Code and Cage…",
+  "73ca2387a6c4c2be": "Thread archived in T3 Code. Check Cage to confirm whether the session was archived."
 }
