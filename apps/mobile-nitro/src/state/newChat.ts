@@ -1,6 +1,7 @@
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { managedRuntimeModeDenial } from "@t3tools/client-runtime/contract-labels";
 import { deriveThreadTitleSeed } from "@t3tools/client-runtime/operations";
+import { serverConfigForCwd } from "@t3tools/client-runtime/providerSkills";
 import {
   CommandId,
   DEFAULT_PROVIDER_INTERACTION_MODE,
@@ -351,7 +352,10 @@ export async function startNewChat(input: {
     environmentProjects.projectAtom({ environmentId, projectId: draft.projectId }),
   );
   if (project === null) return { failure: mNow(msg("This project is not loaded yet.")) };
-  const config = appAtomRegistry.get(serverEnvironment.configValueAtom(environmentId));
+  const config = serverConfigForCwd(
+    appAtomRegistry.get(serverEnvironment.configValueAtom(environmentId)),
+    project.workspaceRoot || null,
+  );
   const settings = appAtomRegistry.get(
     composerSettingsAtom({ environmentId, threadId: draft.threadId }),
   );
