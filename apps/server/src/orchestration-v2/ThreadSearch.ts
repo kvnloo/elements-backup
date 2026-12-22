@@ -106,6 +106,7 @@ const SearchRequest = Schema.Struct({
   projectIds: Schema.NullOr(TokenList),
   /** Threads the caller already lists, left out before the hit limit. */
   excludedThreadIds: TokenList,
+  excludeSettled: Schema.Boolean,
 });
 const SearchRow = Schema.Struct({
   messageId: MessageId,
@@ -212,7 +213,7 @@ function buildMessageSearch(
   query: string,
   hasIndex: boolean,
   hasCjkIndex: boolean,
-): Omit<typeof SearchRequest.Type, "projectIds" | "excludedThreadIds"> | null {
+): Omit<typeof SearchRequest.Type, "projectIds" | "excludedThreadIds" | "excludeSettled"> | null {
   const { long, short, words, exact } = messageSearchTokens(query);
   if (long.length === 0) return null;
   const quoted = (tokens: ReadonlyArray<string>) =>
@@ -441,6 +442,7 @@ export const messageHitsQuery = (
     hitLimit,
     projectIds,
     excludedThreadIds,
+    excludeSettled,
   }: typeof SearchRequest.Encoded,
 ) => {
   const index = sql.literal(
@@ -473,6 +475,7 @@ export const messageHitsQuery = (
     WHERE ${searchableThreadCondition(sql, "threads")}
       AND projects.deleted_at IS NULL
       ${projectIds === null ? sql`` : sql`AND threads.project_id IN (SELECT value FROM json_each(${projectIds}))`}
+      ${excludeSettled ? sql`AND (CASE WHEN json_valid(threads.payload_json) THEN json_extract(threads.payload_json, '$.settledOverride') END) IS NOT 'settled'` : sql``}
       AND threads.thread_id NOT IN (SELECT value FROM json_each(${excludedThreadIds}))
   `;
   // SQLite checks the join to eligible after every WHERE term, so with a project scope most
@@ -643,7 +646,7 @@ export class ThreadSearch extends Context.Service<
     /** Message text matches, for clients that rank their own thread list. */
     readonly search: (
       input: OrchestrationSearchThreadsInput &
-        Pick<OrchestrationV2SearchThreadsInput, "projectIds">,
+        Pick<OrchestrationV2SearchThreadsInput, "projectIds" | "excludeSettled">,
     ) => Effect.Effect<OrchestrationSearchThreadsResult, ThreadSearchError>;
     /**
      * Title, branch, pull request, and project matches ranked as the command
@@ -933,6 +936,8 @@ export const make = Effect.gen(function* () {
   const searchMessages = Effect.fn("ThreadSearch.search")(function* (
     input: OrchestrationSearchThreadsInput & {
       readonly projectIds: ReadonlyArray<ProjectId> | null;
+      /** Leaves settled threads out before the hit limit. */
+      readonly excludeSettled?: boolean | undefined;
       /** Threads the caller already lists, which must not use up the limit. */
       readonly excludedThreadIds?: ReadonlySet<ThreadId>;
       /** Off for an agent's search, which has no use for the user's picks. */
@@ -967,6 +972,7 @@ export const make = Effect.gen(function* () {
           ...messageSearch,
           projectIds: input.projectIds,
           excludedThreadIds: [...(input.excludedThreadIds ?? [])],
+          excludeSettled: input.excludeSettled === true,
         });
       }),
     );

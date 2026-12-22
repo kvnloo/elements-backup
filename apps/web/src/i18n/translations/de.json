@@ -12983,5 +12983,11 @@
   "c92bbabf1eecd3d7": "Beitrittsanfragen für T3 Connect",
   "af82430ae1f4707a": "Benachrichtigen, wenn eine Maschine beitreten möchte. Wenn du die Benachrichtigung schließt oder die Anfrage ablehnst, erhältst du 24 Stunden lang keine neuen Benachrichtigungen.",
   "01a419e11bbdf6df": "Maschine hinzufügen",
-  "db97f5806fa2df30": "Gemeldeter Name"
+  "db97f5806fa2df30": "Gemeldeter Name",
+  "84173d68900b5a55": "Messages",
+  "8e4718c779c60cce": "Settled",
+  "f3eeac6409237001": ["Filter by project: ", ["projects"]],
+  "675ace56292fd9f2": "Filter by project",
+  "addb4a09bd1feb56": "Show results",
+  "b4c25913cfafaa5e": "Include threads"
 }

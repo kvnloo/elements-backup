@@ -11981,5 +11981,11 @@
   "c92bbabf1eecd3d7": "T3 Connect 참여 요청",
   "af82430ae1f4707a": "기기가 참여를 요청하면 알림을 표시합니다. 알림을 닫거나 요청을 거부하면 24시간 동안 새 알림이 표시되지 않습니다.",
   "01a419e11bbdf6df": "기기 추가",
-  "db97f5806fa2df30": "기기에서 알린 이름"
+  "db97f5806fa2df30": "기기에서 알린 이름",
+  "84173d68900b5a55": "Messages",
+  "8e4718c779c60cce": "Settled",
+  "f3eeac6409237001": ["Filter by project: ", ["projects"]],
+  "675ace56292fd9f2": "Filter by project",
+  "addb4a09bd1feb56": "Show results",
+  "b4c25913cfafaa5e": "Include threads"
 }
