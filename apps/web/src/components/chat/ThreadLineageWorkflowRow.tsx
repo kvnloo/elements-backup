@@ -68,6 +68,7 @@ function WorkflowMemberRow({
   provider,
   providers,
   providerEntries,
+  anyInstanceBadge,
   driver,
   onOpen,
 }: {
@@ -76,6 +77,7 @@ function WorkflowMemberRow({
   provider: ServerProvider | undefined;
   providers: ReadonlyArray<ServerProvider> | undefined;
   providerEntries: ReadonlyArray<ProviderInstanceEntry>;
+  anyInstanceBadge: boolean;
   driver: ProviderDriverKind | undefined;
   onOpen: (threadId: string, intent: SideThreadOpenIntent) => void;
 }) {
@@ -101,6 +103,7 @@ function WorkflowMemberRow({
             driver={driver}
             provider={provider}
             providerEntries={providerEntries}
+            anyInstanceBadge={anyInstanceBadge}
             status={member.status}
           />
           <span className="min-w-0 flex-1 truncate text-left" dir={textDirection(member.title)}>
@@ -142,6 +145,7 @@ export function ThreadLineageWorkflowRow({
   provider,
   providers,
   providerEntries,
+  anyInstanceBadge,
   driver,
   onOpenThread,
   onStop,
@@ -154,6 +158,7 @@ export function ThreadLineageWorkflowRow({
   readonly provider: ServerProvider | undefined;
   readonly providers: ReadonlyArray<ServerProvider> | undefined;
   readonly providerEntries: ReadonlyArray<ProviderInstanceEntry>;
+  readonly anyInstanceBadge: boolean;
   readonly driver: ProviderDriverKind | undefined;
   readonly onOpenThread: (threadId: string, intent: SideThreadOpenIntent) => void;
   readonly onStop?: (() => void) | undefined;
@@ -269,6 +274,7 @@ export function ThreadLineageWorkflowRow({
                         providers={providers}
                         providerEntries={providerEntries}
                         driver={driver}
+                        anyInstanceBadge={anyInstanceBadge}
                         onOpen={onOpenThread}
                       />
                     ))}
@@ -286,6 +292,7 @@ export function ThreadLineageWorkflowRow({
               providers={providers}
               providerEntries={providerEntries}
               driver={driver}
+              anyInstanceBadge={anyInstanceBadge}
               onOpen={onOpenThread}
             />
           ))}
