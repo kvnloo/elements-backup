@@ -20,7 +20,10 @@ import {
   type ThreadListProjectFolders,
   type ThreadListThreadRow,
 } from "@t3tools/client-runtime/state/thread-list";
-import { toggleThreadGroupCollapse } from "@t3tools/client-runtime/state/thread-groups";
+import {
+  toggleThreadGroupCollapse,
+  workingThreadGroupId,
+} from "@t3tools/client-runtime/state/thread-groups";
 import { threadJumpHintLabels } from "@t3tools/client-runtime/thread-jump-hints";
 import { computeThreadMoveAvailability } from "@t3tools/client-runtime/state/thread-order";
 import {
@@ -865,6 +868,7 @@ function ChatsContent() {
     return new Map(
       sections.flatMap((section) => [
         ...computeThreadMoveAvailability({
+          respectWorkingBoundaries: true,
           allThreads: threads,
           section,
           reorderableEnvironmentIds:
@@ -1289,7 +1293,7 @@ function ChatsContent() {
       threadListToggledGroups: toggleThreadGroupCollapse(
         readPreferences().threadListToggledGroups,
         heading.section,
-        heading.group.id,
+        heading.working ? workingThreadGroupId(heading.group.id) : heading.group.id,
       ),
     });
   }, []);

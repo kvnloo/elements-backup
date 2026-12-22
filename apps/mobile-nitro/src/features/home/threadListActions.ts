@@ -814,6 +814,7 @@ export async function moveThread(input: Thread, direction: ThreadMoveDestination
     now: nowIso,
   });
   const assignments = createThreadMovePlanner({
+    respectWorkingBoundaries: true,
     allThreads: shells,
     ordered,
     section,
@@ -842,6 +843,7 @@ export async function moveThread(input: Thread, direction: ThreadMoveDestination
           movedId: threadKey(thread),
           direction,
           assignments,
+          respectWorkingBoundaries: true,
         }),
       );
   const moved = await (async () => {

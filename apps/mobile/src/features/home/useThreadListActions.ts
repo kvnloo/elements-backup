@@ -888,6 +888,7 @@ export function useThreadListActions(): {
       queuedThreadKeys: appAtomRegistry.get(queuedThreadKeysAtom),
     });
     const assignments = createThreadMovePlanner({
+      respectWorkingBoundaries: true,
       allThreads: shells,
       ordered,
       section,
@@ -919,6 +920,7 @@ export function useThreadListActions(): {
             movedId: scopedThreadKey(thread.environmentId, thread.id),
             direction,
             assignments,
+            respectWorkingBoundaries: true,
           }),
         );
     const reorder = section === "pinned" ? reorderPinnedMutation : reorderActiveMutation;

@@ -233,6 +233,15 @@ export type SidebarListItem =
       readonly group?: string;
       /** A member of a collapsed group. It keeps its place in the order and draws no row. */
       readonly hidden?: true;
+      /** The last row its group draws, where the group's connector ends. */
+      readonly lastInGroup?: true;
+      /**
+       * The group's first member in stored order. The Working partition can list it below its
+       * heading, so drag bounds read the group's place from this row, not the first drawn.
+       */
+      readonly leader?: true;
+      /** The member after the leader in stored order; it takes the leader's place on a drag out. */
+      readonly successor?: string;
     }
   | {
       /** A thread group's heading. Its members follow it. */
@@ -241,6 +250,17 @@ export type SidebarListItem =
       readonly section: SidebarSection;
       readonly group: string;
       readonly collapsed?: true;
+    }
+  | {
+      /** A heading inside a group, folding away members that are busy but need nothing. */
+      readonly kind: "subgroup";
+      readonly key: string;
+      readonly section: SidebarSection;
+      readonly group: string;
+      readonly count: number;
+      readonly collapsed?: true;
+      /** Rows list after this heading, so its rail bridges to them even while folded. */
+      readonly rowsFollow?: true;
     }
   | { readonly kind: "marker"; readonly marker: SidebarListMarker };
 
@@ -283,8 +303,12 @@ type SidebarDropTarget = {
   readonly stays?: true;
 };
 
+// A group's Working heading sits among its members, so it does not end the group.
 const inGroup = (item: SidebarListItem | undefined, group: string) =>
-  item?.kind === "thread" && item.group === group;
+  item !== undefined &&
+  (item.kind === "thread"
+    ? item.group === group
+    : item.kind === "subgroup" && item.group === group);
 const hiddenIn = (item: SidebarListItem | undefined, group: string) =>
   item?.kind === "thread" && item.group === group && item.hidden === true;
 
@@ -356,11 +380,14 @@ export function resolveSidebarDropTarget(
   const before = moved[at - 1];
   const after = moved[at + block.length];
   const own = active.kind === "group" ? active.group : (active.group ?? null);
+  // A Working heading above the drop names its group like the rows around it.
+  const beforeGroup =
+    before?.kind === "group" || before?.kind === "subgroup" ? before.group : undefined;
   const group =
     active.kind === "group" || section === "settled" || overIndex === activeIndex
       ? own
-      : before?.kind === "group"
-        ? before.group
+      : beforeGroup !== undefined
+        ? beforeGroup
         : before?.kind === "thread" &&
             before.group !== undefined &&
             (inGroup(after, before.group) || before.group === own)
@@ -385,6 +412,8 @@ export function resolveSidebarDropTarget(
   const lead = (index: number, step: 1 | -1): string | null => {
     const item = moved[index];
     if (!item) return null;
+    // Bounds are thread order keys: a Working heading between rows has none.
+    if (item.kind === "subgroup") return lead(index + step, step);
     if (item.kind === "marker") {
       // The Pinned label and the placeholders sit inside a section, before its rows. A drop on
       // one still has the section's first row as its bound; without it the keys sort last.
@@ -395,28 +424,142 @@ export function resolveSidebarDropTarget(
     // In Active, a unit is bounded only by units of its own kind.
     if (section === "active" && loose(item) === (group !== null)) return lead(index + step, step);
     if (loose(item)) return item.key;
+    // A group sits at its stored leader's key, wherever the Working partition drew that row.
+    // Stepping within the group (an internal reorder) bounds by the neighbor instead.
+    const insideGroup =
+      active.kind === "thread" &&
+      active.group !== undefined &&
+      active.group === item.group &&
+      index + step >= 0 &&
+      moved[index + step] !== undefined &&
+      inGroup(moved[index + step], item.group!);
+    if (!insideGroup) {
+      let lo = index;
+      for (;;) {
+        const prev = moved[lo - 1];
+        if (
+          prev &&
+          (inGroup(prev, item.group!) || (prev.kind === "group" && prev.group === item.group))
+        )
+          lo -= 1;
+        else break;
+      }
+      let hi = index;
+      for (;;) {
+        const next = moved[hi];
+        if (
+          next &&
+          (inGroup(next, item.group!) || (next.kind === "group" && next.group === item.group))
+        )
+          hi += 1;
+        else break;
+      }
+      for (let i = lo; i < hi; i += 1) {
+        const candidate = moved[i]!;
+        if (
+          candidate.kind === "thread" &&
+          candidate.group === item.group &&
+          candidate.leader === true
+        )
+          return candidate.key;
+      }
+    }
     let first = index;
     while (inGroup(moved[first - 1], item.group!)) first -= 1;
     if (item.kind === "group") first += 1;
+    // A Working heading lists as a member but holds no order key.
+    while (moved[first]?.kind === "subgroup") first += 1;
     const member = moved[first];
     // A heading that lost its only member to this drag has no unit.
     return inGroup(member, item.group!) ? sidebarListItemId(member!) : lead(index + step, step);
   };
   const joins = active.kind === "thread" && group !== null;
-  const next = items[activeIndex + 1];
-  const heir =
-    active.kind === "thread" &&
-    active.group !== undefined &&
-    items[activeIndex - 1]?.kind === "group" &&
-    inGroup(next, active.group) &&
-    !(group === active.group && before?.kind === "group")
-      ? sidebarListItemId(next!)
-      : undefined;
+  // Only the group's stored leader needs a successor to take its place; another member moving
+  // out leaves the group at the leader's key. The successor is the next member in stored order
+  // and stays inside this contiguous block, so a same-group thread in another section, past a
+  // marker or heading, never takes the key. Unmarked lists keep the old displayed-first rule.
+  const heir = ((): string | undefined => {
+    if (active.kind !== "thread" || active.group === undefined) return undefined;
+    if (group === active.group && before?.kind === "group") return undefined;
+    const groupId = active.group;
+    const inBlock = (item: SidebarListItem | undefined) =>
+      item !== undefined &&
+      (inGroup(item, groupId) || (item.kind === "group" && item.group === groupId));
+    let lo = activeIndex;
+    while (inBlock(items[lo - 1])) lo -= 1;
+    let hi = activeIndex;
+    while (inBlock(items[hi])) hi += 1;
+    const blockThreads = items
+      .slice(lo, hi)
+      .filter(
+        (item): item is Extract<SidebarListItem, { kind: "thread" }> =>
+          item.kind === "thread" && item.group === groupId && item.section === active.section,
+      );
+    if (active.leader === true) {
+      const successorKey =
+        active.successor ?? blockThreads.find((item) => item.key !== active.key)?.key;
+      return successorKey !== undefined && blockThreads.some((item) => item.key === successorKey)
+        ? successorKey
+        : undefined;
+    }
+    // A block with a marked leader heirs only from that leader; the rule below is for lists
+    // built without marks, where the drawn-first member is the leader.
+    if (blockThreads.some((item) => item.leader === true)) return undefined;
+    const prev = items[activeIndex - 1];
+    if (prev?.kind !== "group" || prev.group !== groupId) return undefined;
+    return blockThreads.find((item) => item.key !== active.key)?.key;
+  })();
   let top = at;
   if (joins) while (inGroup(moved[top - 1], group)) top -= 1;
+  // A join below a Working heading bounds by the nearest thread above it, the row the preview
+  // shows last; a join before a member bounds by the group's stored leader when marked.
+  const boundsBefore: string | null = ((): string | null => {
+    if (!joins) return lead(at - 1, -1);
+    if (before?.kind === "thread") return before.key;
+    if (before?.kind === "subgroup") {
+      for (let i = at - 2; i >= 0; i -= 1) {
+        const item = moved[i];
+        if (item?.kind === "subgroup") continue;
+        if (item?.kind === "thread") return item.key;
+        break;
+      }
+    }
+    return lead(at - 2, -1);
+  })();
+  const boundsAfter: string | null = ((): string | null => {
+    if (!joins) return lead(at + block.length, 1);
+    if (!(after?.kind === "thread" && inGroup(after, group))) return null;
+    const groupId = after.group!;
+    const afterIndex = at + block.length;
+    const inBlock = (item: SidebarListItem | undefined) =>
+      item !== undefined &&
+      (inGroup(item, groupId) || (item.kind === "group" && item.group === groupId));
+    let lo = afterIndex;
+    while (inBlock(moved[lo - 1])) lo -= 1;
+    let hi = afterIndex;
+    while (inBlock(moved[hi])) hi += 1;
+    for (let i = lo; i < hi; i += 1) {
+      const candidate = moved[i]!;
+      if (candidate.kind === "thread" && candidate.leader === true) return candidate.key;
+    }
+    // An internal reorder (the thread already in this group) bounds by its neighbor instead.
+    return active.group === groupId
+      ? after.key
+      : (moved
+          .slice(lo, hi)
+          .find(
+            (candidate): candidate is Extract<SidebarListItem, { kind: "thread" }> =>
+              candidate.kind === "thread" && candidate.group === groupId,
+          )?.key ?? after.key);
+  })();
   return {
     ...(heir === undefined ? {} : { heir }),
-    ...(joins ? { above: moved.slice(top, at).map(sidebarListItemId) } : {}),
+    // Only threads take order keys; a Working heading above the drop has none to place it by.
+    ...(joins
+      ? {
+          above: moved.slice(top, at).flatMap((item) => (item.kind === "thread" ? [item.key] : [])),
+        }
+      : {}),
     ...(at === activeIndex && group === own ? { stays: true as const } : {}),
     section,
     pinnedOrder,
@@ -425,15 +568,7 @@ export function resolveSidebarDropTarget(
     group,
     ...(listsGroup && section !== "settled"
       ? {
-          bounds: {
-            before:
-              joins && before?.kind === "thread" ? before.key : lead(at - (joins ? 2 : 1), -1),
-            after: joins
-              ? inGroup(after, group)
-                ? sidebarListItemId(after!)
-                : null
-              : lead(at + block.length, 1),
-          },
+          bounds: { before: boundsBefore, after: boundsAfter },
         }
       : {}),
   };
