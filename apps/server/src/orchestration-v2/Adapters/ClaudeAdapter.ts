@@ -212,6 +212,8 @@ import * as McpGateway from "../../mcp/McpGateway.ts";
 import { prepareClaudeStdio } from "./ClaudeStdio.ts";
 import { snapshotMcpApp } from "../../mcpApps/McpAppSnapshot.ts";
 import {
+  claudeExecutableArgs,
+  isClaudeCage,
   claudeProgramReader,
   claudeProgramWasReplaced,
   resolveClaudeSdkExecutablePath,
@@ -318,6 +320,7 @@ import {
   CLAUDE_QUERY_ENDED_BEFORE_TURN_DETAIL,
   ClaudeAgentSdkQueryRunner,
   ClaudeAgentSdkQueryRunnerError,
+  claudeCapabilitiesForLauncher,
   ClaudeProviderCapabilities,
   layerQueryRunner,
   type ClaudeAdapterDriverEnv,
@@ -926,6 +929,7 @@ export class ClaudeCodeStartupExitError extends Schema.TaggedError<ClaudeCodeSta
   "ClaudeCodeStartupExitError",
   {
     status: Schema.String,
+    sessionIdInUse: Schema.optional(Schema.Boolean),
     guidance: Schema.String,
     cause: Schema.Defect(),
   },
@@ -977,6 +981,7 @@ export class ClaudeAppendSystemPromptMissingValueError extends Schema.TaggedErro
 }
 
 const isClaudeAgentSdkQueryRunnerError = Schema.is(ClaudeAgentSdkQueryRunnerError);
+const isClaudeCodeStartupExitError = Schema.is(ClaudeCodeStartupExitError);
 
 const isClaudeConversationNotFound = (cause: Cause.Cause<ClaudeAgentSdkQueryRunnerError>) => {
   const error = Cause.squash(cause);
@@ -2230,6 +2235,11 @@ export const makeClaudeQueryRunner = (
                       : startupExit !== undefined
                         ? new ClaudeCodeStartupExitError({
                             status: startupExit.status,
+                            sessionIdInUse:
+                              input.options.sessionId !== undefined &&
+                              stderrTail.includes(
+                                `Session ID ${input.options.sessionId} is already in use.`,
+                              ),
                             guidance: providerProcessExitGuidance(stderrTail),
                             cause,
                           })
@@ -2890,6 +2900,7 @@ const subagentInstructions =
     });
 
 export function makeClaudeQueryOptions(input: {
+  readonly platform?: NodeJS.Platform;
   readonly modelSelection: ModelSelection;
   readonly modelCatalog?: ClaudeModelCatalog;
   readonly nativeThreadId: string;
@@ -3071,7 +3082,14 @@ export function makeClaudeQueryOptions(input: {
       ? {}
       : { supportedDialogKinds: input.supportedDialogKinds }),
     ...(input.settings?.binaryPath
-      ? { pathToClaudeCodeExecutable: input.settings.binaryPath }
+      ? {
+          pathToClaudeCodeExecutable: input.settings.binaryPath,
+          executableArgs: claudeExecutableArgs(
+            input.settings.binaryPath,
+            environment,
+            input.platform,
+          ),
+        }
       : {}),
     ...(environment === undefined ? {} : { env: environment }),
     ...(input.mcpServers === undefined ? {} : { mcpServers: input.mcpServers }),
@@ -3320,6 +3338,7 @@ function claudeHttpMcpServer(transport: Extract<ResolvedMcpServer["transport"], 
 }
 
 function providerSession(input: {
+  readonly capabilities: OrchestrationV2ProviderSession["capabilities"];
   readonly providerSessionId: OrchestrationV2ProviderSession["id"];
   readonly providerInstanceId: ProviderInstanceId;
   readonly cwd: string | null;
@@ -3333,7 +3352,7 @@ function providerSession(input: {
     status: "ready",
     cwd: input.cwd ?? process.cwd(),
     model: input.model,
-    capabilities: ClaudeProviderCapabilities,
+    capabilities: input.capabilities,
     createdAt: input.now,
     updatedAt: input.now,
     lastError: null,
@@ -6889,6 +6908,8 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
   ).pipe(Effect.provideService(Path.Path, path));
   const hostEnvironment = yield* HostProcess.Environment;
   const hostPlatform = yield* HostProcess.Platform;
+  const cage = isClaudeCage(adapterOptions.settings.binaryPath, hostPlatform);
+  const capabilities = claudeCapabilitiesForLauncher(cage);
   const hostHome = yield* HostProcess.HomeDirectory;
   const customHome =
     adapterOptions.settings.homePath.trim().length > 0 ||
@@ -7138,7 +7159,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
     instanceId: adapterOptions.instanceId,
     driver: CLAUDE_PROVIDER,
     getCapabilities: Effect.fn("ClaudeAdapter.getCapabilities")(function () {
-      return Effect.succeed(ClaudeProviderCapabilities);
+      return Effect.succeed(capabilities);
     }),
     planSelectionTransition: Effect.fn("ClaudeAdapter.planSelectionTransition")(function () {
       return Effect.succeed(turnScopedSelectionTransition());
@@ -7160,10 +7181,15 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
     openSession: Effect.fn("ClaudeAdapter.openSession")(
       function* (input: ProviderAdapter.ProviderAdapterOpenSessionInput) {
         const promptSuggestionsEnabled = input.promptSuggestions ?? Effect.succeed(false);
-        const backgroundCompactionEnabled = input.backgroundCompaction ?? Effect.succeed(false);
+        // Cage keeps the transcript in the guest. Leave Claude's precompute enabled
+        // because T3 cannot prepare a compacted copy on the host.
+        const backgroundCompactionEnabled = cage
+          ? Effect.succeed(false)
+          : (input.backgroundCompaction ?? Effect.succeed(false));
         const sessionScope = yield* Effect.scope;
         const now = yield* DateTime.now;
         const session = providerSession({
+          capabilities,
           providerSessionId: input.providerSessionId,
           providerInstanceId: adapterOptions.instanceId,
           cwd: input.runtimePolicy.cwd,
@@ -16402,6 +16428,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             mcpOverrides.sdkSettings,
           );
           const queryOptions = makeClaudeQueryOptions({
+            platform: hostPlatform,
             agentFeedback: turnInput.agentFeedback ?? "off",
             modelSelection: turnInput.modelSelection,
             modelCatalog: catalog,
@@ -16731,6 +16758,17 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                   context.exitCause = exit.cause;
                   if (isClaudeConversationNotFound(exit.cause)) {
                     missingNativeThreads.add(context.nativeThreadId);
+                  } else if (cage && !context.resumed && !context.receivedInit) {
+                    // A failed first start can leave a guest transcript. Only switch to resume
+                    // on a confirmed collision, and never replay the prompt automatically.
+                    const error = Cause.squash(exit.cause);
+                    if (
+                      isClaudeAgentSdkQueryRunnerError(error) &&
+                      isClaudeCodeStartupExitError(error.cause) &&
+                      error.cause.sessionIdInUse
+                    ) {
+                      yield* markOpenedNativeThread(context.nativeThreadId);
+                    }
                   }
                 }
                 const heldContext = yield* Ref.get(activeTurn);
@@ -18348,10 +18386,12 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                     detail: `Claude Code has no conversation ${nativeThreadId} to resume.`,
                   });
                 }
-                // An unreadable transcript leaves the resume to the CLI.
-                const transcript = yield* claudeTranscriptState(nativeThreadId).pipe(
-                  Effect.orElseSucceed(() => "unreadable" as const),
-                );
+                // Cage keeps transcripts in the guest. Let its CLI validate the session ID.
+                const transcript = cage
+                  ? "guest"
+                  : yield* claudeTranscriptState(nativeThreadId).pipe(
+                      Effect.orElseSucceed(() => "unreadable" as const),
+                    );
                 // This home (CLAUDE_CONFIG_DIR) has no such conversation, e.g. after a move to
                 // another instance; failing hands the thread's history to a fresh session.
                 if (
@@ -18366,7 +18406,10 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 }
                 // A session imported from the terminal has history but no T3
                 // provider turns; opening it with sessionId fails "already in use".
-                if (transcript === "conversation") {
+                if (
+                  transcript === "conversation" ||
+                  (transcript === "guest" && threadInput.importedNativeSession)
+                ) {
                   yield* Ref.update(openedNativeThreads, (current) =>
                     current.has(nativeThreadId) ? current : new Set(current).add(nativeThreadId),
                   );

@@ -695,6 +695,40 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
     assert.equal(ClaudeAdapter.claudeResumeSessionAt(messages), head);
   });
 
+  it.effect("resumes a Cage session through the selected account and uses portable forks", () =>
+    Effect.gen(function* () {
+      const settings = { ...DEFAULT_CLAUDE_SETTINGS, binaryPath: "/usr/lib/claude-cage/cage" };
+      const configDir = yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped();
+      let claimed = false;
+      const { adapter, runtime, startTurn, providerThread, claude } = yield* makeClaudeHarness({
+        settings,
+        environment: { CLAUDE_CONFIG_DIR: configDir, T3_CAGE_ACCOUNT: "work" },
+        backgroundCompaction: true,
+        query: {
+          claimBackgroundCompaction: Effect.sync(() => {
+            claimed = true;
+            return true;
+          }),
+        },
+      });
+      const resumed = yield* runtime.resumeThread({
+        providerThread: { ...providerThread, providerSessionId: null, status: "not_loaded" },
+      });
+      yield* startTurn("Continue", { providerThread: resumed, providerTurnOrdinal: 2 });
+      assert.isFalse(claimed, "Cage must leave Claude’s own compaction enabled");
+      const capabilities = yield* adapter.getCapabilities();
+      assert.isFalse(capabilities.threads.canForkThread);
+      assert.isTrue(capabilities.context.supportsFullThreadHandoff);
+      assert.deepEqual(runtime.providerSession.capabilities, capabilities);
+      const options = claude.latestOptions();
+      assert.isDefined(options);
+      assert.equal(options.pathToClaudeCodeExecutable, "/usr/lib/claude-cage/cage");
+      assert.deepEqual(options.executableArgs, ["account", "run", "work", "--"]);
+      assert.equal(options.cwd, "/workspace");
+      assert.equal(options.resume, NATIVE_SESSION);
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
   it.each([
     ["--permission-mode acceptEdits", "acceptEdits"],
     ["--dangerously-skip-permissions", "bypassPermissions"],
@@ -9527,18 +9561,27 @@ describe("ClaudeAdapter background tasks, wakes, ScheduleWakeup, Monitor, Stop &
       }).pipe(Effect.provide(layerAdapterTest)),
   );
 
-  it.effect(
-    "marks an attached turn promptDropped and opens fresh when a new Claude process exits before init",
-    () =>
+  it.effect.each([
+    { cage: false, sessionIdInUse: false },
+    { cage: false, sessionIdInUse: true },
+    { cage: true, sessionIdInUse: false },
+    { cage: true, sessionIdInUse: true },
+  ])(
+    "drops prompts on exit before init and resumes only a confirmed Cage collision (cage=$cage, inUse=$sessionIdInUse)",
+    ({ cage, sessionIdInUse }) =>
       Effect.gen(function* () {
         const sessionInits = yield* Queue.unbounded<void>();
         const h = yield* makeClaudeHarness({
+          settings: cage
+            ? { ...DEFAULT_CLAUDE_SETTINGS, binaryPath: "/usr/lib/claude-cage/cage" }
+            : DEFAULT_CLAUDE_SETTINGS,
           onSessionInit: () => Queue.offer(sessionInits, undefined).pipe(Effect.asVoid),
         });
         const startupExitError = () =>
           new ClaudeAdapter.ClaudeAgentSdkQueryRunnerError({
             method: "fromAsyncIterable",
             cause: new ClaudeAdapter.ClaudeCodeStartupExitError({
+              sessionIdInUse,
               status: "Claude Code process exited with code 1",
               guidance: "Check the server logs for the provider's output, then retry the turn.",
               cause: new Error("Claude Code process exited with code 1"),
@@ -9560,7 +9603,7 @@ describe("ClaudeAdapter background tasks, wakes, ScheduleWakeup, Monitor, Stop &
         yield* h.startTurn("Attempt 3.", { providerTurnOrdinal: 3, nativeThreadHasTurns: false });
         assert.deepStrictEqual(
           h.claude.openedInputs().map((i) => i.options.resume !== undefined),
-          [false, false, true],
+          [false, cage && sessionIdInUse, true],
         );
       }).pipe(Effect.provide(layerAdapterTest)),
   );
