@@ -12,6 +12,13 @@ import {
   settlePromise,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import {
+  deriveProjectionRevertTurnCounts,
+  resolveRevertConfirmDialogCopy,
+  resolveUnrestoredRepositoriesWarning,
+  supportsThreadConversationRollback,
+} from "@t3tools/client-runtime/state/thread-rewind";
+import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
@@ -170,6 +177,10 @@ import {
   type LayoutVariant,
 } from "../../lib/layout";
 import { editPendingThreadMessage } from "../../state/edit-pending-thread-message";
+import {
+  resolveMobileRevertFileRestoreScope,
+  revertThreadCheckpointMessage,
+} from "../../state/revert-thread-checkpoint";
 import { environmentCatalog } from "../../connection/catalog";
 import { useThreadDevicePreviewCount } from "../../state/device";
 import { ThreadBrowserFloat } from "../browser/ThreadBrowserFloat";
@@ -203,10 +214,12 @@ import {
   buildThreadFeed,
   createThreadFeedCache,
   threadFeedEntryMatchesSource,
+  threadFeedRunIsUnsettled,
   type PendingApproval,
   type PendingUserInput,
   type ThreadFeedEntry,
   type ThreadFeedLatestRun,
+  type ThreadFeedMessage,
 } from "@t3tools/client-runtime/work-log/thread-feed";
 import { acknowledgedThreadMessagesAtom } from "../../state/acknowledged-thread-messages";
 import { pendingThreadCreationMessage } from "../../state/pending-thread-creation";
@@ -478,9 +491,15 @@ const EMPTY_TIMELINE_SEQUENCE_ATOM = Atom.make(0).pipe(
 function ThreadTimelineFeed(
   props: Omit<ComponentProps<typeof ThreadFeed>, "feed"> & {
     readonly pendingCreationMessage: QueuedThreadMessage | null;
+    readonly revertContext?: {
+      readonly canOperateThread: boolean;
+      readonly isProviderSubagent: boolean;
+      readonly providers: T3ServerConfig["providers"];
+      readonly fallbackProviderInstanceId: string | null;
+    };
   },
 ) {
-  const { pendingCreationMessage, ...feedProps } = props;
+  const { pendingCreationMessage, revertContext, ...feedProps } = props;
   const resolve = useMessages();
   const locale = useLocale();
   const timelineVisibleTurnItems = useTimelineVisibleTurnItems(feedProps.detailRef);
@@ -522,7 +541,37 @@ function ThreadTimelineFeed(
     pendingAcknowledgments,
     pendingCreation.length > 0 ? pendingCreationMessage : null,
   );
-  return <ThreadFeed {...feedProps} feed={feed} />;
+  const projection = structure?.projection ?? null;
+  const activeProviderInstanceId =
+    projection?.providerThreads.find(
+      (candidate) => candidate.id === projection.thread.activeProviderThreadId,
+    )?.providerInstanceId ?? null;
+  const supportsConversationRollback =
+    revertContext !== undefined &&
+    supportsThreadConversationRollback({
+      canOperateThread: revertContext.canOperateThread,
+      isProviderSubagent: revertContext.isProviderSubagent,
+      providers: revertContext.providers,
+      activeProviderInstanceId,
+      fallbackProviderInstanceId: revertContext.fallbackProviderInstanceId,
+    });
+  const unsettledRunId = threadFeedRunIsUnsettled(feedProps.latestRun)
+    ? feedProps.latestRun.runId
+    : null;
+  const revertTurnCountByMessageId = deriveProjectionRevertTurnCounts({
+    projection,
+    supportsConversationRollback,
+    hasMoreHistory: feedProps.historyControls?.hasMoreHistory === true,
+    historyGaps: feedProps.historyControls?.gaps,
+    unsettledRunId,
+  });
+  return (
+    <ThreadFeed
+      {...feedProps}
+      feed={feed}
+      revertTurnCountByMessageId={revertTurnCountByMessageId}
+    />
+  );
 }
 
 // Anchors, the submitted message, follow state and pending scrolls belong to
@@ -707,6 +756,12 @@ function ThreadDetailBody(
   const interruptThreadTurn = useAtomCommand(threadEnvironment.interruptTurn, {
     reportFailure: false,
   });
+  const revertThreadCheckpoint = useAtomCommand(threadEnvironment.revertCheckpoint, {
+    reportFailure: false,
+  });
+  const [revertingCheckpoint, setRevertingCheckpoint] = useState(false);
+  const revertInFlightRef = useRef(false);
+  const revertPromptingRef = useRef(false);
   const unsnoozeThread = useAtomCommand(threadEnvironment.unsnooze, { reportFailure: false });
   const unsettleThread = useAtomCommand(threadEnvironment.unsettle, { reportFailure: false });
   const canTriageThread = !useEnvironmentScopeDenied(
@@ -1672,6 +1727,131 @@ function ThreadDetailBody(
     }
   };
 
+  const canRevertUserMessage =
+    props.canOperateThread &&
+    !isProviderSubagent &&
+    !composerSlotHidden &&
+    props.selectedThreadDetailRef !== null &&
+    props.composerDraftKey !== null;
+  const revertDisabled =
+    revertingCheckpoint ||
+    props.activeThreadBusy ||
+    props.queuedMessages.length > 0 ||
+    props.isSavingQueuedEdit ||
+    props.draftMode?.interactionLocked === true;
+
+  const handleRevertUserMessage = useStableCallback(
+    async (turnCount: number, message: ThreadFeedMessage) => {
+      if (
+        revertInFlightRef.current ||
+        revertPromptingRef.current ||
+        !canRevertUserMessage ||
+        props.selectedThreadDetailRef === null ||
+        props.composerDraftKey === null
+      ) {
+        return;
+      }
+      if (props.connectionStateLabel !== "available") {
+        Dialog.alert(
+          gt`Edit from here`,
+          props.environmentLabel
+            ? gt`Reconnect ${{ environment: props.environmentLabel }} before reverting checkpoints.`
+            : gt`The environment is not connected.`,
+        );
+        return;
+      }
+      if (props.activeThreadBusy || props.queuedMessages.length > 0) {
+        Dialog.alert(
+          gt`Edit from here`,
+          gt`Interrupt the current turn before reverting checkpoints.`,
+        );
+        return;
+      }
+      const detailRef = props.selectedThreadDetailRef;
+      const draftKey = props.composerDraftKey;
+      const environmentId = props.environmentId;
+      const threadId = props.selectedThread.id;
+      const worktreePath = props.selectedThread.worktreePath;
+      const scope = threadScope.current.signal;
+      revertPromptingRef.current = true;
+      const scopeResult = await settlePromise(() =>
+        resolveMobileRevertFileRestoreScope({
+          detailRef,
+          environmentId,
+          worktreePath,
+          turnCount,
+        }),
+      );
+      revertPromptingRef.current = false;
+      if (scope.aborted) return;
+      const fileRestore = AsyncResult.isSuccess(scopeResult) ? scopeResult.value : null;
+      const copy = resolveRevertConfirmDialogCopy(fileRestore, messages);
+      const runRevert = async (restoreFiles: boolean) => {
+        if (revertInFlightRef.current) return;
+        revertInFlightRef.current = true;
+        setRevertingCheckpoint(true);
+        const latestProjection = Option.getOrNull(
+          appAtomRegistry.get(environmentThreadDetails.stateAtom(detailRef)).data,
+        );
+        const outcome = await settlePromise(() =>
+          revertThreadCheckpointMessage({
+            environmentId,
+            threadId,
+            draftKey,
+            message,
+            turnCount,
+            restoreFiles,
+            projection: latestProjection,
+            revertThreadCheckpoint,
+          }),
+        );
+        revertInFlightRef.current = false;
+        setRevertingCheckpoint(false);
+        if (AsyncResult.isFailure(outcome)) {
+          const error = squashAtomCommandFailure(outcome);
+          Dialog.alert(
+            gt`Could not rewind conversation`,
+            errorDisplayMessage(error, messages) ?? gt`Failed to revert thread state.`,
+          );
+          return;
+        }
+        if (outcome.value.unrestoredRepositories.length > 0) {
+          const warning = resolveUnrestoredRepositoriesWarning(
+            outcome.value.unrestoredRepositories,
+            messages,
+          );
+          Dialog.alert(warning.title, warning.description);
+        }
+        if (!scope.aborted && selectedThreadKey === scopedThreadKey(environmentId, threadId)) {
+          requestAnimationFrame(() => {
+            if (!scope.aborted) composerEditorRef.current?.focus();
+          });
+        }
+      };
+      Dialog.alert(copy.title, copy.message, [
+        { text: copy.cancelLabel, style: "cancel" },
+        ...(copy.restoreFilesLabel !== null
+          ? [
+              {
+                text: copy.restoreFilesLabel,
+                style: "destructive" as const,
+                onPress: () => {
+                  void runRevert(true);
+                },
+              },
+            ]
+          : []),
+        {
+          text: copy.keepChangesLabel,
+          style: "default",
+          onPress: () => {
+            void runRevert(false);
+          },
+        },
+      ]);
+    },
+  );
+
   const collapseComposer = () => {
     composerEditorRef.current?.blur();
   };
@@ -1824,6 +2004,8 @@ function ThreadDetailBody(
     // Cancel on the edit banner would discard it.
     onEditPendingMessage:
       isProviderSubagent || pendingMessageEditBlocked ? null : handleEditPendingMessage,
+    revertDisabled,
+    onRevertUserMessage: canRevertUserMessage ? handleRevertUserMessage : null,
     contentPresentation: props.contentPresentation,
     syncing: props.syncing,
     threadTitle: props.selectedThread.title,
@@ -1910,6 +2092,13 @@ function ThreadDetailBody(
                     <ThreadTimelineFeed
                       {...feedProps}
                       pendingCreationMessage={props.pendingCreationMessage ?? null}
+                      revertContext={{
+                        canOperateThread: props.canOperateThread,
+                        isProviderSubagent,
+                        providers: props.serverConfig?.providers ?? [],
+                        fallbackProviderInstanceId:
+                          props.selectedThread.modelSelection.instanceId ?? null,
+                      }}
                     />
                   )}
                 </McpServerIconsProvider>
