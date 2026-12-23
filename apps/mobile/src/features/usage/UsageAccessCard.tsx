@@ -105,9 +105,7 @@ export function UsageAccessCard({ prompts }: { readonly prompts: readonly UsageA
         detail={gt`T3 Code reads these from each agent, system-wide. Pick which agents to allow.`}
       />
       <View className="gap-5">
-        <SettingsSection
-          footer={gt`You can change this for each agent in web or desktop Settings → Providers.`}
-        >
+        <SettingsSection footer={gt`You can change this for each agent in Settings → Providers.`}>
           {prompts.map((prompt) => {
             const key = promptKey(prompt);
             const snapshot = providersByEnvironment

@@ -1,3 +1,4 @@
+import { usageAccessReadsDetail } from "@t3tools/client-runtime/state/usage-access";
 import { providerVersionState } from "@t3tools/client-runtime/provider-update";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import {
@@ -94,8 +95,6 @@ import { ProviderModelsSection } from "./ProviderModelsSection";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { ProviderAccentColorPicker } from "./ProviderAccentColorPicker";
 import { RedactedSensitiveText } from "./RedactedSensitiveText";
-import { PROVIDER_PRESENTATION } from "../usage/usageProviders";
-import { UsageAccessReads } from "../usage/UsageAccessReads";
 import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
 import { AcpSessionManagementSection } from "./AcpSessionManagementSection";
 import { FoldedSettingsSection } from "./FoldedSettingsSection";
@@ -793,9 +792,7 @@ export function ProviderInstanceCard({
     onUpdate(withProviderEnabled(instance, value));
   };
 
-  const readsUsage = Object.values(PROVIDER_PRESENTATION).some(
-    (presentation) => presentation.driverKind === instance.driver,
-  );
+  const usageAccessReads = usageAccessReadsDetail(instance.driver, m);
   const updateUsageAccess = (allowed: boolean) =>
     onUpdate({ ...instance, usageAccess: allowed ? "allowed" : "denied" });
 
@@ -1232,10 +1229,10 @@ export function ProviderInstanceCard({
             </div>
           }
         />
-        {readsUsage ? (
+        {usageAccessReads !== null ? (
           <SettingsRow
             title={gt`Usage access`}
-            description={<UsageAccessReads driver={instance.driver} />}
+            description={usageAccessReads}
             control={
               <Switch
                 checked={instance.usageAccess === "allowed"}

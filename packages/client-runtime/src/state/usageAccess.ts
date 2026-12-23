@@ -86,3 +86,37 @@ export function usageAccessReadsLabel(driver: string, resolve: M = mSource): str
       return resolve(msg("Session history"));
   }
 }
+
+/**
+ * What usage access lets T3 Code read for an agent, in full. Null for one whose usage it can't
+ * read. Keep in step with the agent's usage reader.
+ */
+export function usageAccessReadsDetail(driver: string, resolve: M = mSource): string | null {
+  switch (driver) {
+    case "claudeAgent":
+      return resolve(
+        msg(
+          "Reads its session history, and its sign-in to match limits to your account and ask Anthropic for your reset credits.",
+        ),
+      );
+    case "opencode":
+      return resolve(
+        msg("Reads its usage database, and its Go key to ask OpenCode for your Go limits."),
+      );
+    case "antigravity":
+      return resolve(
+        msg("Reads its conversation history, and its sign-in to ask Google for your limits."),
+      );
+    case "cursor":
+      return resolve(
+        msg("Asks Grok Build for your account's usage, using the API key you gave T3 Code."),
+      );
+    case "codex":
+    case "grok":
+    case "pi":
+    case "muse":
+      return resolve(msg("Reads its session history."));
+    default:
+      return null;
+  }
+}
