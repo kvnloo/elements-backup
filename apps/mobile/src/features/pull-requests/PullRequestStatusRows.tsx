@@ -306,7 +306,9 @@ export function PullRequestReviewersRow(props: RowProps) {
   );
   const summary = pullRequestReviewSummary(props.pr, activity.data, m);
   const status = presentPullRequestReviewStatus(props.pr.reviewStatus, props.pr.reviewers, m);
-  const reviews = status?.reviews ?? summary.reviews;
+  const reviews: ReadonlyArray<
+    (typeof summary.reviews)[number] | NonNullable<typeof status>["reviews"][number]
+  > = status?.reviews ?? summary.reviews;
   const canWrite = useAtomValue(
     composerPullRequests.requestReviewers.permissionAtom(
       pullRequestTarget(props.params).environmentId,
@@ -378,7 +380,7 @@ export function PullRequestReviewersRow(props: RowProps) {
               </Text>
               {"showLabel" in review && review.showLabel ? (
                 <Text className="shrink-0 text-sm text-foreground-muted">{review.label}</Text>
-              ) : review.outdated ? (
+              ) : review.reviewState === "APPROVED" && review.outdated ? (
                 <Text className="shrink-0 text-sm text-foreground-muted">{gt`Outdated`}</Text>
               ) : null}
             </View>
@@ -387,7 +389,9 @@ export function PullRequestReviewersRow(props: RowProps) {
             props.pr.reviewers
               .filter(
                 (reviewer) =>
-                  !summary.reviews.some((review) => review.author?.login === reviewer.login),
+                  !summary.reviews.some(
+                    (review) => review.author?.login.toLowerCase() === reviewer.login.toLowerCase(),
+                  ),
               )
               .map((reviewer) => (
                 <View

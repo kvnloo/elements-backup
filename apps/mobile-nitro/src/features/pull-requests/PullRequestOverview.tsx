@@ -412,7 +412,9 @@ function ReviewersRow(props: {
   const open = expanded.has("reviewers");
   const summary = pullRequestReviewSummary(props.pr, props.activity, m);
   const status = presentPullRequestReviewStatus(props.pr.reviewStatus, props.pr.reviewers, m);
-  const reviews = status?.reviews ?? summary.reviews;
+  const reviews: ReadonlyArray<
+    (typeof summary.reviews)[number] | NonNullable<typeof status>["reviews"][number]
+  > = status?.reviews ?? summary.reviews;
   return (
     <View>
       <CardRow
@@ -467,7 +469,7 @@ function ReviewersRow(props: {
                 <Text fontSize={14} color={theme.secondary}>
                   {review.label}
                 </Text>
-              ) : review.outdated ? (
+              ) : review.reviewState === "APPROVED" && review.outdated ? (
                 <Text fontSize={14} color={theme.secondary}>
                   {m(msg("Outdated"))}
                 </Text>
@@ -478,7 +480,9 @@ function ReviewersRow(props: {
             props.pr.reviewers
               .filter(
                 (reviewer) =>
-                  !summary.reviews.some((review) => review.author?.login === reviewer.login),
+                  !summary.reviews.some(
+                    (review) => review.author?.login.toLowerCase() === reviewer.login.toLowerCase(),
+                  ),
               )
               .map((reviewer) => (
                 <View
