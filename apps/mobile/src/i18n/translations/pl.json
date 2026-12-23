@@ -8460,5 +8460,15 @@
   "6d29eb163aa86dc7": ["Wygasa za ", ["duration"]],
   "414ba0bf9da5e49a": "To połączenie nie widzi, kiedy link zostanie użyty lub unieważniony, więc link może już nie działać.",
   "248998a27f8071ad": "Każdy, kto ma ten kod, może się połączyć. Działa raz i nie zostanie ponownie pokazany po opuszczeniu tej strony.",
-  "ba804d5da65a41af": "Zostanie teraz rozłączony. Jeśli to inne urządzenie, musi zostać tu zatwierdzone, zanim będzie mogło połączyć się ponownie."
+  "ba804d5da65a41af": "Zostanie teraz rozłączony. Jeśli to inne urządzenie, musi zostać tu zatwierdzone, zanim będzie mogło połączyć się ponownie.",  "c4a614427d045f96": "Anuluj",
+  "bf587ec07350b1ba": "Zawsze zezwalaj w tej sesji",
+  "b4707ca271ed6492": "Odrzuć",
+  "53ba69bbc26f9ad6": "Zezwól w tym wątku",
+  "a33947f17a81a235": "Zatwierdź",
+  "bb83060b761c8f25": "Zawsze zezwalaj",
+  "c9abb1f1d73b02f5": "Zatwierdzenie polecenia",
+  "477d148a74f0ac47": "Zatwierdzenie zmiany pliku",
+  "869abeccaab20e89": "Zatwierdzenie odczytu pliku",
+  "aeb4576691e3b4e5": "Zatwierdzenie uprawnienia aplikacji",
+  "d59f43c16eeb635a": "Zatwierdzenie dostępu aplikacji"
 }

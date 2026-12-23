@@ -8003,5 +8003,15 @@
   "6d29eb163aa86dc7": ["Läuft in ", ["duration"], " ab"],
   "414ba0bf9da5e49a": "Diese Verbindung kann nicht sehen, wann der Link verwendet oder widerrufen wird. Er funktioniert also möglicherweise schon nicht mehr.",
   "248998a27f8071ad": "Jeder mit diesem Code kann sich verbinden. Er funktioniert einmal und wird nach dem Verlassen dieser Seite nicht mehr angezeigt.",
-  "ba804d5da65a41af": "Er wird jetzt getrennt. Ist es ein anderes Gerät, muss es hier genehmigt werden, bevor es sich erneut verbinden kann."
+  "ba804d5da65a41af": "Er wird jetzt getrennt. Ist es ein anderes Gerät, muss es hier genehmigt werden, bevor es sich erneut verbinden kann.",  "c4a614427d045f96": "Abbrechen",
+  "bf587ec07350b1ba": "In dieser Sitzung immer erlauben",
+  "b4707ca271ed6492": "Ablehnen",
+  "53ba69bbc26f9ad6": "Für diesen Thread erlauben",
+  "a33947f17a81a235": "Genehmigen",
+  "bb83060b761c8f25": "Immer erlauben",
+  "c9abb1f1d73b02f5": "Befehlsgenehmigung",
+  "477d148a74f0ac47": "Genehmigung der Dateiänderung",
+  "869abeccaab20e89": "Genehmigung zum Lesen der Datei",
+  "aeb4576691e3b4e5": "Genehmigung der App-Berechtigung",
+  "d59f43c16eeb635a": "Genehmigung des App-Zugriffs"
 }

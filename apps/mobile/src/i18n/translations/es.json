@@ -7843,5 +7843,15 @@
   "6d29eb163aa86dc7": ["Caduca en ", ["duration"]],
   "414ba0bf9da5e49a": "Esta conexión no puede ver cuándo se usa o se revoca el enlace, así que puede que ya haya dejado de funcionar.",
   "248998a27f8071ad": "Cualquiera que tenga este código puede conectarse. Funciona una sola vez y no se vuelve a mostrar cuando sales de esta página.",
-  "ba804d5da65a41af": "Se desconecta ahora. Si es otro dispositivo, tiene que aprobarse aquí antes de poder volver a conectarse."
+  "ba804d5da65a41af": "Se desconecta ahora. Si es otro dispositivo, tiene que aprobarse aquí antes de poder volver a conectarse.",  "c4a614427d045f96": "Cancelar",
+  "bf587ec07350b1ba": "Permitir siempre en esta sesión",
+  "b4707ca271ed6492": "Rechazar",
+  "53ba69bbc26f9ad6": "Permitir en este hilo",
+  "a33947f17a81a235": "Aprobar",
+  "bb83060b761c8f25": "Permitir siempre",
+  "c9abb1f1d73b02f5": "Aprobación de comando",
+  "477d148a74f0ac47": "Aprobación de cambio de archivo",
+  "869abeccaab20e89": "Aprobación de lectura de archivo",
+  "aeb4576691e3b4e5": "Aprobación de permiso de app",
+  "d59f43c16eeb635a": "Aprobación de acceso de app"
 }

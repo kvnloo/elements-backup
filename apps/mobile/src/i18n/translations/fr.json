@@ -7863,5 +7863,15 @@
   "6d29eb163aa86dc7": ["Expire dans ", ["duration"]],
   "414ba0bf9da5e49a": "Cette connexion ne peut pas voir quand le lien est utilisé ou révoqué : il ne fonctionne peut-être déjà plus.",
   "248998a27f8071ad": "Toute personne disposant de ce code peut se connecter. Il fonctionne une seule fois et n’est plus affiché une fois cette page quittée.",
-  "ba804d5da65a41af": "Il est déconnecté immédiatement. S’il s’agit d’un autre appareil, il doit être approuvé ici avant de pouvoir se reconnecter."
+  "ba804d5da65a41af": "Il est déconnecté immédiatement. S’il s’agit d’un autre appareil, il doit être approuvé ici avant de pouvoir se reconnecter.",  "c4a614427d045f96": "Annuler",
+  "bf587ec07350b1ba": "Toujours autoriser pour cette session",
+  "b4707ca271ed6492": "Refuser",
+  "53ba69bbc26f9ad6": "Autoriser pour ce fil",
+  "a33947f17a81a235": "Approuver",
+  "bb83060b761c8f25": "Toujours autoriser",
+  "c9abb1f1d73b02f5": "Approbation de commande",
+  "477d148a74f0ac47": "Approbation de modification de fichier",
+  "869abeccaab20e89": "Approbation de lecture de fichier",
+  "aeb4576691e3b4e5": "Approbation d’autorisation d’app",
+  "d59f43c16eeb635a": "Approbation d’accès d’app"
 }

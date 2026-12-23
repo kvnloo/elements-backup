@@ -12568,5 +12568,7 @@
   "8dd67277f2d1cd24": "Godkännande för nya enheter är avstängt, så en återkallad enhet som är inloggad på ditt T3 Connect-konto kan ansluta igen på egen hand.",
   "2a2edb6abfed5ac8": "Anslut miljön för att hantera vem som har åtkomst till den.",
   "084c575a3deafc62": "Den här anslutningen har inte behörighet att hantera åtkomst.",
-  "05eafb32f5469017": "Återkallade åtkomsten för alla andra enheter"
+  "05eafb32f5469017": "Återkallade åtkomsten för alla andra enheter",  "47e42d183b693f86": "Tillåt en gång",
+  "53ba69bbc26f9ad6": "Tillåt i den här tråden",
+  "bb83060b761c8f25": "Tillåt alltid"
 }

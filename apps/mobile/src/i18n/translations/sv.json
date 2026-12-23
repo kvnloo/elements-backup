@@ -7603,5 +7603,15 @@
   "6d29eb163aa86dc7": ["Går ut om ", ["duration"]],
   "414ba0bf9da5e49a": "Den här anslutningen kan inte se när länken används eller återkallas, så den kan redan ha slutat fungera.",
   "248998a27f8071ad": "Alla som har koden kan ansluta. Den fungerar en gång och visas inte igen när du har lämnat sidan.",
-  "ba804d5da65a41af": "Den kopplas från nu. Om det är en annan enhet måste den godkännas här innan den kan ansluta igen."
+  "ba804d5da65a41af": "Den kopplas från nu. Om det är en annan enhet måste den godkännas här innan den kan ansluta igen.",  "c4a614427d045f96": "Avbryt",
+  "bf587ec07350b1ba": "Tillåt alltid under den här sessionen",
+  "b4707ca271ed6492": "Avböj",
+  "53ba69bbc26f9ad6": "Tillåt i den här tråden",
+  "a33947f17a81a235": "Godkänn",
+  "bb83060b761c8f25": "Tillåt alltid",
+  "c9abb1f1d73b02f5": "Godkännande av kommando",
+  "477d148a74f0ac47": "Godkännande av filändring",
+  "869abeccaab20e89": "Godkännande av filläsning",
+  "aeb4576691e3b4e5": "Godkännande av appbehörighet",
+  "d59f43c16eeb635a": "Godkännande av appåtkomst"
 }
