@@ -61,6 +61,7 @@
     "./provider-environment-variables": "./src/providerEnvironmentVariables.ts",
     "./provider-install": "./src/providerInstall.ts",
     "./provider-update": "./src/providerUpdate.ts",
+    "./provider-update-all": "./src/providerUpdateAll.ts",
     "./chatgpt-accounts": "./src/chatGptAccounts.ts",
     "./provider-instance-draft": "./src/providerInstanceDraft.ts",
     "./provider-instance-saves": "./src/providerInstanceSaves.ts",

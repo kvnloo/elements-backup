@@ -1,0 +1,58 @@
+import {
+  getProviderUpdateRunToastView,
+  providerUpdateMachines,
+  providerUpdateSummary,
+  updateProvidersOn,
+} from "@t3tools/client-runtime/provider-update-all";
+import type { ProvidersEnvironment } from "@t3tools/client-runtime/providers-matrix";
+import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import { msg } from "gt-i18n";
+import { useRef, useState } from "react";
+
+import { useMessages } from "../../i18n/messages.ts";
+import { appAtomRegistry } from "../../state/registry.ts";
+import { serverEnvironment } from "../../state/server.ts";
+import { GroupedSection } from "../../ui/Grouped.tsx";
+import { ActionRow } from "./controls.tsx";
+
+/** Updates every provider that is behind on the environments the page covers, as web's button does. */
+export function UpdateAllProviders({
+  environments,
+}: {
+  readonly environments: ReadonlyArray<ProvidersEnvironment>;
+}) {
+  const m = useMessages();
+  const machines = providerUpdateMachines(environments);
+  // What it set out to update, since a provider leaves the list once its update starts.
+  const [updating, setUpdating] = useState<string | null>(null);
+  const running = useRef(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  if (machines.length === 0 && updating === null && failure === null) return null;
+  const updateAll = async () => {
+    if (running.current) return;
+    running.current = true;
+    setUpdating(providerUpdateSummary(machines));
+    setFailure(null);
+    const runs = await updateProvidersOn(machines, (target) =>
+      runAtomCommand(appAtomRegistry, serverEnvironment.updateProvider, target),
+    );
+    running.current = false;
+    setUpdating(null);
+    const view = getProviderUpdateRunToastView(runs, m);
+    if (view?.type === "error") setFailure(`${view.title}\n${view.description}`);
+  };
+  return (
+    <GroupedSection>
+      <ActionRow
+        icon="arrow.up.circle"
+        title={m(msg("Update all"))}
+        busyTitle={m(msg("Updating…"))}
+        busy={updating !== null}
+        detail={updating ?? (machines.length === 0 ? undefined : providerUpdateSummary(machines))}
+        problem={failure ?? undefined}
+        disabled={machines.length === 0}
+        onPress={() => void updateAll()}
+      />
+    </GroupedSection>
+  );
+}

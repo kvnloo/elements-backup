@@ -59,6 +59,7 @@ import { ActionRow, FieldRow, Note, SettingsPage, TextBlock } from "./controls.t
 import { EnvironmentMatrix, MatrixListRow } from "./EnvironmentMatrix.tsx";
 import { useSettingsEnvironmentMenu, useSettingsScopeFilter } from "./EnvironmentPicker.tsx";
 import { useProviderAccounts } from "./providers.ts";
+import { UpdateAllProviders } from "./UpdateAllProviders.tsx";
 
 /** apps/mobile's Settings → Providers: every account once, with its state on each environment. */
 export function ProvidersScreen() {
@@ -101,6 +102,9 @@ export function ProvidersScreen() {
         {...(environmentMenu.filters === null ? {} : { filters: environmentMenu.filters })}
       />
       <SettingsPage lazy>
+        {online.length === 0 || projectSelected ? null : (
+          <UpdateAllProviders key="update-all" environments={online} />
+        )}
         {online.length === 0 ? (
           <Note key="none">
             {scopeConfigPending
