@@ -5,7 +5,9 @@ import {
   type OrchestrationV2ThreadReference,
   type OrchestrationV2WorkflowOrigin,
   type ScopedThreadRef,
+  type ThreadId,
   sideChatContextThreadId,
+  subagentShellOwnerThreadId,
 } from "@t3tools/contracts";
 
 /** Where a thread came from, for the one link that leads back there. */
@@ -45,6 +47,8 @@ export function messageSenderReference(
  */
 export function resolveThreadOrigin(
   thread: Pick<OrchestrationV2AppThread, "lineage" | "forkedFrom"> & {
+    readonly taskOwnerThreadId?: ThreadId | null | undefined;
+  } & {
     readonly [Key in "delegatedFrom" | "launchedFrom" | "workflowRun"]?:
       | OrchestrationV2AppThread[Key]
       | null;
@@ -58,8 +62,15 @@ export function resolveThreadOrigin(
   const { lineage } = thread;
   const contextThreadId = sideChatContextThreadId(lineage);
   if (contextThreadId !== null) return here("side-chat", contextThreadId);
-  if (lineage.relationshipToParent === "subagent" && lineage.parentThreadId !== null) {
-    return here("subagent", lineage.parentThreadId);
+  const subagentOwnerThreadId =
+    lineage.relationshipToParent === "subagent"
+      ? subagentShellOwnerThreadId({
+          lineage,
+          taskOwnerThreadId: thread.taskOwnerThreadId ?? undefined,
+        })
+      : null;
+  if (subagentOwnerThreadId !== null) {
+    return here("subagent", subagentOwnerThreadId);
   }
   if (thread.workflowRun != null) return { kind: "workflow", run: thread.workflowRun };
   if (thread.delegatedFrom != null) {

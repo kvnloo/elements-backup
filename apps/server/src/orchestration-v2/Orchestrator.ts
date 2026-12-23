@@ -546,6 +546,10 @@ export interface OrchestratorV2Shape {
     readonly commandId: CommandId;
     readonly baseCommandId: CommandId;
     readonly reason?: string | undefined;
+    readonly stoppedBy?: Extract<
+      OrchestrationV2ServerCommand,
+      { readonly type: "thread.stop" }
+    >["stoppedBy"];
   }) => Effect.Effect<void, OrchestratorV2Error>;
   readonly delegatedTaskResultPending: (
     childThreadId: ThreadId,
@@ -21365,6 +21369,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         runId: run.id,
         allowAlreadySettled: true,
         ...(command.reason === undefined ? {} : { reason: command.reason }),
+        ...(command.stoppedBy === undefined ? {} : { stoppedBy: command.stoppedBy }),
       });
     }
     const stoppedNativeSubagentIds = new Set<NodeId>();
@@ -21517,6 +21522,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           runId: ownedBackgroundTarget.id,
           allowAlreadySettled: true,
           ...(command.reason === undefined ? {} : { reason: command.reason }),
+          ...(command.stoppedBy === undefined ? {} : { stoppedBy: command.stoppedBy }),
         }),
       );
       if (Exit.isFailure(interrupted)) {
@@ -21573,6 +21579,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         readonly commandId: CommandId;
         readonly baseCommandId: CommandId;
         readonly reason?: string | undefined;
+        readonly stoppedBy?: Extract<
+          OrchestrationV2ServerCommand,
+          { readonly type: "thread.stop" }
+        >["stoppedBy"];
       },
       visited: Set<ThreadId>,
     ): Effect.fn.Return<void, OrchestratorV2Error> {
@@ -21584,6 +21594,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         threadId: input.childThreadId,
         stopDelegatedTasks: false,
         ...(input.reason === undefined ? {} : { reason: input.reason }),
+        ...(input.stoppedBy === undefined ? {} : { stoppedBy: input.stoppedBy }),
       };
       yield* threadDispatch.withLock(
         input.childThreadId,
@@ -21626,6 +21637,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                 commandId: CommandId.make(`${input.baseCommandId}:stop:${nested.childThreadId}`),
                 baseCommandId: input.baseCommandId,
                 reason: input.reason,
+                stoppedBy: input.stoppedBy,
               },
               visited,
             ).pipe(
