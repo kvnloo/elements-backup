@@ -1,5 +1,4 @@
 import { useAtomValue } from "@effect/atom-react";
-import { readRefExists } from "@t3tools/client-runtime/state/vcs";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { msg } from "gt-i18n";
@@ -9,9 +8,7 @@ import { Text, View } from "nitro-ui-renderer";
 
 import { useMessages } from "../../i18n/messages.ts";
 import { environmentCatalog, environmentPresentations } from "../../state/environments.ts";
-import { type NewChatDraft, newChatDraftAtom, updateNewChat } from "../../state/newChat.ts";
-import { appAtomRegistry } from "../../state/registry.ts";
-import { vcsEnvironment } from "../../state/vcs.ts";
+import { type NewChatDraft, newChatDraftAtom } from "../../state/newChat.ts";
 import { Button } from "../../ui/Button.tsx";
 import { GroupedSection } from "../../ui/Grouped.tsx";
 import { Icon } from "../../ui/Icon.tsx";
@@ -31,7 +28,7 @@ import {
   environmentStatusText,
   phaseColor,
 } from "../settings/environmentStatus.ts";
-import { useNewChatContext } from "./newChatContext.ts";
+import { switchNewChatEnvironment, useNewChatContext } from "./newChatContext.ts";
 
 function EnvironmentRow(props: {
   readonly environmentId: EnvironmentId;
@@ -150,43 +147,18 @@ function EnvironmentPicker(props: { readonly draft: NewChatDraft }) {
   const theme = useTheme();
   const m = useMessages();
   const navigation = useNavigation();
-  const { targets, allProjects, environmentId, project, workspaceMode } = useNewChatContext(
-    props.draft,
-  );
+  const { targets, allProjects, environmentId, project, isScratchDraft, workspaceMode } =
+    useNewChatContext(props.draft);
   const select = (chosen: EnvironmentId) => {
-    if (chosen !== environmentId) {
-      // The same project on the other machine, matched by title as apps/mobile falls back to.
-      const match = allProjects.find(
-        (entry) => entry.environmentId === chosen && entry.title === project?.title,
-      );
-      // A base picked for a new worktree goes along; one the destination lacks falls back below.
-      const base =
-        match !== undefined && match.workspaceRoot !== "" && workspaceMode === "worktree"
-          ? props.draft.baseBranch
-          : null;
-      updateNewChat({
-        environmentId: chosen,
-        projectId: match?.id ?? null,
-        baseBranch: base,
-        repositories: null,
-      });
-      if (match !== undefined && base !== null) {
-        void readRefExists(appAtomRegistry, vcsEnvironment.readRefs, {
-          environmentId: chosen,
-          cwd: match.workspaceRoot,
-          name: base,
-        }).then((exists) => {
-          const draft = appAtomRegistry.get(newChatDraftAtom);
-          if (
-            exists === false &&
-            draft?.environmentId === chosen &&
-            draft.projectId === match.id &&
-            draft.baseBranch === base
-          )
-            updateNewChat({ baseBranch: null });
-        });
-      }
-    }
+    switchNewChatEnvironment({
+      draft: props.draft,
+      chosen,
+      currentEnvironmentId: environmentId,
+      allProjects,
+      project,
+      isScratchDraft,
+      workspaceMode,
+    });
     navigation.goBack();
   };
   const pinnedTargets = targets.filter((target) => target.pinned);

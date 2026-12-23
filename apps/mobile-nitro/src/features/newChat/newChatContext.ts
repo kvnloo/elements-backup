@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { buildHomeProjectScopes } from "@t3tools/client-runtime/state/home-project-scopes";
+import { resolveEnvironmentSwitchTarget } from "@t3tools/client-runtime/state/new-thread-project";
 import { isPickableProjectMember } from "@t3tools/client-runtime/state/project-grouping";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
@@ -8,7 +9,9 @@ import {
   type WorktreeRepositoryChoice,
   worktreeRepositoryChoices,
 } from "@t3tools/client-runtime/state/thread-repositories";
+import { readRefExists } from "@t3tools/client-runtime/state/vcs";
 import { AuthFilesystemReadScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { useMemo } from "react";
@@ -17,7 +20,13 @@ import { useMessages } from "../../i18n/messages.ts";
 import { composerDraftsAtom } from "../../state/composerDrafts.ts";
 import { environmentCatalog } from "../../state/environments.ts";
 import { filesystemEnvironment } from "../../state/filesystem.ts";
-import { defaultWorkspaceMode, type NewChatDraft, projectSettingsOf } from "../../state/newChat.ts";
+import {
+  defaultWorkspaceMode,
+  type NewChatDraft,
+  newChatDraftAtom,
+  projectSettingsOf,
+  updateNewChat,
+} from "../../state/newChat.ts";
 import { newChatFallbackProject } from "../../state/newThreadProject.ts";
 import { preferencesAtom } from "../../state/preferences.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
@@ -208,4 +217,69 @@ export function useNewChatContext(draft: NewChatDraft) {
     tracksGitRepositories: repositories.tracksGitRepositories,
     repositorySelection,
   };
+}
+
+/** Switches the new-chat draft to `chosen`, matching the project across hosts via shared rules. */
+export function switchNewChatEnvironment(input: {
+  readonly draft: NewChatDraft;
+  readonly chosen: EnvironmentId;
+  readonly currentEnvironmentId: EnvironmentId | null;
+  readonly allProjects: ReadonlyArray<EnvironmentProject>;
+  readonly project: EnvironmentProject | null;
+  readonly isScratchDraft: boolean;
+  readonly workspaceMode: "local" | "worktree";
+}): void {
+  const {
+    draft,
+    chosen,
+    currentEnvironmentId,
+    allProjects,
+    project,
+    isScratchDraft,
+    workspaceMode,
+  } = input;
+  if (chosen === currentEnvironmentId) return;
+  const chosenConfig = appAtomRegistry.get(serverEnvironment.configValueAtom(chosen));
+  const threads = appAtomRegistry.get(environmentThreadShells.navigationThreadShellsAtom);
+  const switchTarget = resolveEnvironmentSwitchTarget({
+    projects: allProjects,
+    environmentId: chosen,
+    selectedProject: isScratchDraft ? null : project,
+    scratchWorkspaceRoot: chosenConfig?.scratchWorkspaceRoot,
+    threads,
+  });
+  const match = switchTarget?.kind === "match" ? switchTarget.project : null;
+  // A base picked for a new worktree goes along; one the destination lacks falls back below.
+  const base =
+    match !== null && match.workspaceRoot !== "" && workspaceMode === "worktree"
+      ? draft.baseBranch
+      : null;
+  updateNewChat({
+    environmentId: chosen,
+    projectId: match?.id ?? null,
+    ...(isScratchDraft ? { workspaceMode: null } : {}),
+    baseBranch: base,
+    repositories: null,
+    ...(switchTarget?.kind === "match" &&
+    switchTarget.sameRepository &&
+    draft.pullRequestReference !== undefined
+      ? { pullRequestReference: draft.pullRequestReference }
+      : {}),
+  });
+  if (match !== null && base !== null) {
+    void readRefExists(appAtomRegistry, vcsEnvironment.readRefs, {
+      environmentId: chosen,
+      cwd: match.workspaceRoot,
+      name: base,
+    }).then((exists) => {
+      const latest = appAtomRegistry.get(newChatDraftAtom);
+      if (
+        exists === false &&
+        latest?.environmentId === chosen &&
+        latest.projectId === match.id &&
+        latest.baseBranch === base
+      )
+        updateNewChat({ baseBranch: null });
+    });
+  }
 }

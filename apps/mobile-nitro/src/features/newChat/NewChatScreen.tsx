@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { orderPinnedEnvironmentsFirst } from "@t3tools/client-runtime/state/presentation";
 import {
   isAtomCommandInterrupted,
   runAtomCommand,
@@ -55,15 +56,21 @@ import { useIOSChromePosture } from "../../ui/chromePosture.ts";
 import { useTheme } from "../../ui/theme.ts";
 import { alert, dismissKeyboard } from "../../ui/uikit.ts";
 import { ENVIRONMENT_MACHINE_SYMBOLS } from "../home/ThreadListRow.tsx";
+import {
+  nextEnvironmentId,
+  useHardwareKeyboardCommand,
+} from "../keyboard/hardwareKeyboardCommands.ts";
 import { changeRequestTermKind } from "../pull-requests/pullRequestPresentation.ts";
 import { Composer } from "../thread/Composer.tsx";
-import { useNewChatContext } from "./newChatContext.ts";
+import { switchNewChatEnvironment, useNewChatContext } from "./newChatContext.ts";
 import { ProjectCloneBanner } from "./ProjectCloneBanner.tsx";
 import { useDraftGitMenu } from "./useDraftGitMenu.ts";
 import { useBottomInset } from "../../ui/bottomInsets.ts";
 import { useSafeArea } from "../../ui/safeArea.ts";
 
 const NO_SETTINGS = Atom.make<ComposerSettings>({});
+const CYCLE_HOST_COMMANDS = ["cycleHost"] as const;
+const NO_HARDWARE_COMMANDS = [] as const;
 // What RN's heading splits on to underline the project in the middle of its sentence.
 const HEADING_PROJECT_SLOT = "\uE000";
 // The hero sits a third of the way down the space above the composer, like apps/mobile; measured
@@ -206,6 +213,26 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
   );
   const importsPending = useDraftImportsPending(draftKey);
   const hasContent = hasText || attachments.length > 0 || importsPending;
+  const orderedTargets = orderPinnedEnvironmentsFirst(context.targets, (entry) => entry.pinned);
+  useHardwareKeyboardCommand(
+    orderedTargets.length > 1 ? CYCLE_HOST_COMMANDS : NO_HARDWARE_COMMANDS,
+    () => {
+      if (submitting || openingScratch || importsPending) return true;
+      const next = nextEnvironmentId(orderedTargets, environmentId);
+      if (next !== null) {
+        switchNewChatEnvironment({
+          draft,
+          chosen: next,
+          currentEnvironmentId: environmentId,
+          allProjects: context.allProjects,
+          project,
+          isScratchDraft,
+          workspaceMode,
+        });
+      }
+      return true;
+    },
+  );
   const draftReady = useAtomValue(newChatReadyAtom(draftKey));
   useEffect(() => {
     if (submitting || !draftReady) return;

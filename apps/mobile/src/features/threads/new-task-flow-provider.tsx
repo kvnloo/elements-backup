@@ -100,7 +100,7 @@ import {
   resolveDefaultNewTaskEnvironmentId,
   resolveEnvironmentSwitchTarget,
   resolveNewTaskEnvironments,
-} from "./new-task-project-selection";
+} from "@t3tools/client-runtime/state/new-thread-project";
 import { useNewTaskProjectDefaults } from "./use-new-task-project-defaults";
 import { resolveNewThreadRuntimeMode } from "./thread-settings-options";
 import { resolveProjectThreadCreationBranch } from "./projectThreadCreationValidation";

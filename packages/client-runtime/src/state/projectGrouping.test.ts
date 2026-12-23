@@ -7,7 +7,13 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { EnvironmentProject } from "./models.ts";
 import { chooseLoadBalancedEnvironment } from "../load-balancing.ts";
-import { projectHasReadyProvider, resolveNewThreadProject } from "./newThreadProject.ts";
+import {
+  projectHasReadyProvider,
+  resolveDefaultNewTaskEnvironmentId,
+  resolveEnvironmentSwitchTarget,
+  resolveNewTaskEnvironments,
+  resolveNewThreadProject,
+} from "./newThreadProject.ts";
 import {
   buildProjectGroups,
   derivePhysicalProjectKey,
@@ -451,5 +457,129 @@ describe("project pins and archives", () => {
     const partial = group({ ...local, pinnedAt: at, archivedAt: at }, other);
     expect(partial).toMatchObject({ pinned: true, archived: false });
     expect(group({ ...local, archivedAt: at }, { ...other, archivedAt: at }).archived).toBe(true);
+  });
+});
+
+describe("new-thread environment switching", () => {
+  it("lists all enabled environments pinned first and prefers a pinned connected host by default", () => {
+    const mac = EnvironmentId.make("mac");
+    const vps = EnvironmentId.make("vps");
+    const offline = EnvironmentId.make("offline");
+    const disabled = EnvironmentId.make("disabled");
+    const environments = [
+      {
+        environmentId: mac,
+        environmentLabel: "Mac",
+        isEnabled: true,
+        isPinned: false,
+        connectionState: "connected" as const,
+      },
+      {
+        environmentId: vps,
+        environmentLabel: "VPS",
+        isEnabled: true,
+        isPinned: true,
+        connectionState: "connected" as const,
+      },
+      {
+        environmentId: offline,
+        environmentLabel: "Offline",
+        isEnabled: true,
+        isPinned: false,
+        connectionState: "offline" as const,
+      },
+      {
+        environmentId: disabled,
+        environmentLabel: "Disabled",
+        isEnabled: false,
+        isPinned: false,
+        connectionState: "offline" as const,
+      },
+    ];
+    const projects = [
+      makeProject("alpha", "/work/alpha", { environmentId: mac }),
+      makeProject("beta", "/work/beta", { environmentId: vps }),
+    ];
+
+    expect(
+      resolveDefaultNewTaskEnvironmentId({
+        environments,
+        projects,
+        serverConfigs: new Map(),
+      }),
+    ).toBe(vps);
+
+    expect(
+      resolveNewTaskEnvironments({
+        environments,
+        projects,
+        serverConfigs: new Map(),
+        selectedEnvironmentId: mac,
+        requireScratch: false,
+      }).map(({ environmentId: id, canSwitch }) => ({ id, canSwitch })),
+    ).toEqual([
+      { id: vps, canSwitch: true },
+      { id: mac, canSwitch: true },
+      { id: offline, canSwitch: false },
+    ]);
+  });
+
+  it("matches the same repository and falls back to the latest active non-archived non-scratch project", () => {
+    const mac = EnvironmentId.make("mac");
+    const server = EnvironmentId.make("server");
+    const otherIdentity = {
+      ...repositoryIdentity,
+      canonicalKey: "github.com/acme/other",
+      name: "other",
+    };
+    const selected = makeProject("t3code", "/work/t3code", { environmentId: mac });
+    const other = makeProject("other", "/srv/other", {
+      environmentId: server,
+      title: "t3code",
+      repositoryIdentity: otherIdentity,
+    });
+    const clone = makeProject("t3code-clone", "/srv/t3code-clone", {
+      environmentId: server,
+    });
+
+    expect(
+      resolveEnvironmentSwitchTarget({
+        projects: [other, clone],
+        environmentId: server,
+        selectedProject: selected,
+        scratchWorkspaceRoot: null,
+        threads: [],
+      }),
+    ).toEqual({ kind: "match", project: clone, sameRepository: true });
+
+    const archived = makeProject("t3code-old", "/srv/t3code-old", {
+      environmentId: server,
+      archivedAt: "2026-07-02T00:00:00.000Z",
+    });
+    const scratch = makeProject("scratch", "/scratch", {
+      environmentId: server,
+      repositoryIdentity: null,
+    });
+    const active = makeProject("worker", "/srv/worker", {
+      environmentId: server,
+      repositoryIdentity: otherIdentity,
+    });
+
+    expect(
+      resolveEnvironmentSwitchTarget({
+        projects: [archived, scratch, other, active],
+        environmentId: server,
+        selectedProject: selected,
+        scratchWorkspaceRoot: "/scratch",
+        threads: [
+          {
+            environmentId: server,
+            projectId: active.id,
+            archivedAt: null,
+            updatedAt: "2026-07-03T00:00:00.000Z",
+          },
+        ],
+      }),
+    ).toEqual({ kind: "fallback", project: active });
   });
 });

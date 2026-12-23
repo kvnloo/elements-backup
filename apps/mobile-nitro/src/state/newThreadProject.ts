@@ -2,6 +2,7 @@ import {
   projectHasReadyProvider,
   resolveNewThreadProject,
 } from "@t3tools/client-runtime/state/new-thread-project";
+import { isPickableProjectMember } from "@t3tools/client-runtime/state/project-grouping";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import type {
   EnvironmentProject,
@@ -86,7 +87,10 @@ export function readNewChatSeed(seed: NewChatSeed): NewChatSeed {
     newChatFallbackProject({
       environmentId,
       projects: projects.filter(
-        (entry) => entry.environmentId === environmentId && !isScratchProject(entry, scratchRoot),
+        (entry) =>
+          entry.environmentId === environmentId &&
+          isPickableProjectMember(entry) &&
+          !isScratchProject(entry, scratchRoot),
       ),
       threads: appAtomRegistry.get(environmentThreadShells.navigationThreadShellsAtom),
       useLastProject: readPreferences().useLastProjectForNewThreads,
