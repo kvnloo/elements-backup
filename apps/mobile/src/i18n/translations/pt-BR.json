@@ -7755,6 +7755,7 @@
   "194825587b4774fd": ["Baixando ", ["downloaded"], " MB de ", ["total"], " MB."],
   "db6a463e0ab588d4": ["Extraindo o ", ["name"], "."],
   "4737b0dad5c901c7": ["Verificando o ", ["name"], "."],
+  "2d2ebf90be26bf17": ["Executa o instalador da ", ["vendor"], ", que também pode alterar seu perfil do shell."],
   "7248ef5cf79edcd9": [["name"], " não está instalado em ", ["environment"], ". A instalação o baixa para essa máquina."],
   "9c26d39bf4b19a1c": [["name"], " não está instalado em ", ["environment"], ". A instalação baixa ", ["size"], " MB para essa máquina."],
   "0d638292306b307d": "Instalado.",

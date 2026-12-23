@@ -8398,6 +8398,7 @@
   "194825587b4774fd": ["Pobieranie ", ["downloaded"], " MB z ", ["total"], " MB."],
   "db6a463e0ab588d4": ["Rozpakowywanie ", ["name"], "."],
   "4737b0dad5c901c7": ["Sprawdzanie ", ["name"], "."],
+  "2d2ebf90be26bf17": ["Uruchamia instalator firmy ", ["vendor"], ", który może też zmienić profil powłoki."],
   "7248ef5cf79edcd9": [["name"], " nie jest zainstalowany w: ", ["environment"], ". Instalacja pobierze go do tego środowiska."],
   "9c26d39bf4b19a1c": [["name"], " nie jest zainstalowany w: ", ["environment"], ". Instalacja pobierze ", ["size"], " MB do tego środowiska."],
   "0d638292306b307d": "Zainstalowano.",

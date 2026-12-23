@@ -7551,6 +7551,7 @@
   "194825587b4774fd": ["Laddar ned ", ["downloaded"], " MB av ", ["total"], " MB."],
   "db6a463e0ab588d4": ["Packar upp ", ["name"], "."],
   "4737b0dad5c901c7": ["Kontrollerar ", ["name"], "."],
+  "2d2ebf90be26bf17": ["Kör installationsprogrammet från ", ["vendor"], ", som även kan ändra din skalprofil."],
   "7248ef5cf79edcd9": [["name"], " är inte installerat på ", ["environment"], ". Vid installationen laddas det ned till den datorn."],
   "9c26d39bf4b19a1c": [["name"], " är inte installerat på ", ["environment"], ". Vid installationen laddas ", ["size"], " MB ned till den datorn."],
   "0d638292306b307d": "Installerad.",

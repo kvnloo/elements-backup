@@ -26,6 +26,11 @@ it("follows an install by what the environment reports, until it reports the pro
   expect(step(null)).toMatchObject({ kind: "checking" });
   expect(step(idle)).toMatchObject({
     kind: "offer",
+    note: "Codex isn't installed on Mac mini. Installing downloads 97 MB onto that machine. Runs OpenAI's installer, which may also change your shell profile.",
+  });
+  // T3 Code downloads this one into its own folder.
+  const chatGpt = { ...codex, runtimePaths: { homePath: "/home/.codex", shadowHomePath: null } };
+  expect(step(idle, chatGpt)).toMatchObject({
     note: "Codex isn't installed on Mac mini. Installing downloads 97 MB onto that machine.",
   });
   expect(
