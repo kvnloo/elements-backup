@@ -84,6 +84,11 @@ function selectedSettingsRowId(detail: SelectedSplitDetail | null): string | nul
     case "Environment":
     case "AddEnvironment":
       return "environments";
+    case "Access":
+    case "AccessPermissions":
+    case "AccessClient":
+    case "PairingLink":
+      return "access";
     case "Notifications":
       return "notifications";
     case "General":
@@ -104,6 +109,28 @@ function selectedSettingsRowId(detail: SelectedSplitDetail | null): string | nul
     case "CloudVoice":
       return "voice";
     case "Providers":
+    case "ProviderEnvironments":
+    case "Provider":
+    case "ProviderModels":
+    case "CustomModel":
+    case "CustomModelOption":
+    case "CustomModelChoice":
+    case "CustomModelCopy":
+    case "ProviderSecret":
+    case "ProviderSessions":
+    case "ProviderVariable":
+    case "UsageSource":
+    case "AddUsageSource":
+    case "TextGenerator":
+    case "TextGeneratorForm":
+    case "TextGeneratorModels":
+    case "AddProvider":
+    case "AddProviderEnvironments":
+    case "AddProviderAgent":
+    case "AddProviderDetails":
+    case "AddProviderVariable":
+    case "AddProviderSecret":
+    case "AddProviderSignIn":
       return "providers";
     case "ServerSettings":
       return typeof detail.params.page === "string" ? detail.params.page : null;
@@ -111,6 +138,7 @@ function selectedSettingsRowId(detail: SelectedSplitDetail | null): string | nul
     case "ScheduledTask":
       return "scheduled-tasks";
     case "Tools":
+    case "ToolsServer":
     case "McpServer":
     case "McpServerVariable":
       return "tools";
@@ -163,7 +191,6 @@ function settingsSections(input: {
   readonly accountLoaded: boolean;
   readonly noServerTargets: boolean;
   readonly hasAgentFeedback: boolean;
-  readonly hasToolsSettings: boolean;
   readonly m: MessageResolver;
 }): ReadonlyArray<SettingsListSection> {
   const m = input.m;
@@ -215,6 +242,22 @@ function settingsSections(input: {
             "tailscale",
           ],
           open: openPage("Environments"),
+        },
+        {
+          id: "access",
+          icon: "person.2",
+          title: m(msg("Sharing & access")),
+          disabled: input.environmentCount === 0,
+          terms: [
+            msg({ context: "settings search keyword" })`pair`,
+            msg({ context: "settings search keyword" })`pairing link`,
+            msg({ context: "settings search keyword" })`QR code`,
+            msg({ context: "settings search keyword" })`authorized clients`,
+            msg({ context: "settings search keyword" })`devices`,
+            msg({ context: "settings search keyword" })`revoke`,
+            msg({ context: "settings search keyword" })`permissions`,
+          ],
+          open: openPage("Access"),
         },
         {
           id: "notifications",
@@ -390,8 +433,13 @@ function settingsSections(input: {
             "claude",
             "cursor",
             "opencode",
+            "copilot",
             msg({ context: "settings search keyword" })`sign in`,
             msg({ context: "settings search keyword" })`auth`,
+            msg({ context: "settings search keyword" })`environment variables`,
+            msg({ context: "settings search keyword" })`API key`,
+            msg({ context: "settings search keyword" })`binary path`,
+            msg({ context: "settings search keyword" })`models`,
           ],
           open: openPage("Providers"),
         },
@@ -426,26 +474,22 @@ function settingsSections(input: {
           ],
           open: openPage("ScheduledTasks"),
         },
-        ...(input.hasToolsSettings
-          ? [
-              {
-                id: "tools",
-                icon: "wrench.and.screwdriver",
-                title: m(msg("Tools")),
-                disabled: noServer,
-                terms: [
-                  "mcp",
-                  msg({ context: "settings search keyword" })`MCP servers`,
-                  msg({ context: "settings search keyword" })`sign in`,
-                  msg({ context: "settings search keyword" })`sign out`,
-                  "oauth",
-                  msg({ context: "settings search keyword" })`gateway`,
-                  msg({ context: "settings search keyword" })`connector`,
-                ],
-                open: openPage("Tools"),
-              },
-            ]
-          : []),
+        {
+          id: "tools",
+          icon: "wrench.and.screwdriver",
+          title: m(msg("Tools")),
+          disabled: noServer,
+          terms: [
+            "mcp",
+            msg({ context: "settings search keyword" })`MCP servers`,
+            msg({ context: "settings search keyword" })`sign in`,
+            msg({ context: "settings search keyword" })`sign out`,
+            "oauth",
+            msg({ context: "settings search keyword" })`gateway`,
+            msg({ context: "settings search keyword" })`connector`,
+          ],
+          open: openPage("Tools"),
+        },
         {
           id: "home-widgets",
           icon: "square.grid.2x2",
@@ -478,6 +522,7 @@ function settingsSections(input: {
           title: m(msg("Source control & issues")),
           disabled: noServer,
           terms: [
+            msg("Source control providers"),
             "git",
             msg({ context: "settings search keyword" })`pull requests`,
             msg({ context: "settings search keyword" })`agent credits`,
@@ -599,7 +644,7 @@ export function SettingsScreen() {
       ? m(msg("Sign in"))
       : (account.email ?? m(msg("Signed in")));
   const environmentCount = catalog.entries.size;
-  const { noServerTargets, hasAgentFeedback, hasToolsSettings } = environmentMenu;
+  const { noServerTargets, hasAgentFeedback } = environmentMenu;
   const allSections = useMemo(
     () =>
       settingsSections({
@@ -609,7 +654,6 @@ export function SettingsScreen() {
         accountLoaded,
         noServerTargets,
         hasAgentFeedback,
-        hasToolsSettings,
         m,
       }),
     [
@@ -619,7 +663,6 @@ export function SettingsScreen() {
       accountLoaded,
       noServerTargets,
       hasAgentFeedback,
-      hasToolsSettings,
       m,
     ],
   );
