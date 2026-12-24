@@ -842,6 +842,8 @@ export const layer: Layer.Layer<
       >;
       readonly discard: ProviderAdapter.ProviderAdapterSessionRuntime["discardPreparedCompaction"];
       readonly sessionThreshold: number | undefined;
+      /** The source's process still owns work that switching would end. */
+      readonly sourceBusy: Effect.Effect<boolean>;
       readonly message: "compaction" | "other_slash" | "normal";
       readonly run: OrchestrationV2Run;
       readonly rootNode: OrchestrationV2ExecutionNode;
@@ -907,6 +909,8 @@ export const layer: Layer.Layer<
         : null;
       // Kept for a later turn only while it still fits the session and nothing asked to compact.
       if (reason === null && matches && input.message !== "compaction") return "unused" as const;
+      // The adapter would refuse the switch. Dropping the copy would pay for another after this turn.
+      if (reason === "compaction_due" && (yield* input.sourceBusy)) return "unused" as const;
       // Keep the copy visible to invalidation until the write. The taker owns all cleanup.
       let committed = false;
       const applyTaken = Effect.gen(function* () {
@@ -1878,6 +1882,13 @@ export const layer: Layer.Layer<
             session.compactionThreshold?.(preparedCompaction.sourceNativeThreadId) ??
             Effect.undefined
           ),
+          sourceBusy: Effect.gen(function* () {
+            if (session.backgroundTasksEndWithProcess !== true) return false;
+            return (
+              (yield* session.hasPendingBackgroundWork ?? Effect.succeed(false)) ||
+              (yield* session.owesBackgroundWake?.(providerThread) ?? Effect.succeed(false))
+            );
+          }),
           message: isCompactionCommandMessage(providerMessage)
             ? "compaction"
             : isSlashCommandMessage(providerMessage)
