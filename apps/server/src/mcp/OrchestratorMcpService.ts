@@ -3856,7 +3856,7 @@ const make = Effect.gen(function* () {
           if (
             run.status !== "queued" ||
             (resolvedTaskId !== input.taskId &&
-              run.id !== current.childRunId &&
+              !isTaskRun(stopped, run) &&
               !(resolvedTaskId === undefined && parentMessageIds.has(run.userMessageId)))
           )
             continue;
