@@ -18137,10 +18137,6 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             // Marked first so a concurrent Stop skips or tolerates writes to the closing CLI;
             // the scope interrupts the stream fiber, so it may never mark its query closed.
             yield* Deferred.succeed(existing.closed, undefined);
-            // Nothing else ends this turn, so a compaction waiting for it would wait forever.
-            if (existing.lastTurn !== null) {
-              yield* Deferred.succeed(existing.lastTurn.canPrepareCompaction, false);
-            }
             yield* existing.query.close.pipe(Effect.ignore);
           }
           yield* Effect.yieldNow;
@@ -18505,7 +18501,11 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             const turn = live.lastTurn;
             if (
               turn === null ||
-              !(yield* Deferred.await(turn.canPrepareCompaction)) ||
+              // A closing session can drop its turn without ending it.
+              !(yield* Effect.raceFirst(
+                Deferred.await(turn.canPrepareCompaction),
+                Deferred.await(live.closed).pipe(Effect.as(false)),
+              )) ||
               adoptedCompactions.has(sourceNativeThreadId) ||
               // The copy could not be applied while it runs, so do not pay for the summary.
               (yield* live.query.hasListeningServer) ||
@@ -18603,23 +18603,35 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
         );
 
         // Closing the source drops what its process still owes the agent, such as an idle
-        // task outcome waiting for its wake turn, and ends a server the agent started.
+        // task outcome waiting for its wake turn.
+        const sourceBusy = Effect.fnUntraced(function* (
+          source: string,
+          providerThread: OrchestrationV2ProviderThread,
+        ) {
+          return (
+            (yield* Ref.get(activeTurn)) !== null ||
+            scheduledWakeupsByNativeThread.has(source) ||
+            sessionCronsByNativeThread.has(source) ||
+            // An idle rate limit report starts no wake, so it would stay buffered and block for good.
+            ((yield* Ref.get(wakeBuffers)).get(source)?.messages ?? []).some(
+              (message) => message.type !== "rate_limit_event",
+            ) ||
+            (yield* owedWakeTasksForNativeThread(source)).length > 0 ||
+            (yield* hasPendingBackgroundWorkForThread(providerThread, { includeSubagents: true }))
+          );
+        });
+
         const preparedCompactionBlocked = Effect.fnUntraced(function* (
           providerThread: OrchestrationV2ProviderThread,
         ) {
           const source = providerThread.nativeThreadRef?.nativeId;
           if (source == null) return false;
-          // First, because work can still arrive while it scans the ports.
+          if (yield* sourceBusy(source, providerThread)) return true;
           const live = yield* Ref.get(queryContext);
-          if (live?.nativeThreadId === source && (yield* live.query.hasListeningServer))
-            return true;
+          if (live?.nativeThreadId !== source) return false;
+          // Work can arrive while the ports are scanned.
           return (
-            (yield* Ref.get(activeTurn)) !== null ||
-            scheduledWakeupsByNativeThread.has(source) ||
-            sessionCronsByNativeThread.has(source) ||
-            ((yield* Ref.get(wakeBuffers)).get(source)?.messages.length ?? 0) > 0 ||
-            (yield* owedWakeTasksForNativeThread(source)).length > 0 ||
-            (yield* hasPendingBackgroundWorkForThread(providerThread, { includeSubagents: true }))
+            (yield* live.query.hasListeningServer) || (yield* sourceBusy(source, providerThread))
           );
         });
 
@@ -18640,7 +18652,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             ) {
               return null;
             }
-            if (yield* preparedCompactionBlocked(providerThread)) return null;
+            if (yield* sourceBusy(source, providerThread)) return null;
             const copyTranscript = yield* readTranscript(prepared.nativeThreadId, { digest: true });
             const copyEntries = copyTranscript?.entries;
             if (
