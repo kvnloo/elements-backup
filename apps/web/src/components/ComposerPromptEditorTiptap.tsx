@@ -202,6 +202,7 @@ export interface ComposerPromptEditorHandle {
   focusAt: (cursor: number) => void;
   focusAtEnd: () => void;
   pasteAtCodeBlockEnd: (text: string) => boolean;
+  isEditingCodeBlock: () => boolean;
   readSelectionRange: () => { start: number; end: number };
   captureAttachmentInsertion: () => ComposerAttachmentInsertion | undefined;
   waitForComposition: (signal: AbortSignal) => Promise<void> | undefined;
@@ -256,6 +257,7 @@ export interface ComposerPromptEditorProps {
     fromHistory?: boolean,
   ) => void;
   onVisibleSelectionChange?: () => void;
+  onCodeBlockSelectionChange?: (inCodeBlock: boolean) => void;
   onCommandKeyDown?: (key: string, event: KeyboardEvent, isTaskItem?: boolean) => boolean;
   onPageScrollKeyDown?: (key: TimelineScrollKey, repeat: boolean) => boolean;
   onPageScrollKeyUp?: (key: string) => void;
@@ -1386,6 +1388,7 @@ function ComposerPromptEditorTiptapInner(
     placeholderSuffix,
     onChange,
     onVisibleSelectionChange,
+    onCodeBlockSelectionChange,
     onCommandKeyDown,
     onPageScrollKeyDown,
     onPageScrollKeyUp,
@@ -1408,6 +1411,7 @@ function ComposerPromptEditorTiptapInner(
   const readCallbacks = useStableCallback(() => ({
     onChange,
     onVisibleSelectionChange,
+    onCodeBlockSelectionChange,
     onCommandKeyDown,
     onPageScrollKeyDown,
     onPageScrollRelease,
@@ -1433,6 +1437,7 @@ function ComposerPromptEditorTiptapInner(
     contextIds: initialContextIds,
   });
   const selectionRangeRef = useRef({ start: initialExpandedCursor, end: initialExpandedCursor });
+  const lastReportedCodeBlock = useRef<boolean | undefined>(undefined);
   const isApplyingControlledUpdateRef = useRef(false);
   const hasAppliedControlledSelectionRef = useRef(false);
   const requestedRangeRef = useRef<{ value: string; start: number; end: number } | null>(null);
@@ -2129,6 +2134,12 @@ function ComposerPromptEditorTiptapInner(
           );
         },
       },
+      onTransaction: ({ editor: updated }) => {
+        const inCodeBlock = richText && selectionInOneCodeBlock(updated.state);
+        if (inCodeBlock === lastReportedCodeBlock.current) return;
+        lastReportedCodeBlock.current = inCodeBlock;
+        readCallbacks().onCodeBlockSelectionChange?.(inCodeBlock);
+      },
       onUpdate: ({ editor: updated, transaction }) => {
         // Undo can restore a chip for a skill or model the environment no longer offers.
         if (!literalText && isHistoryTransaction(transaction)) {
@@ -2580,6 +2591,8 @@ function ComposerPromptEditorTiptapInner(
               ),
         );
       },
+      isEditingCodeBlock: () =>
+        richText && editor?.isEditable === true && selectionInOneCodeBlock(editor.state),
       pasteAtCodeBlockEnd: (text) => {
         if (!editor?.isEditable) return false;
         const { view } = editor;
@@ -2679,7 +2692,7 @@ function ComposerPromptEditorTiptapInner(
           : edgeRect.bottom - caretRect.bottom < threshold;
       },
     }),
-    [editor, focusAt, literalText, readSnapshot],
+    [editor, focusAt, literalText, readSnapshot, richText],
   );
 
   const handleCopyCut = (event: React.ClipboardEvent, cut: boolean) => {
