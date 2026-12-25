@@ -34,6 +34,21 @@ describe("createMarkdownRenderer", () => {
     expect(render("# Title\n\nText with `code` and **bold**.")).toBe(element);
   });
 
+  it("keeps the nodes a streamed update did not change", () => {
+    // A list stays one open block, so each update parses it whole.
+    const streamed = "- one [a](b.ts)\n- two\n- thr";
+    const items = (text: string, parser = renderer) => {
+      const list = parser.parse(text).tree.children[0];
+      return list?.type === "element"
+        ? list.children.filter((node) => node.type === "element")
+        : [];
+    };
+    const before = items(streamed);
+    const after = items(`${streamed}ee\n- four`);
+    expect(after.map((item, index) => item === before[index])).toEqual([true, true, false, false]);
+    expect(after).toEqual(items(`${streamed}ee\n- four`, createMarkdownRenderer(options)));
+  });
+
   it("adds speech offsets only when requested", () => {
     const text = "- Item";
     const withSpeech = createMarkdownRenderer({
