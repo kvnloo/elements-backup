@@ -772,6 +772,7 @@ export const make = Effect.gen(function* () {
           return;
         }
         webPreferences.session = ensureSocialDockSession();
+        webPreferences.disableHtmlFullscreenWindowResize = true;
         webPreferences.sandbox = true;
         webPreferences.contextIsolation = true;
         webPreferences.nodeIntegration = false;
