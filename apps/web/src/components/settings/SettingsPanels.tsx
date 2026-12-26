@@ -105,6 +105,7 @@ import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
 import { ScopedSwitch } from "./ScopedSwitch";
+import { SideDockSettings } from "./SideDockSettings";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import {
@@ -761,6 +762,12 @@ export function useSettingsRestore(onRestored?: () => void) {
       sidebarProjectGroupingMode: DEFAULT_UNIFIED_SETTINGS.sidebarProjectGroupingMode,
       sidebarProjectSortOrder: DEFAULT_UNIFIED_SETTINGS.sidebarProjectSortOrder,
       sidebarWorkingShelfEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled,
+      sideDockEnabled: DEFAULT_UNIFIED_SETTINGS.sideDockEnabled,
+      sideDockTikTokEnabled: DEFAULT_UNIFIED_SETTINGS.sideDockTikTokEnabled,
+      sideDockInstagramEnabled: DEFAULT_UNIFIED_SETTINGS.sideDockInstagramEnabled,
+      sideDockXEnabled: DEFAULT_UNIFIED_SETTINGS.sideDockXEnabled,
+      sideDockYouTubeShortsEnabled: DEFAULT_UNIFIED_SETTINGS.sideDockYouTubeShortsEnabled,
+      sideDockFacebookEnabled: DEFAULT_UNIFIED_SETTINGS.sideDockFacebookEnabled,
       sidebarAutoSettleAfterDays: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays,
       sidebarAutoSettleKeepPullRequests: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleKeepPullRequests,
       sidebarAutoSettleOnMerge: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleOnMerge,
@@ -1058,6 +1065,8 @@ export function GeneralSettingsPanel() {
           }
         />
       </SettingsSection>
+
+      <SideDockSettings />
 
       <SettingsSection {...subsection("confirmations")}>
         <SettingsRow
