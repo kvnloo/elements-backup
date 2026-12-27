@@ -93,6 +93,8 @@ const CURSOR_FAILURE_LIMIT = 3;
 const GROUP_READS = 4;
 /** Without fingerprints, reread quiet PRs on snapshot changes or this interval to catch edits. */
 const QUIET_REREAD_MS = 10 * 60_000;
+/** An approval can take days. Approved jobs move the fingerprint; only a run without jobs waits. */
+const APPROVAL_REREAD_MS = 10 * 60_000;
 /** Reread despite unchanged fingerprints; they miss review-thread comment edits. */
 const FINGERPRINT_REREAD_MS = 30 * 60_000;
 
@@ -142,6 +144,8 @@ interface LastRead {
   readonly at: number;
   readonly fingerprint: string;
   readonly inFlight: boolean;
+  readonly awaitsApproval: boolean;
+  readonly detailAt: number;
   readonly pendingChecks?: string;
   readonly remarksComplete: boolean;
   readonly watches: ReadonlySet<string>;
@@ -240,6 +244,7 @@ function planRead(
   if (fingerprint === null) {
     const read =
       last.inFlight ||
+      last.awaitsApproval ||
       !last.remarksComplete ||
       last.fingerprint !== group.fingerprint ||
       now - last.at >= QUIET_REREAD_MS;
@@ -254,7 +259,8 @@ function planRead(
       activity ||
       checksDue ||
       last.status !== fingerprint.status ||
-      (last.inFlight && fingerprint.coversDetail !== true),
+      (fingerprint.coversDetail !== true &&
+        (last.inFlight || (last.awaitsApproval && now - last.detailAt >= APPROVAL_REREAD_MS))),
     activity,
   };
 }
@@ -877,11 +883,12 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
           ? (threadTails.get(group.key)?.fetchedAt ?? now)
           : last.at,
       fingerprint: group.fingerprint,
+      inFlight: detail.mergeability === "unknown" || running,
       // GitHub's rollup can miss approval changes until the workflow creates jobs.
-      inFlight:
-        detail.mergeability === "unknown" ||
-        running ||
-        detail.checks.some((check) => check.status === "action-required" && !check.placeholder),
+      awaitsApproval: detail.checks.some(
+        (check) => check.status === "action-required" && !check.placeholder,
+      ),
+      detailAt: now,
       ...(running &&
         pullRequests.pollsChecks(detail.provider) && {
           pendingChecks: checksFingerprint(detail.checks),
