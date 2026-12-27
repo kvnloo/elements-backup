@@ -1,6 +1,5 @@
 package expo.modules.t3voicetranscription
 
-import android.content.res.Resources
 import android.os.Build
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.functions.Coroutine
@@ -37,8 +36,9 @@ class T3VoiceTranscriptionModule : Module() {
       } else {
         withContext(Dispatchers.IO) {
           val context = requireNotNull(appContext.reactContext)
-          val locale = speechLocale(Resources.getSystem().configuration.locales[0])
-          isGoogleVoiceTranscriptionSupported { MlKitSpeechClient(context, locale, it) }
+          speechLocales(context).any { locale ->
+            isGoogleVoiceTranscriptionSupported { MlKitSpeechClient(context, locale, it) }
+          }
         }
       }
     }
@@ -52,7 +52,10 @@ class T3VoiceTranscriptionModule : Module() {
           )
         }
         val context = requireNotNull(appContext.reactContext)
-        val locale = speechLocale(Resources.getSystem().configuration.locales[0])
+        val locales = speechLocales(context)
+        val locale = locales.dropLast(1).firstOrNull { locale ->
+          isGoogleVoiceTranscriptionSupported { MlKitSpeechClient(context, locale, it) }
+        } ?: locales.last()
         val mode = prepareGoogleVoiceTranscription { MlKitSpeechClient(context, locale, it) }
         mapOf("locale" to locale.toLanguageTag(), "mode" to mode)
       }

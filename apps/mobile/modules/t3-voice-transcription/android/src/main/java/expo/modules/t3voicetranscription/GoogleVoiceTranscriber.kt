@@ -1,6 +1,8 @@
 package expo.modules.t3voicetranscription
 
 import android.content.Context
+import android.content.res.Resources
+import android.view.inputmethod.InputMethodManager
 import com.google.mlkit.genai.common.DownloadStatus
 import com.google.mlkit.genai.common.FeatureStatus
 import com.google.mlkit.genai.common.GenAiException
@@ -30,6 +32,23 @@ internal fun speechLocale(systemLocale: Locale): Locale {
   val simplifiedChinese = locale.language == "zh" &&
     (locale.script == "Hans" || (locale.script.isEmpty() && locale.country == "CN"))
   return if (simplifiedChinese) Locale.forLanguageTag("cmn-Hans-CN") else locale
+}
+
+/** The language of the keyboard the user types with, then the device language. */
+internal fun speechLocales(context: Context): List<Locale> = listOfNotNull(
+  keyboardLocale(context),
+  Resources.getSystem().configuration.locales[0]
+).map(::speechLocale).distinct()
+
+private fun keyboardLocale(context: Context): Locale? {
+  val subtype = context.getSystemService(InputMethodManager::class.java)
+    ?.currentInputMethodSubtype
+    ?.takeIf { it.mode == "keyboard" }
+    ?: return null
+  // Some keyboards set only the older locale field, such as pt_BR.
+  @Suppress("DEPRECATION")
+  val tag = subtype.languageTag.ifEmpty { subtype.locale.split('_').take(2).joinToString("-") }
+  return Locale.forLanguageTag(tag).takeIf { it.language.isNotEmpty() }
 }
 
 private val recognitionModes = listOf(
