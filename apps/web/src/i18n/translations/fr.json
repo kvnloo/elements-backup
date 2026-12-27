@@ -10611,7 +10611,7 @@
   "9dff98a761f09cd6": "Side Dock session cleared",
   "e2fddfbd3efc4058": "Could not clear the Side Dock session",
   "b661824967fd0ac3": "Enable Side Dock",
-  "c0755c684ab2b970": "Runs in an isolated local session. T3 Code and your agents cannot access your logins or cookies.",
+  "eabb2ff27354f4f8": "Runs in an isolated local session, separate from PreviewManager and agent browser tools.",
   "a554a710e30261d2": "Clear session",
   "c29d5f2a4c4e6870": "Ajouter un hôte Simlock",
   "7e36fa960692e061": "Modifier l’hôte Simlock",
