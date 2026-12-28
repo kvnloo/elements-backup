@@ -1,3 +1,4 @@
+import { layerPeerLaunch } from "../../testkit/PeerLaunch.ts";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
@@ -410,7 +411,7 @@ const layerProjectionReplayTest = ProjectionReplay.layer.pipe(
 );
 
 const layerTest = Layer.mergeAll(
-  RuntimeLayer.layer,
+  RuntimeLayer.layer.pipe(Layer.provide(layerPeerLaunch())),
   layerProjectionReplayTest,
   RuntimeLayer.layerEventSink,
   ProjectStore.layer,
@@ -430,7 +431,10 @@ const layerTest = Layer.mergeAll(
   Layer.provide(layerPlatformTest),
 );
 
-const layerLegacyImportTest = Layer.merge(RuntimeLayer.layer, layerProjectionReplayTest).pipe(
+const layerLegacyImportTest = Layer.merge(
+  RuntimeLayer.layer.pipe(Layer.provide(layerPeerLaunch())),
+  layerProjectionReplayTest,
+).pipe(
   Layer.provide(layerGitWorkflowTest),
   Layer.provide(layerProjectServiceTest),
   Layer.provide(McpSessionRegistryTestkit.layer),
@@ -510,7 +514,7 @@ const layerThreadLaunchBase = ThreadLaunchService.layer.pipe(
 );
 
 const layerBaseRuntime = Layer.mergeAll(
-  RuntimeLayer.layer,
+  RuntimeLayer.layer.pipe(Layer.provide(layerPeerLaunch())),
   RuntimeLayer.layerEventSink,
   RuntimeLayer.layerEventInfrastructure,
   EffectOutbox.layer,
@@ -6972,7 +6976,7 @@ const queueResumeDisabledInstanceProjectId = ProjectId.make(
 );
 
 const layerQueueResumeDisabledInstanceTest = Layer.mergeAll(
-  RuntimeLayer.layer,
+  RuntimeLayer.layer.pipe(Layer.provide(layerPeerLaunch())),
   RuntimeLayer.layerEventSink,
   ProjectStore.layer,
   ProjectionStore.layer,

@@ -1192,6 +1192,12 @@ const LIVE_LISTED_THREAD_STATUSES: ReadonlySet<OrchestratorMcpThreadListItem["st
   "waiting",
 ]);
 
+// The MCP wire contract only describes forks and delegated tasks. Keep the
+// room parent ID without advertising a peer as a delegated task.
+function mcpRelationship(lineage: OrchestrationV2ThreadShell["lineage"]) {
+  return lineage.relationshipToParent === "peer" ? null : lineage.relationshipToParent;
+}
+
 function listItemFromShell(
   scope: McpInvocationScope,
   shell: OrchestrationV2ThreadShell,
@@ -1219,7 +1225,7 @@ function listItemFromShell(
     ...threadBackgroundWork(shell),
     waitingForInput: shell.pendingRuntimeRequest !== null,
     parentThreadId: shell.lineage.parentThreadId,
-    relationshipToParent: shell.lineage.relationshipToParent,
+    relationshipToParent: mcpRelationship(shell.lineage),
     ...orchestratorMcpThreadReadOnly(shell),
     ...orchestratorMcpThreadMovedTo(shell),
     ...(shell.delegatedFrom == null ? {} : { delegatedFrom: shell.delegatedFrom }),
@@ -1412,7 +1418,7 @@ function threadDetail(
     branch: projection.thread.branch,
     worktreePath: projection.thread.worktreePath,
     parentThreadId: projection.thread.lineage.parentThreadId,
-    relationshipToParent: projection.thread.lineage.relationshipToParent,
+    relationshipToParent: mcpRelationship(projection.thread.lineage),
     ...orchestratorMcpThreadReadOnly(projection.thread),
     ...orchestratorMcpThreadMovedTo(projection.thread),
     ...(projection.thread.delegatedFrom == null

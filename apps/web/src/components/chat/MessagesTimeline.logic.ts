@@ -715,6 +715,8 @@ type MessagesTimelineRowContent =
       showAssistantMeta: boolean;
       /** The footer moved to an assistant-meta row below this run's trailing rows. */
       assistantMetaBelow?: boolean;
+      /** First equal-peer Round 2 (Peer review) response in a Team room run. */
+      showPeerReviewDivider?: boolean;
       suppressEmptyResponse?: boolean;
       showAssistantCopyButton: boolean;
       assistantCopyStreaming: boolean;
@@ -1160,6 +1162,14 @@ function failedTimelineRunIds(
   return failed;
 }
 
+function isTeamPeerMessageEntry(entry: TimelineEntry): boolean {
+  return (
+    entry.kind === "message" &&
+    entry.projectedItem?.item.type === "assistant_message" &&
+    entry.projectedItem.item.teamPeer !== undefined
+  );
+}
+
 function isBlankSettledReply(message: ChatMessage): boolean {
   return (
     message.role === "assistant" &&
@@ -1174,7 +1184,12 @@ function withoutSupersededBlankReplies(
   timelineEntries: ReadonlyArray<TimelineEntry>,
 ): ReadonlyArray<TimelineEntry> {
   const isBlank = (entry: TimelineEntry) =>
-    entry.kind === "message" && isBlankSettledReply(entry.message);
+    entry.kind === "message" &&
+    isBlankSettledReply(entry.message) &&
+    !(
+      isTeamPeerMessageEntry(entry) &&
+      ["failed", "interrupted", "cancelled"].includes(entry.projectedItem?.item.status ?? "")
+    );
   if (!timelineEntries.some(isBlank)) return timelineEntries;
   const answeredRunIds = new Set<RunId>();
   for (const entry of timelineEntries) {
@@ -1530,7 +1545,8 @@ function deriveTurnFolds(input: {
         entry.id === visibleCompactionId ||
         timelineEntryIsPersistentResourceCard(entry) ||
         input.liveSubagentEntryIds.has(entry.id) ||
-        input.retainedAssistantReplyEntryIds.has(entry.id)
+        input.retainedAssistantReplyEntryIds.has(entry.id) ||
+        isTeamPeerMessageEntry(entry)
       ) {
         continue;
       }
@@ -1748,17 +1764,41 @@ function attachTrailingToolGroupsToAssistant(
     });
   }
 
-  if (metaRowsAfterIndex.size === 0) return rows;
+  const hasPeerReviewRow = rows.some(
+    (row) =>
+      row.kind === "message" &&
+      row.projectedItem?.item.type === "assistant_message" &&
+      row.projectedItem.item.teamPeer?.round === 2 &&
+      row.projectedItem.item.teamPeer.role === undefined,
+  );
+  if (metaRowsAfterIndex.size === 0 && !hasPeerReviewRow) return rows;
 
   const result: MessagesTimelineRow[] = [];
+  const seenPeerReviewByRun = new Set<string>();
   for (const [index, row] of rows.entries()) {
+    let showPeerReviewDivider = false;
+    if (
+      row.kind === "message" &&
+      row.projectedItem?.item.type === "assistant_message" &&
+      row.projectedItem.item.teamPeer?.round === 2 &&
+      row.projectedItem.item.teamPeer.role === undefined
+    ) {
+      const runKey = String(row.message.runId ?? row.projectedItem.item.runId ?? "none");
+      if (!seenPeerReviewByRun.has(runKey)) {
+        seenPeerReviewByRun.add(runKey);
+        showPeerReviewDivider = true;
+      }
+    }
     if (row.kind === "message" && messageRowsWithoutMeta.has(row.id)) {
       result.push({
         ...row,
         showAssistantMeta: false,
         showAssistantCopyButton: false,
         assistantMetaBelow: true,
+        ...(showPeerReviewDivider ? { showPeerReviewDivider: true } : {}),
       });
+    } else if (row.kind === "message" && showPeerReviewDivider) {
+      result.push({ ...row, showPeerReviewDivider: true });
     } else {
       result.push(row);
     }
@@ -1935,6 +1975,7 @@ function timelineRowEntries(
       const { message } = entry;
       return (
         message.role !== "assistant" ||
+        isTeamPeerMessageEntry(entry) ||
         message.id === input.revealedMessageId ||
         steerAnswerIds.has(message.id) ||
         retainedReplyIds.has(entry.id) ||
@@ -2907,10 +2948,15 @@ export function deriveMessagesTimelineRows(
       timelineEntry.message.role === "assistant" &&
       runIdIsActiveResponse(timelineEntry.message.runId);
 
+    const completedPeer =
+      isTeamPeerMessageEntry(timelineEntry) &&
+      !timelineEntry.message.streaming &&
+      timelineEntry.message.text.trim().length > 0;
     const showAssistantMeta =
-      timelineEntry.message.role === "assistant" &&
-      terminalAssistantMessageIds.has(timelineEntry.message.id) &&
-      !assistantResponseStillInProgress;
+      completedPeer ||
+      (timelineEntry.message.role === "assistant" &&
+        terminalAssistantMessageIds.has(timelineEntry.message.id) &&
+        !assistantResponseStillInProgress);
 
     nextRows.push({
       kind: "message",
@@ -2926,7 +2972,8 @@ export function deriveMessagesTimelineRows(
         timelineEntry.message.runId != null &&
         embeddedResultRunIds.has(timelineEntry.message.runId),
       showAssistantCopyButton: showAssistantMeta,
-      assistantCopyStreaming: timelineEntry.message.streaming || assistantResponseStillInProgress,
+      assistantCopyStreaming:
+        !completedPeer && (timelineEntry.message.streaming || assistantResponseStillInProgress),
       revertTurnCount:
         timelineEntry.message.role === "user"
           ? revertTurnCountByUserMessageId.get(timelineEntry.message.id)
@@ -3580,7 +3627,8 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.revertTurnCount === bm.revertTurnCount &&
         a.groupedWithNext === bm.groupedWithNext &&
         a.groupedWithPrevious === bm.groupedWithPrevious &&
-        a.continuesSteer === bm.continuesSteer
+        a.continuesSteer === bm.continuesSteer &&
+        a.showPeerReviewDivider === bm.showPeerReviewDivider
       );
     }
   }
