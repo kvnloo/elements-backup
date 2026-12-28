@@ -1999,3 +1999,17 @@ it("the Cite shortcut quotes HTML preview text when the last input in the chat w
   // regression: #67468
   await expect.element(page.getByPlaceholder("Add an optional comment...")).toBeVisible();
 });
+
+it("returns from a private peer chat to its named team room", async () => {
+  await page.viewport(900, 700);
+  const room = { ...threadWithHistory("design-review", 1), title: "Design review" };
+  const peer = { ...threadWithHistory("reviewer", 1), peerOf: room.id };
+  using _environment = installFakeEnvironment([room, peer]);
+  await using app = await openApp(`/${ENVIRONMENT_ID}/${peer.id}`);
+  await expect.element(page.getByText(/Private chat with .+ only.*Design review/)).toBeVisible();
+  await page.getByRole("button", { name: "Back to room" }).click();
+  await vi.waitFor(() =>
+    expect(app.router.state.location.pathname).toBe(`/${ENVIRONMENT_ID}/${room.id}`),
+  );
+  await expect.element(page.getByText(/Private chat with/)).not.toBeInTheDocument();
+});
