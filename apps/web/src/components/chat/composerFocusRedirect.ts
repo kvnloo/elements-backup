@@ -42,6 +42,9 @@ export const TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR = [
   '[data-context-menu="true"]',
 ].join(",");
 
+// The narrow right panel is itself a sheet and still handles its shortcuts.
+export const PANEL_SHORTCUT_LAYER_SELECTOR = `:is(${TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR}):not([data-slot="sheet-popup"])`;
+
 /** Thread find leaves Escape to a focused terminal or preview and to an open model picker. */
 export const threadFindTakesEscape = (context: {
   terminalFocus: boolean;
