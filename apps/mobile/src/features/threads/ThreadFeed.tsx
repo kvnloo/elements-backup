@@ -1,3 +1,4 @@
+import { teamSpeakerLabel } from "@t3tools/client-runtime/state/team-roster";
 import { htmlRenderCitation } from "@t3tools/client-runtime/html-render-citation";
 import { projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
 import { useAtomValue } from "@effect/atom-react";
@@ -2240,6 +2241,8 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
   const m = useMessages();
   const parentGallery = useContext(FilePreviewGallery);
   const { message, detailRef, attachments, showAssistantMeta, failedRun, iconSubtleColor } = props;
+  const item = message.projectedItem?.item;
+  const peer = item?.type === "assistant_message" ? item.teamPeer : undefined;
   const itemId = message.projectedItem?.item.id;
   const liveText = useAtomValue(
     message.streaming && detailRef !== null && itemId !== undefined
@@ -2265,6 +2268,11 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
       )}
       {...(enterAnimated ? { entering: FadeIn.duration(220) } : {})}
     >
+      {peer ? (
+        <Text className="mb-1 text-xs font-t3-medium text-foreground-muted">
+          {teamSpeakerLabel(peer, { driver: m(msg("Driver")), reviewer: m(msg("Reviewer")) })}
+        </Text>
+      ) : null}
       {renderedText.trim().length > 0 ? (
         <MarkdownImageAvailableWidthContext value={props.markdownContentWidth}>
           <AssistantMarkdownContent
