@@ -2236,7 +2236,7 @@
   "b08d76138a9ffcfe": [["count", "plural", { "one": [["count"], " seconde"], "other": [["count"], " secondes"] }]],
   "a45ee8d7ba49d17f": "Toutes les millisecondes",
   "263da94148db8693": [["count", "plural", { "one": [["count"], " milliseconde"], "other": [["count"], " millisecondes"] }]],
-  "d0711f8d3fc5ae83": ["Tous les ", ["duration"]],
+  "f4318c177aaa1a82": [["unit", "select", { "day": ["Tous les ", ["duration"]], "other": ["Toutes les ", ["duration"]] }]],
   "7a2c2ccddcf38140": "Prochaine exécution indisponible",
   "26d505c29e2ee659": "Prochaine exécution imminente",
   "d9528e496229ba89": "Prochaine exécution dans moins d’une minute",

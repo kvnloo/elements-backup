@@ -2243,16 +2243,26 @@
   "d233ff3336e524e0": [["days"], " в ", ["time"]],
   "40a6e4f62efd2581": [["days"], " в ", ["time"], " ", ["zone"]],
   "652b56316179c8ac": "Каждую неделю",
-  "dfa48ee9d2d04b19": [["count", "plural", { "few": [["count"], " недели"], "many": [["count"], " недель"], "one": [["count"], " неделя"], "other": [["count"], " недели"] }]],
+  "dfa48ee9d2d04b19": [["count", "plural", { "few": [["count"], " недели"], "many": [["count"], " недель"], "one": [["count"], " неделю"], "other": [["count"], " недели"] }]],
   "ea11cc4b2e5853c4": "Каждый час",
   "86df38dc79ddadb3": [["count", "plural", { "few": [["count"], " часа"], "many": [["count"], " часов"], "one": [["count"], " час"], "other": [["count"], " часа"] }]],
   "21edb7ff285440e2": "Каждую минуту",
-  "cf569fa5c17be3bc": [["count", "plural", { "few": [["count"], " минуты"], "many": [["count"], " минут"], "one": [["count"], " минута"], "other": [["count"], " минуты"] }]],
+  "cf569fa5c17be3bc": [["count", "plural", { "few": [["count"], " минуты"], "many": [["count"], " минут"], "one": [["count"], " минуту"], "other": [["count"], " минуты"] }]],
   "4fbc8aa06f231e12": "Каждую секунду",
-  "b08d76138a9ffcfe": [["count", "plural", { "few": [["count"], " секунды"], "many": [["count"], " секунд"], "one": [["count"], " секунда"], "other": [["count"], " секунды"] }]],
+  "b08d76138a9ffcfe": [["count", "plural", { "few": [["count"], " секунды"], "many": [["count"], " секунд"], "one": [["count"], " секунду"], "other": [["count"], " секунды"] }]],
   "a45ee8d7ba49d17f": "Каждую миллисекунду",
-  "263da94148db8693": [["count", "plural", { "few": [["count"], " миллисекунды"], "many": [["count"], " миллисекунд"], "one": [["count"], " миллисекунда"], "other": [["count"], " миллисекунды"] }]],
-  "d0711f8d3fc5ae83": ["Каждые ", ["duration"]],
+  "263da94148db8693": [["count", "plural", { "few": [["count"], " миллисекунды"], "many": [["count"], " миллисекунд"], "one": [["count"], " миллисекунду"], "other": [["count"], " миллисекунды"] }]],
+  "f4318c177aaa1a82": [
+    [
+      "unit",
+      "select",
+      {
+        "day": [["count", "plural", { "one": ["Каждый ", ["duration"]], "other": ["Каждые ", ["duration"]] }]],
+        "hour": [["count", "plural", { "one": ["Каждый ", ["duration"]], "other": ["Каждые ", ["duration"]] }]],
+        "other": [["count", "plural", { "one": ["Каждую ", ["duration"]], "other": ["Каждые ", ["duration"]] }]]
+      }
+    ]
+  ],
   "7a2c2ccddcf38140": "Следующий запуск недоступен",
   "26d505c29e2ee659": "Пора выполнить следующий запуск",
   "d9528e496229ba89": "Следующий запуск менее чем через минуту",

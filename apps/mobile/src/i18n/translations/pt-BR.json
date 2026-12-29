@@ -2236,7 +2236,7 @@
   "b08d76138a9ffcfe": [["count", "plural", { "one": [["count"], " segundo"], "other": [["count"], " segundos"] }]],
   "a45ee8d7ba49d17f": "Todo milissegundo",
   "263da94148db8693": [["count", "plural", { "one": [["count"], " milissegundo"], "other": [["count"], " milissegundos"] }]],
-  "d0711f8d3fc5ae83": ["A cada ", ["duration"]],
+  "f4318c177aaa1a82": ["A cada ", ["duration"]],
   "7a2c2ccddcf38140": "Próxima execução indisponível",
   "26d505c29e2ee659": "Próxima execução pendente",
   "d9528e496229ba89": "Próxima execução em menos de um minuto",

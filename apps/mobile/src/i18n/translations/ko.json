@@ -2232,7 +2232,7 @@
   "b08d76138a9ffcfe": [["count", "plural", { "other": [["count"], "초"] }]],
   "a45ee8d7ba49d17f": "매 밀리초",
   "263da94148db8693": [["count", "plural", { "other": [["count"], "밀리초"] }]],
-  "d0711f8d3fc5ae83": [["duration"], "마다"],
+  "f4318c177aaa1a82": [["duration"], "마다"],
   "7a2c2ccddcf38140": "다음 실행 시간 없음",
   "26d505c29e2ee659": "다음 실행 예정",
   "d9528e496229ba89": "1분 이내에 다음 실행",

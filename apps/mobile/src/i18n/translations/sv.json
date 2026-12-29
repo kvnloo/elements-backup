@@ -2236,7 +2236,7 @@
   "b08d76138a9ffcfe": [["count", "plural", { "one": [["count"], " sekund"], "other": [["count"], " sekunder"] }]],
   "a45ee8d7ba49d17f": "Varje millisekund",
   "263da94148db8693": [["count", "plural", { "one": [["count"], " millisekund"], "other": [["count"], " millisekunder"] }]],
-  "d0711f8d3fc5ae83": ["Var ", ["duration"]],
+  "f4318c177aaa1a82": ["Var ", ["duration"]],
   "7a2c2ccddcf38140": "Nästa körning är inte tillgänglig",
   "26d505c29e2ee659": "Nästa körning ska ske nu",
   "d9528e496229ba89": "Nästa körning om mindre än en minut",

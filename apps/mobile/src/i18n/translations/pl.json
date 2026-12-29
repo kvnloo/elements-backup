@@ -2236,7 +2236,7 @@
   "b08d76138a9ffcfe": [["count", "plural", { "few": [["count"], " sekundy"], "many": [["count"], " sekund"], "one": [["count"], " sekunda"], "other": [["count"], " sekund"] }]],
   "a45ee8d7ba49d17f": "Co milisekundę",
   "263da94148db8693": [["count", "plural", { "few": [["count"], " milisekundy"], "many": [["count"], " milisekund"], "one": [["count"], " milisekunda"], "other": [["count"], " milisekund"] }]],
-  "d0711f8d3fc5ae83": ["Co ", ["duration"]],
+  "f4318c177aaa1a82": ["Co ", ["duration"]],
   "7a2c2ccddcf38140": "Następne uruchomienie niedostępne",
   "26d505c29e2ee659": "Termin następnego uruchomienia",
   "d9528e496229ba89": "Następne uruchomienie za mniej niż minutę",

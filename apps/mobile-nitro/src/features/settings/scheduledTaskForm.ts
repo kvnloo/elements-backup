@@ -242,36 +242,42 @@ const DAY = 24 * HOUR;
 const INTERVAL_UNITS = [
   [
     7 * DAY,
+    "week",
     msg("Every week"),
     (count: number) =>
       msg`${plural({ count }, { one: part`${{ count }} week`, other: part`${{ count }} weeks` })}`,
   ],
   [
     DAY,
+    "day",
     msg("Every day"),
     (count: number) =>
       msg`${plural({ count }, { one: part`${{ count }} day`, other: part`${{ count }} days` })}`,
   ],
   [
     HOUR,
+    "hour",
     msg("Every hour"),
     (count: number) =>
       msg`${plural({ count }, { one: part`${{ count }} hour`, other: part`${{ count }} hours` })}`,
   ],
   [
     MINUTE,
+    "minute",
     msg("Every minute"),
     (count: number) =>
       msg`${plural({ count }, { one: part`${{ count }} minute`, other: part`${{ count }} minutes` })}`,
   ],
   [
     1_000,
+    "second",
     msg("Every second"),
     (count: number) =>
       msg`${plural({ count }, { one: part`${{ count }} second`, other: part`${{ count }} seconds` })}`,
   ],
   [
     1,
+    "millisecond",
     msg("Every millisecond"),
     (count: number) =>
       msg`${plural({ count }, { one: part`${{ count }} millisecond`, other: part`${{ count }} milliseconds` })}`,
@@ -281,14 +287,29 @@ const INTERVAL_UNITS = [
 export function formatScheduledTaskInterval(everyMs: number, resolve: MessageResolver): string {
   let remaining = everyMs;
   const parts: string[] = [];
-  for (const [size, every, amount] of INTERVAL_UNITS) {
+  let lead: { unit: (typeof INTERVAL_UNITS)[number][1]; count: number } | undefined;
+  for (const [size, unit, every, amount] of INTERVAL_UNITS) {
     const count = Math.floor(remaining / size);
     if (count === 0) continue;
     if (count === 1 && remaining === everyMs && remaining === size) return resolve(every);
+    lead ??= { unit, count };
     parts.push(resolve(amount(count)));
     remaining %= size;
   }
-  return resolve(msg`Every ${{ duration: parts.join(" ") }}`);
+  const duration = parts.join(" ");
+  const { unit, count } = lead ?? { unit: "millisecond", count: 0 };
+  // The branches match in English; Russian and French inflect "Every" for the leading unit and count.
+  return resolve(
+    msg`${select(
+      { unit },
+      {
+        other: part`Every ${plural(
+          { count },
+          { one: part`${{ duration }}`, other: part`${{ duration }}` },
+        )}`,
+      },
+    )}`,
+  );
 }
 
 function localCalendarDay(date: Date): number {

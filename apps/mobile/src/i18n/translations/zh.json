@@ -2232,7 +2232,7 @@
   "b08d76138a9ffcfe": [["count", "plural", { "other": [["count"], " 秒"] }]],
   "a45ee8d7ba49d17f": "每毫秒",
   "263da94148db8693": [["count", "plural", { "other": [["count"], " 毫秒"] }]],
-  "d0711f8d3fc5ae83": ["每 ", ["duration"]],
+  "f4318c177aaa1a82": ["每 ", ["duration"]],
   "7a2c2ccddcf38140": "下次运行时间不可用",
   "26d505c29e2ee659": "即将运行",
   "d9528e496229ba89": "不到一分钟后运行",

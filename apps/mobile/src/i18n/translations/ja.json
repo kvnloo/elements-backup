@@ -2250,7 +2250,7 @@
   "b08d76138a9ffcfe": [["count", "plural", { "other": [["count"], " 秒"] }]],
   "a45ee8d7ba49d17f": "毎ミリ秒",
   "263da94148db8693": [["count", "plural", { "other": [["count"], " ミリ秒"] }]],
-  "d0711f8d3fc5ae83": [["duration"], "ごと"],
+  "f4318c177aaa1a82": [["duration"], "ごと"],
   "7a2c2ccddcf38140": "次回の実行は不明",
   "26d505c29e2ee659": "まもなく次回の実行",
   "d9528e496229ba89": "次回の実行は 1 分以内",

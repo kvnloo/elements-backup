@@ -9,6 +9,7 @@ const DAY = 24 * HOUR;
 const INTERVAL_UNITS = [
   [
     7 * DAY,
+    "week",
     msg("Every week"),
     ({ count }: { count: number }) =>
       msg`${plural(
@@ -21,6 +22,7 @@ const INTERVAL_UNITS = [
   ],
   [
     DAY,
+    "day",
     msg("Every day"),
     ({ count }: { count: number }) =>
       msg`${plural(
@@ -33,6 +35,7 @@ const INTERVAL_UNITS = [
   ],
   [
     HOUR,
+    "hour",
     msg("Every hour"),
     ({ count }: { count: number }) =>
       msg`${plural(
@@ -45,6 +48,7 @@ const INTERVAL_UNITS = [
   ],
   [
     MINUTE,
+    "minute",
     msg("Every minute"),
     ({ count }: { count: number }) =>
       msg`${plural(
@@ -57,6 +61,7 @@ const INTERVAL_UNITS = [
   ],
   [
     1_000,
+    "second",
     msg("Every second"),
     ({ count }: { count: number }) =>
       msg`${plural(
@@ -69,6 +74,7 @@ const INTERVAL_UNITS = [
   ],
   [
     1,
+    "millisecond",
     msg("Every millisecond"),
     ({ count }: { count: number }) =>
       msg`${plural(
@@ -87,14 +93,29 @@ export function formatScheduledTaskInterval(
 ): string {
   let remaining = everyMs;
   const parts: string[] = [];
-  for (const [size, every, amount] of INTERVAL_UNITS) {
+  let lead: { unit: (typeof INTERVAL_UNITS)[number][1]; count: number } | undefined;
+  for (const [size, unit, every, amount] of INTERVAL_UNITS) {
     const count = Math.floor(remaining / size);
     if (count === 0) continue;
     if (count === 1 && remaining === everyMs && remaining === size) return resolve(every);
+    lead ??= { unit, count };
     parts.push(resolve(amount({ count })));
     remaining %= size;
   }
-  return resolve(msg`Every ${{ duration: parts.join(" ") }}`);
+  const duration = parts.join(" ");
+  const { unit, count } = lead ?? { unit: "millisecond", count: 0 };
+  // The branches match in English; Russian and French inflect "Every" for the leading unit and count.
+  return resolve(
+    msg`${select(
+      { unit },
+      {
+        other: part`Every ${plural(
+          { count },
+          { one: part`${{ duration }}`, other: part`${{ duration }}` },
+        )}`,
+      },
+    )}`,
+  );
 }
 
 function localCalendarDay(date: Date): number {
